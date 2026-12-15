@@ -1,0 +1,112 @@
+import React from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { AppShell } from '../components/shell/AppShell';
+import { useShell } from '../components/shell/ShellContext';
+import { useLibraryModel } from '../components/shell/useLibraryModel';
+import { paths } from '../components/shell/navigation';
+import { LibraryDirectoryScreen } from '../components/catalog/LibraryDirectoryScreen';
+import { ComponentShowcase } from '../components/showcase/ComponentShowcase';
+import { ApiExplorerScreen } from '../components/api-docs/ApiExplorerScreen';
+import { MyLibrariesPage } from '../pages/MyLibrariesPage';
+import { OrganizationHubPage } from '../pages/OrganizationHubPage';
+import {
+  AnalyticsPage,
+  BookPage,
+  CatalogPage,
+  CirculationPage,
+  CommunityPage,
+  InventoryPage,
+  LibraryLayout,
+  MapPage,
+  MembersPage,
+  MyLoansPage,
+  RequireSection,
+  SettingsPage,
+} from './LibraryRoutes';
+
+// Older builds remembered "inside a library" here; the URL does that now.
+localStorage.removeItem('is_inside_library');
+
+/**
+ * `/` picks a landing page, and keeps old share links working:
+ * `/?bookId=…` and `/?collectionId=…` (generated before library ids were in the URL).
+ */
+const Landing: React.FC = () => {
+  const { search } = useLocation();
+  const { activeLibrary } = useAuth();
+  const { accessibleLibraries } = useLibraryModel();
+  const params = new URLSearchParams(search);
+
+  if (accessibleLibraries.length === 0) return <Navigate to={paths.explore} replace />;
+  const library =
+    accessibleLibraries.find((l) => l.libraryId === activeLibrary?.libraryId) ?? accessibleLibraries[0];
+
+  const bookId = params.get('bookId');
+  if (bookId) return <Navigate to={paths.book(library.libraryId, bookId)} replace />;
+  const collectionId = params.get('collectionId');
+  if (collectionId) {
+    return (
+      <Navigate
+        to={`${paths.librarySection(library.libraryId, 'community')}?collectionId=${encodeURIComponent(collectionId)}`}
+        replace
+      />
+    );
+  }
+  if (params.get('invite')) return null; // AppShell opens the invite dialog
+  return <Navigate to={paths.library(library.libraryId)} replace />;
+};
+
+const ExplorePage: React.FC = () => {
+  const navigate = useNavigate();
+  const { openCreateOrg, openAcceptInvite } = useShell();
+  return (
+    <LibraryDirectoryScreen
+      onSelectLibrary={(libraryId) => navigate(paths.library(libraryId))}
+      onCreateOrg={openCreateOrg}
+      onJoinInvite={() => openAcceptInvite()}
+    />
+  );
+};
+
+const RequireOrgAdmin: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { canManageLibraries } = useLibraryModel();
+  return canManageLibraries ? <>{children}</> : <Navigate to={paths.libraries} replace />;
+};
+
+export const AppRoutes: React.FC = () => (
+  <Routes>
+    <Route element={<AppShell />}>
+      <Route index element={<Landing />} />
+      <Route path="libraries" element={<MyLibrariesPage />} />
+      <Route path="explore" element={<ExplorePage />} />
+      <Route
+        path="organization"
+        element={
+          <RequireOrgAdmin>
+            <OrganizationHubPage />
+          </RequireOrgAdmin>
+        }
+      />
+      <Route path="showcase" element={<ComponentShowcase />} />
+      <Route path="api-explorer" element={<ApiExplorerScreen />} />
+
+      <Route path="l/:libraryId" element={<LibraryLayout />}>
+        <Route index element={<Navigate to="catalog" replace />} />
+        <Route path="catalog" element={<CatalogPage />} />
+        <Route path="catalog/:bookId" element={<BookPage />} />
+        <Route path="map" element={<MapPage />} />
+        <Route path="community" element={<CommunityPage />} />
+        <Route path="my-loans" element={<MyLoansPage />} />
+        <Route path="inventory" element={<RequireSection section="inventory"><InventoryPage /></RequireSection>} />
+        <Route path="circulation" element={<RequireSection section="circulation"><CirculationPage /></RequireSection>} />
+        <Route path="members" element={<RequireSection section="members"><MembersPage /></RequireSection>} />
+        <Route path="analytics" element={<RequireSection section="analytics"><AnalyticsPage /></RequireSection>} />
+        <Route path="settings" element={<RequireSection section="settings"><SettingsPage /></RequireSection>} />
+        <Route path="*" element={<Navigate to="catalog" replace />} />
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  </Routes>
+);

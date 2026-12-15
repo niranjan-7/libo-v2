@@ -175,6 +175,13 @@ body.dark .app-sidebar {
   min-height: 42px;
 }
 
+/* Sidebar items and some buttons are router links (<a>); keep them looking like buttons. */
+a.side-nav-item,
+a.btn {
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
 .side-nav-item:hover {
   background: var(--canvas);
   color: var(--text);
