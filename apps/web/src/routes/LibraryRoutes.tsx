@@ -101,7 +101,8 @@ export const MapPage: React.FC = () => {
   const { openBook } = useLibraryNav();
   const [params] = useSearchParams();
   const rack = params.get('rack') || 'A';
-  return <FloorPlanScreen key={rack} initialRackCode={rack} onSelectBook={openBook} />;
+  // No remount on rack change: the screen follows initialRackCode itself and keeps pan/zoom.
+  return <FloorPlanScreen initialRackCode={rack} onSelectBook={openBook} />;
 };
 
 export const MyLoansPage: React.FC = () => {
