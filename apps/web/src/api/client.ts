@@ -537,7 +537,7 @@ export const api = {
   },
   wallet: {
     getMyWallet: async (orgId: string, libraryId: string): Promise<WalletDto> => {
-      return request<WalletDto>(`/organizations/${orgId}/libraries/${libraryId}/wallet/my-wallet`);
+      return request<WalletDto>(`/organizations/${orgId}/libraries/${libraryId}/wallets/me`);
     },
     getMyTransactions: async (
       orgId: string,
@@ -548,14 +548,14 @@ export const api = {
       if (params?.limit) q.set('limit', String(params.limit));
       if (params?.offset) q.set('offset', String(params.offset));
       const qs = q.toString() ? `?${q.toString()}` : '';
-      return request(`/organizations/${orgId}/libraries/${libraryId}/wallet/my-transactions${qs}`);
+      return request(`/organizations/${orgId}/libraries/${libraryId}/wallets/me/transactions${qs}`);
     },
     topUp: async (
       orgId: string,
       libraryId: string,
       body: TopUpRequest,
     ): Promise<{ wallet: WalletDto; transaction: WalletTransactionDto; isDuplicate: boolean }> => {
-      return request(`/organizations/${orgId}/libraries/${libraryId}/wallet/topup`, {
+      return request(`/organizations/${orgId}/libraries/${libraryId}/wallets/me/top-up`, {
         method: 'POST',
         body: JSON.stringify(body),
       });

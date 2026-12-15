@@ -75,12 +75,27 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
     setLoading(true);
 
     try {
+      // Loans still show if the wallet or fines fail to load, but the reader is told:
+      // swallowing these errors silently is what hid broken wallet URLs before.
+      const unavailable: string[] = [];
+      const orElse = <T,>(promise: Promise<T>, fallback: T, what: string) =>
+        promise.catch(() => {
+          unavailable.push(what);
+          return fallback;
+        });
       const [circRes, walletRes, txRes, finesRes] = await Promise.all([
         api.circulation.getMyCirculation(orgId, libraryId),
-        api.wallet.getMyWallet(orgId, libraryId).catch(() => null),
-        api.wallet.getMyTransactions(orgId, libraryId).catch(() => ({ items: [], total: 0, balance: 0 })),
-        api.fines.getFines(orgId, libraryId, { readerUserId: user?.userId }).catch(() => ({ items: [], total: 0, totalOutstanding: 0 })),
+        orElse(api.wallet.getMyWallet(orgId, libraryId), null, 'wallet balance'),
+        orElse(api.wallet.getMyTransactions(orgId, libraryId), { items: [], total: 0, balance: 0 }, 'wallet history'),
+        orElse(
+          api.fines.getFines(orgId, libraryId, { readerUserId: user?.userId }),
+          { items: [], total: 0, totalOutstanding: 0 },
+          'fines',
+        ),
       ]);
+      if (unavailable.length > 0) {
+        showToast(`Couldn't load your ${unavailable.join(', ')}. Showing what's available.`, 'error');
+      }
 
       setActiveLoans(circRes.activeLoans);
       setReservations(circRes.reservations);
