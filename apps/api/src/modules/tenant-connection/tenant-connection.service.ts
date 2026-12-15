@@ -2,7 +2,7 @@ import { Injectable, Logger, NotFoundException, UnauthorizedException, OnApplica
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { TenantDatabaseRegistryService } from '../control-plane/tenant-database-registry.service';
-import { InitialTenantSchema1700000000001 } from '../../database/tenant/migrations/1700000000001-InitialTenantSchema';
+import { TENANT_MIGRATIONS } from '../../database/tenant/migrations';
 
 @Injectable()
 export class TenantConnectionService implements OnApplicationShutdown {
@@ -54,7 +54,7 @@ export class TenantConnectionService implements OnApplicationShutdown {
       username: this.configService.get<string>('TENANT_DB_USER', 'postgres'),
       password: this.configService.get<string>('TENANT_DB_PASSWORD', 'postgres'),
       database: registry.database_name,
-      migrations: [InitialTenantSchema1700000000001],
+      migrations: TENANT_MIGRATIONS,
       synchronize: false, // Strict requirement: no synchronize in production
       logging: false,
       extra: {

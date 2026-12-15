@@ -64,6 +64,8 @@ import {
   UserLibraryMembershipDto,
   OrganizationMemberDto,
   UpdateMemberAccessRequest,
+  LibraryCardDto,
+  LibraryCardLookupDto,
 } from '@library/contracts';
 
 const API_BASE = '/api/v1';
@@ -534,6 +536,17 @@ export const api = {
         },
       );
     },
+  },
+  libraryCard: {
+    getMine: async (orgId: string, libraryId: string): Promise<LibraryCardDto> =>
+      request<LibraryCardDto>(`/organizations/${orgId}/libraries/${libraryId}/card/me`),
+    reissueMine: async (orgId: string, libraryId: string): Promise<LibraryCardDto> =>
+      request<LibraryCardDto>(`/organizations/${orgId}/libraries/${libraryId}/card/me/reissue`, { method: 'POST' }),
+    /** Staff only: look up a scanned or typed card number. */
+    lookup: async (orgId: string, libraryId: string, cardNumber: string): Promise<LibraryCardLookupDto> =>
+      request<LibraryCardLookupDto>(
+        `/organizations/${orgId}/libraries/${libraryId}/card/lookup/${encodeURIComponent(cardNumber.trim())}`,
+      ),
   },
   wallet: {
     getMyWallet: async (orgId: string, libraryId: string): Promise<WalletDto> => {

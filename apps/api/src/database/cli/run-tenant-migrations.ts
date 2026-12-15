@@ -7,8 +7,7 @@ import { OrgMembershipEntity } from '../control-plane/entities/org-membership.en
 import { OrgInvitationEntity } from '../control-plane/entities/org-invitation.entity';
 import { TenantDatabaseRegistryEntity } from '../control-plane/entities/tenant-registry.entity';
 import { ControlPlaneAuditLogEntity } from '../control-plane/entities/control-plane-audit.entity';
-import { InitialTenantSchema1700000000001 } from '../tenant/migrations/1700000000001-InitialTenantSchema';
-import { CreateReaderAccessRequests1700000000002 } from '../tenant/migrations/1700000000002-CreateReaderAccessRequests';
+import { TENANT_MIGRATIONS } from '../tenant/migrations';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../../../.env') });
 
@@ -56,7 +55,7 @@ async function run() {
       username: process.env.TENANT_DB_USER || 'postgres',
       password: process.env.TENANT_DB_PASSWORD || 'postgres',
       database: tenant.database_name,
-      migrations: [InitialTenantSchema1700000000001, CreateReaderAccessRequests1700000000002],
+      migrations: TENANT_MIGRATIONS,
       synchronize: false,
       logging: false,
     });
