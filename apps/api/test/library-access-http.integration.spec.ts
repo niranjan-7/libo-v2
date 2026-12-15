@@ -1,25 +1,15 @@
 /**
- * HTTP-level authorization tests.
- *
- * Unlike the other integration suites (which call services directly), these
- * boot the real Nest app and send HTTP requests, so the guards actually run.
+ * HTTP-level authorization tests for library scope, the circulation desk and
+ * per-reader ownership. Boots the real app so the guards actually run.
  * Requires the local PostgreSQL from .env.
  */
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
-import request = require('supertest');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const cookieParser = require('cookie-parser');
-import { AppModule } from '../src/app.module';
-import { TenantConnectionService } from '../src/modules/tenant-connection/tenant-connection.service';
+import { createHttpFixture, HttpFixture } from './helpers/http-fixture';
 
 describe('Library access control over HTTP', () => {
-  let app: INestApplication;
-  let controlPlane: DataSource;
-
-  const suffix = `${Date.now()}`.slice(-8);
-  const password = 'Password123!';
+  let fx: HttpFixture;
+  let api: HttpFixture['api'];
+  let lib: HttpFixture['libPath'];
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   let ownerToken: string;
   let readerAToken: string;
@@ -27,12 +17,9 @@ describe('Library access control over HTTP', () => {
   let readerBToken: string;
   let readerBId: string;
   let librarianToken: string;
-  const createdUserIds: string[] = [];
-
   let orgId: string;
-  let lib1: string;
   let lib2: string;
-  let otherOrgId: string;
+  let lib1: string;
   let otherOrgLib: string;
 
   let readerALoanId: string;
@@ -40,94 +27,20 @@ describe('Library access control over HTTP', () => {
   let availableBarcodes: string[] = [];
   let editionIds: string[] = [];
 
-  const api = () => request(app.getHttpServer());
-  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
-  const lib = (o: string, l: string, path: string) => `/api/v1/organizations/${o}/libraries/${l}${path}`;
-
-  async function register(label: string) {
-    const res = await api()
-      .post('/api/v1/auth/register')
-      .send({ email: `${label}_${suffix}@access-test.local`, password, displayName: `${label} ${suffix}` })
-      .expect(201);
-    createdUserIds.push(res.body.user.userId);
-    return { token: res.body.token as string, userId: res.body.user.userId as string };
-  }
-
-  async function approveReader(token: string, libraryId: string) {
-    const req = await api()
-      .post(`/api/v1/libraries/${libraryId}/access-requests`)
-      .set(auth(token))
-      .send({ notes: 'test' })
-      .expect(201);
-    await api()
-      .post(lib(orgId, libraryId, `/access-requests/${req.body.requestId}/approve`))
-      .set(auth(ownerToken))
-      .send({})
-      .expect((r) => expect([200, 201]).toContain(r.status));
-  }
-
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.use(cookieParser());
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-    await app.init();
-    controlPlane = app.get(DataSource);
+    fx = await createHttpFixture('libaccess');
+    api = fx.api;
+    lib = fx.libPath;
+    ({ orgId, lib1, lib2 } = fx);
+    otherOrgLib = fx.otherLib;
+    ownerToken = fx.owner.token;
+    librarianToken = fx.librarian.token;
+    readerAToken = fx.readerA.token;
+    readerAId = fx.readerA.userId;
+    readerBToken = fx.readerB.token;
+    readerBId = fx.readerB.userId;
 
-    // Owner + organization with two libraries
-    const owner = await register('owner');
-    ownerToken = owner.token;
-    const org = await api()
-      .post('/api/v1/organizations')
-      .set(auth(ownerToken))
-      .send({ name: `Access Org ${suffix}`, slug: `access-org-${suffix}`, initialLibraryName: 'Branch One' })
-      .expect(201);
-    orgId = org.body.organization.organizationId;
-    lib1 = org.body.libraries[0].libraryId;
-    const second = await api()
-      .post(`/api/v1/organizations/${orgId}/libraries`)
-      .set(auth(ownerToken))
-      .send({ name: 'Branch Two', slug: `branch-two-${suffix}` })
-      .expect(201);
-    lib2 = second.body.libraryId ?? second.body.library?.libraryId;
-    expect(lib2).toBeDefined();
-
-    // A second, unrelated organization (different tenant database)
-    const otherOwner = await register('otherowner');
-    const otherOrg = await api()
-      .post('/api/v1/organizations')
-      .set(auth(otherOwner.token))
-      .send({ name: `Other Org ${suffix}`, slug: `other-org-${suffix}`, initialLibraryName: 'Elsewhere' })
-      .expect(201);
-    otherOrgId = otherOrg.body.organization.organizationId;
-    otherOrgLib = otherOrg.body.libraries[0].libraryId;
-
-    // Two readers approved for library 1 only
-    const a = await register('readera');
-    readerAToken = a.token;
-    readerAId = a.userId;
-    const b = await register('readerb');
-    readerBToken = b.token;
-    readerBId = b.userId;
-    await approveReader(readerAToken, lib1);
-    await approveReader(readerBToken, lib1);
-
-    // Librarian invited to library 1
-    const invite = await api()
-      .post(`/api/v1/organizations/${orgId}/invitations`)
-      .set(auth(ownerToken))
-      .send({ email: `librarian_${suffix}@access-test.local`, proposedRole: 'LIBRARIAN', targetLibraryId: lib1 })
-      .expect(201);
-    const librarian = await register('librarian');
-    librarianToken = librarian.token;
-    await api()
-      .post('/api/v1/invitations/accept')
-      .set(auth(librarianToken))
-      .send({ token: invite.body.token })
-      .expect((r) => expect([200, 201]).toContain(r.status));
-
-    // Catalog for library 1 (auto-seeded on first read) and one loan for reader A
+    // Catalog for library 1 (auto-seeded on first read) and one loan + hold for reader A
     await api().get(lib(orgId, lib1, '/catalog')).set(auth(ownerToken)).expect(200);
     const inv = await api()
       .get(lib(orgId, lib1, '/inventory'))
@@ -155,36 +68,7 @@ describe('Library access control over HTTP', () => {
   }, 120000);
 
   afterAll(async () => {
-    if (!app) return;
-    const tenantDbs: string[] = [];
-    for (const id of [orgId, otherOrgId].filter(Boolean)) {
-      const rows = await controlPlane.query(
-        `SELECT "database_name" FROM "tenant_database_registry" WHERE "organization_id" = $1`,
-        [id],
-      );
-      if (rows[0]) tenantDbs.push(rows[0].database_name);
-    }
-    await app.get(TenantConnectionService).onApplicationShutdown();
-    for (const db of tenantDbs) {
-      try {
-        await controlPlane.query(
-          `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
-          [db],
-        );
-        await controlPlane.query(`DROP DATABASE IF EXISTS "${db}"`);
-      } catch (err) {
-        console.warn('Could not drop test tenant db', db, err);
-      }
-    }
-    for (const id of [orgId, otherOrgId].filter(Boolean)) {
-      await controlPlane.query(`DELETE FROM "libraries_directory" WHERE "organization_id" = $1`, [id]).catch(() => undefined);
-      await controlPlane.query(`DELETE FROM "control_plane_audit_logs" WHERE "organization_id" = $1`, [id]).catch(() => undefined);
-      await controlPlane.query(`DELETE FROM "organizations" WHERE "organization_id" = $1`, [id]).catch(() => undefined);
-    }
-    for (const id of createdUserIds) {
-      await controlPlane.query(`DELETE FROM "users" WHERE "user_id" = $1`, [id]).catch(() => undefined);
-    }
-    await app.close();
+    if (fx) await fx.teardown();
   });
 
   describe('library scope', () => {

@@ -80,6 +80,7 @@ export class OrganizationsController {
 
   @Get(':orgId/members')
   @UseGuards(OrgRoleGuard)
+  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
   async getMembers(@Param('orgId') orgId: string) {
     return this.orgService.getMembers(orgId);
   }

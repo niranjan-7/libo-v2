@@ -386,15 +386,11 @@ export class OrganizationsService {
   async acceptInvitation(userId: string, rawToken: string) {
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
-    // Find invitation by token hash or raw token
-    let invite = await this.inviteRepo.findOne({
+    // Only the hash of the token is stored, so look it up by hash. (Matching the
+    // raw input against token_hash would let a leaked hash work as a token.)
+    const invite = await this.inviteRepo.findOne({
       where: { token_hash: tokenHash },
     });
-    if (!invite) {
-      invite = await this.inviteRepo.findOne({
-        where: { token_hash: rawToken },
-      });
-    }
 
     if (!invite) {
       throw new NotFoundException('Invitation token is invalid');
@@ -411,6 +407,11 @@ export class OrganizationsService {
     const user = await this.userRepo.findOne({ where: { user_id: userId } });
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    // An invitation is for one person: holding the link is not enough.
+    if (user.email.trim().toLowerCase() !== invite.email.trim().toLowerCase()) {
+      throw new ForbiddenException('This invitation was sent to a different email address');
     }
 
     // 1. Assign Org Membership
