@@ -3,7 +3,6 @@ import {
   Logger,
   NotFoundException,
   ConflictException,
-  BadRequestException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -28,7 +27,8 @@ export class CatalogService {
 
   /**
    * Searches the conceptual book catalog with library-scoped copy counts.
-   * If the catalog is completely empty, it automatically seeds initial demo data.
+   * An empty catalog returns no results; demo data is only added explicitly
+   * (POST .../catalog/seed or the seed-demo-data CLI), never by a read.
    */
   async searchCatalog(
     organizationId: string,
@@ -36,12 +36,6 @@ export class CatalogService {
     query: CatalogQueryDto,
   ): Promise<CatalogSearchResponse> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
-
-    // Auto-seed initial catalog if library has 0 books
-    const bookCountRes = await tenantDs.query(`SELECT COUNT(*) as count FROM "books"`);
-    if (parseInt(bookCountRes[0]?.count || '0', 10) === 0) {
-      await this.seedLibraryDemoCatalog(tenantDs, libraryId);
-    }
 
     const { search, category, status, sort = 'relevance', limit = 20, offset = 0 } = query;
 
@@ -216,7 +210,7 @@ export class CatalogService {
 
     // 5. Fetch all copies of these editions in this library
     const editionIds = editions.map((e: any) => e.editionId);
-    let copiesByEdition: Record<string, BookCopyDto[]> = {};
+    const copiesByEdition: Record<string, BookCopyDto[]> = {};
 
     if (editionIds.length > 0) {
       const copyRows = await tenantDs.query(
@@ -321,19 +315,10 @@ export class CatalogService {
   ): Promise<{ items: BookCopyDto[]; stats: InventoryStatsResponse; total: number }> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
-    // Auto-seed if 0 copies
-    const copyCountRes = await tenantDs.query(
-      `SELECT COUNT(*) as count FROM "book_copies" WHERE library_id = $1`,
-      [libraryId],
-    );
-    if (parseInt(copyCountRes[0]?.count || '0', 10) === 0) {
-      await this.seedLibraryDemoCatalog(tenantDs, libraryId);
-    }
-
     const { search, status, condition, limit = 25, offset = 0 } = query;
 
-    let where = [`c.library_id = $1`];
-    let params: any[] = [libraryId];
+    const where = [`c.library_id = $1`];
+    const params: any[] = [libraryId];
     let pIdx = 2;
 
     if (search && search.trim()) {
@@ -531,16 +516,12 @@ export class CatalogService {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
     // 1. Resolve floor
-    let floorRows = await tenantDs.query(
+    const floorRows = await tenantDs.query(
       `SELECT * FROM "library_floors" WHERE library_id = $1 AND floor_number = $2`,
       [libraryId, floorNumber],
     );
     if (floorRows.length === 0) {
-      await this.seedLibraryDemoCatalog(tenantDs, libraryId);
-      floorRows = await tenantDs.query(
-        `SELECT * FROM "library_floors" WHERE library_id = $1 AND floor_number = $2`,
-        [libraryId, floorNumber],
-      );
+      throw new NotFoundException(`Floor ${floorNumber} has not been set up for this library yet`);
     }
     const floor = floorRows[0];
 
@@ -553,6 +534,18 @@ export class CatalogService {
       [floor.floor_id],
     );
     const version = versionRows[0];
+    if (!version) {
+      // Floor exists but no layout has been drafted yet: show an empty canvas.
+      return {
+        floorId: floor.floor_id,
+        floorName: floor.name,
+        floorNumber: floor.floor_number,
+        canvasWidth: parseFloat(floor.canvas_width),
+        canvasHeight: parseFloat(floor.canvas_height),
+        versionNumber: 0,
+        fixtures: [],
+      };
+    }
 
     // 3. Resolve spatial layouts linked to logical rack locations
     const fixtureRows = await tenantDs.query(

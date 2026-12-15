@@ -1,0 +1,153 @@
+import React from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Bell, Code2, Library, LogOut, Menu, Moon, Palette, Shield, Sun } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useTheme } from '../../theme/ThemeContext';
+import { paths, rolePillClass, titleForPath } from './navigation';
+import { useLibraryModel } from './useLibraryModel';
+
+interface TopBarProps {
+  libraryId: string | null;
+  unreadCount: number;
+  onToggleMobileNav: () => void;
+  onOpenAppearance: () => void;
+  onOpenNotifications: () => void;
+}
+
+export const TopBar: React.FC<TopBarProps> = ({
+  libraryId,
+  unreadCount,
+  onToggleMobileNav,
+  onOpenAppearance,
+  onOpenNotifications,
+}) => {
+  const { user, logout } = useAuth();
+  const { theme, toggleDarkMode } = useTheme();
+  const { accessibleLibraries, effectiveRole, currentBranchName } = useLibraryModel();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const title = titleForPath(pathname);
+
+  return (
+    <header className="app-topbar">
+      <button type="button" className="icon-btn mobile-menu-btn" aria-label="Toggle navigation menu" onClick={onToggleMobileNav}>
+        <Menu size={18} />
+      </button>
+
+      {libraryId ? (
+        <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => navigate(paths.libraries)}
+            className="btn secondary"
+            style={{ padding: '5px 10px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '5px', borderRadius: '8px' }}
+            title="Exit to Libraries Hub"
+          >
+            <ArrowLeft size={13} className="back-arrow-icon" />
+            <span>All Libraries</span>
+          </button>
+
+          <span style={{ color: 'var(--muted)', opacity: 0.6 }}>/</span>
+
+          {accessibleLibraries.length > 1 ? (
+            <select
+              aria-label="Switch library"
+              value={libraryId}
+              onChange={(e) => {
+                navigate(e.target.value === '__EXIT__' ? paths.libraries : paths.library(e.target.value));
+              }}
+              className="top-select"
+              style={{ fontWeight: 700, padding: '5px 10px', fontSize: '12px' }}
+            >
+              {accessibleLibraries.map((lib) => (
+                <option key={lib.libraryId} value={lib.libraryId}>
+                  {lib.name}
+                </option>
+              ))}
+              <option value="__EXIT__">← Exit to Libraries Hub</option>
+            </select>
+          ) : (
+            <strong style={{ color: 'var(--text)', fontSize: '13px' }}>{currentBranchName}</strong>
+          )}
+
+          <span style={{ color: 'var(--muted)', opacity: 0.6 }}>/</span>
+          <span style={{ color: 'var(--muted)', fontSize: '12px' }} aria-current="page">
+            {title}
+          </span>
+        </nav>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+          <Library size={16} color="var(--accent)" />
+          <strong style={{ color: 'var(--text)', fontSize: '13px' }}>Library Platform Hub</strong>
+          <span style={{ color: 'var(--muted)', opacity: 0.6 }}>/</span>
+          <span style={{ color: 'var(--muted)', fontSize: '12px' }}>{title}</span>
+        </div>
+      )}
+
+      <div className="top-spacer" />
+
+      <span className={`pill ${rolePillClass(effectiveRole)}`} style={{ fontSize: '11px', fontWeight: 700 }}>
+        <Shield size={11} style={{ marginRight: '4px' }} />
+        {libraryId ? `${effectiveRole} • ${currentBranchName}` : effectiveRole}
+      </span>
+
+      <button onClick={onOpenAppearance} className="icon-btn" title="Customize theme & appearance" aria-label="Customize theme & appearance">
+        <Palette size={16} />
+      </button>
+
+      <button
+        onClick={onOpenNotifications}
+        className="icon-btn"
+        style={{ position: 'relative' }}
+        title="View notifications"
+        aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ''}`}
+      >
+        <Bell size={16} />
+        {unreadCount > 0 && (
+          <span
+            style={{
+              position: 'absolute',
+              top: '-3px',
+              right: '-3px',
+              background: 'var(--status-danger-text)',
+              color: '#fff',
+              fontSize: '9px',
+              fontWeight: 800,
+              borderRadius: '10px',
+              padding: '1px 5px',
+              minWidth: '15px',
+              textAlign: 'center',
+              lineHeight: '13px',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.25)',
+            }}
+          >
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        )}
+      </button>
+
+      <NavLink
+        to={paths.apiExplorer}
+        className={({ isActive }) => `btn sm ${isActive ? 'primary' : 'secondary'}`}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 750, padding: '6px 11px', borderRadius: '8px' }}
+        title="Open API Documentation & Interactive Swagger Explorer"
+      >
+        <Code2 size={13} /> APIs
+      </NavLink>
+
+      <button onClick={toggleDarkMode} className="icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">
+        {theme.darkMode ? <Sun size={15} /> : <Moon size={15} />}
+      </button>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="avatar">{user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}</div>
+        <div style={{ fontSize: '12px' }}>
+          <div style={{ fontWeight: 700 }}>{user?.displayName}</div>
+          <div style={{ color: 'var(--muted)', fontSize: '11px' }}>{user?.email}</div>
+        </div>
+        <button onClick={() => logout()} className="btn" style={{ padding: '6px 10px', fontSize: '11px' }} title="Sign Out" aria-label="Sign out">
+          <LogOut size={14} />
+        </button>
+      </div>
+    </header>
+  );
+};

@@ -1,0 +1,127 @@
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Cron } from '@nestjs/schedule';
+import { TenantDatabaseRegistryService } from '../control-plane/tenant-database-registry.service';
+import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
+import { BackgroundJobsService, JobName } from './background-jobs.service';
+
+export interface SweepSummary {
+  jobName: JobName;
+  ran: number;
+  skippedBusy: number;
+  failed: number;
+}
+
+/**
+ * Runs the circulation jobs on a schedule for every library of every healthy
+ * tenant. Disabled when SCHEDULED_JOBS_ENABLED is 'false' (tests, CI, or
+ * extra API instances that shouldn't schedule). Running on several instances is
+ * still safe: each run takes a per-library database lock, and a busy lock is
+ * skipped rather than waited on.
+ *
+ * - Hold expiry: every 15 minutes (pickup windows are 72 hours).
+ * - Overdue fines: hourly. Fines are unique per loan and day, so repeated runs
+ *   never double-charge; hourly runs pick up each library's new day promptly.
+ * - Notification delivery retries: every 5 minutes.
+ */
+@Injectable()
+export class JobsSchedulerService {
+  private readonly logger = new Logger(JobsSchedulerService.name);
+
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly registryService: TenantDatabaseRegistryService,
+    private readonly tenantConnectionService: TenantConnectionService,
+    private readonly jobs: BackgroundJobsService,
+  ) {}
+
+  get enabled(): boolean {
+    return this.configService.get<string>('SCHEDULED_JOBS_ENABLED', 'true') !== 'false';
+  }
+
+  @Cron('*/15 * * * *', { name: 'hold-expiry-sweep' })
+  async scheduledHoldExpiry(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('HOLD_EXPIRY_SWEEP');
+  }
+
+  @Cron('5 * * * *', { name: 'overdue-fine-sweep' })
+  async scheduledOverdueFines(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('OVERDUE_FINE_SWEEP');
+  }
+
+  @Cron('*/5 * * * *', { name: 'notification-delivery-sweep' })
+  async scheduledNotificationDelivery(): Promise<void> {
+    if (this.enabled) await this.sweepAllOrganizations();
+  }
+
+  /**
+   * Runs a per-library job for every active library in every healthy tenant.
+   * `onlyOrganizationIds` narrows the sweep (used by tests and manual runs).
+   */
+  async sweepAllLibraries(
+    jobName: 'HOLD_EXPIRY_SWEEP' | 'OVERDUE_FINE_SWEEP',
+    onlyOrganizationIds?: string[],
+  ): Promise<SweepSummary> {
+    const summary: SweepSummary = { jobName, ran: 0, skippedBusy: 0, failed: 0 };
+    for (const orgId of await this.organizations(onlyOrganizationIds)) {
+      let libraryIds: string[];
+      try {
+        const tenantDs = await this.tenantConnectionService.getTenantConnection(orgId);
+        const rows = await tenantDs.query(`SELECT "library_id" FROM "libraries" WHERE "status" = 'ACTIVE'`);
+        libraryIds = rows.map((r: any) => r.library_id);
+      } catch (err: any) {
+        summary.failed++;
+        this.logger.error(`${jobName}: could not list libraries for org ${orgId}: ${err.message}`);
+        continue;
+      }
+      for (const libraryId of libraryIds) {
+        await this.runOne(summary, `${orgId}/${libraryId}`, () =>
+          jobName === 'HOLD_EXPIRY_SWEEP'
+            ? this.jobs.runHoldExpirySweep(orgId, libraryId)
+            : this.jobs.runOverdueFineSweep(orgId, libraryId),
+        );
+      }
+    }
+    this.logSummary(summary);
+    return summary;
+  }
+
+  /** Runs the organization-wide notification delivery job for every healthy tenant. */
+  async sweepAllOrganizations(onlyOrganizationIds?: string[]): Promise<SweepSummary> {
+    const summary: SweepSummary = { jobName: 'NOTIFICATION_DELIVERY_SWEEP', ran: 0, skippedBusy: 0, failed: 0 };
+    for (const orgId of await this.organizations(onlyOrganizationIds)) {
+      await this.runOne(summary, orgId, () => this.jobs.runNotificationDeliverySweep(orgId));
+    }
+    this.logSummary(summary);
+    return summary;
+  }
+
+  private async organizations(only?: string[]): Promise<string[]> {
+    const healthy = await this.registryService.listHealthyOrganizationIds();
+    return only ? healthy.filter((id) => only.includes(id)) : healthy;
+  }
+
+  private async runOne(summary: SweepSummary, target: string, run: () => Promise<{ success: boolean; error?: string }>) {
+    try {
+      const result = await run();
+      if (result.success) summary.ran++;
+      else {
+        summary.failed++;
+        this.logger.error(`${summary.jobName} failed for ${target}: ${result.error}`);
+      }
+    } catch (err: any) {
+      if (err instanceof ConflictException) {
+        summary.skippedBusy++; // another instance (or a manual run) is already doing it
+      } else {
+        summary.failed++;
+        this.logger.error(`${summary.jobName} failed for ${target}: ${err.message}`);
+      }
+    }
+  }
+
+  private logSummary(s: SweepSummary) {
+    const line = `${s.jobName}: ${s.ran} ran, ${s.skippedBusy} skipped (already running), ${s.failed} failed`;
+    if (s.failed) this.logger.warn(line);
+    else this.logger.log(line);
+  }
+}

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
-  Code2,
   ExternalLink,
   Search,
   Send,
@@ -10,19 +9,15 @@ import {
   ChevronDown,
   ChevronRight,
   Shield,
-  Layers,
   Terminal,
-  Zap,
-  Globe,
-  Database,
   RefreshCw,
   Download,
   AlertCircle,
-  FileCode2,
   Clock,
   Sparkles,
 } from 'lucide-react';
 import { useToast } from '../ui/Toast';
+import { API_REQUEST_HEADERS } from '../../api/client';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -746,7 +741,6 @@ export const ApiExplorerScreen: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>('auth-me');
 
   // Interactive Request State
-  const [requestHeaders, setRequestHeaders] = useState<Record<string, string>>({});
   const [paramValues, setParamValues] = useState<Record<string, string>>({});
   const [bodyInputs, setBodyInputs] = useState<Record<string, string>>({});
 
@@ -876,9 +870,10 @@ export const ApiExplorerScreen: React.FC = () => {
     let curl = `curl -X ${endpoint.method} "${url}" \\\n`;
     curl += `  -H "Accept: application/json" \\\n`;
 
-    const storedToken = localStorage.getItem('auth_token');
+    // The browser session is an HttpOnly cookie this page can't read, so the
+    // command uses a placeholder: paste the token returned by POST /auth/login.
     if (endpoint.requiresAuth) {
-      curl += `  -H "Authorization: Bearer ${storedToken || '<YOUR_JWT_TOKEN>'}" \\\n`;
+      curl += `  -H "Authorization: Bearer <YOUR_JWT_TOKEN>" \\\n`;
     }
     if (endpoint.path.includes('/organizations/')) {
       curl += `  -H "x-organization-id: ${activeOrgId}" \\\n`;
@@ -911,14 +906,11 @@ export const ApiExplorerScreen: React.FC = () => {
     const start = performance.now();
     const url = buildEffectiveUrl(endpoint);
 
+    // Authenticated by the session cookie (credentials: 'include' below).
     const headers: Record<string, string> = {
       Accept: 'application/json',
+      ...API_REQUEST_HEADERS,
     };
-
-    const storedToken = localStorage.getItem('auth_token');
-    if (storedToken) {
-      headers['Authorization'] = `Bearer ${storedToken}`;
-    }
     if (activeOrgId) {
       headers['x-organization-id'] = activeOrgId;
     }

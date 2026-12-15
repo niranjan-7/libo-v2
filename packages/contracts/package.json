@@ -7,8 +7,8 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc --noEmit",
-    "lint": "echo \"Contracts: Lint passed\"",
-    "test": "echo \"Contracts: Tests passed\""
+    "lint": "eslint src",
+    "test": "echo \"contracts: no tests (types only)\""
   },
   "dependencies": {},
   "devDependencies": {

@@ -150,7 +150,36 @@ describe('Reader Discovery, Access Requests & Staff Invite Hierarchy Integration
   }, 60000);
 
   afterAll(async () => {
+    // Close tenant pools first: open pools kept Jest from exiting.
+    if (connectionService) {
+      await connectionService.onApplicationShutdown();
+    }
     if (controlPlaneDs && controlPlaneDs.isInitialized) {
+      // Remove everything this suite created (previously every run left an
+      // org, its tenant database and three users behind).
+      if (testOrgId) {
+        const rows = await controlPlaneDs.query(
+          `SELECT "database_name" FROM "tenant_database_registry" WHERE "organization_id" = $1`,
+          [testOrgId],
+        );
+        const dbName: string | undefined = rows[0]?.database_name;
+        if (dbName) {
+          await controlPlaneDs.query(
+            `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
+            [dbName],
+          );
+          await controlPlaneDs.query(`DROP DATABASE IF EXISTS "${dbName}"`).catch(() => undefined);
+        }
+        for (const table of ['libraries_directory', 'control_plane_audit_logs', 'org_invitations', 'organizations']) {
+          await controlPlaneDs
+            .query(`DELETE FROM "${table}" WHERE "organization_id" = $1`, [testOrgId])
+            .catch(() => undefined);
+        }
+      }
+      const userIds = [ownerUserId, adminUserId, readerUserId].filter(Boolean);
+      if (userIds.length) {
+        await controlPlaneDs.query(`DELETE FROM "users" WHERE "user_id" = ANY($1::uuid[])`, [userIds]);
+      }
       await controlPlaneDs.destroy();
     }
   });

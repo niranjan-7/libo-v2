@@ -17,7 +17,7 @@ import {
 import { Card, KpiCard } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { TextInput, Select, FormField } from '../ui/Input';
-import { Chip, StatusBadge } from '../ui/Pill';
+import { StatusBadge } from '../ui/Pill';
 import { LoadingState, EmptyState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Dialog } from '../ui/Dialog';
@@ -28,24 +28,18 @@ import {
   Clock,
   AlertTriangle,
   CheckCircle2,
-  RefreshCw,
-  Search,
   Plus,
   ArrowRightLeft,
-  Calendar,
   User,
-  ShieldCheck,
   Settings,
   Flame,
   Check,
   Receipt,
-  ShieldAlert,
   Play,
-  FileText,
 } from 'lucide-react';
 
 export const CirculationDeskScreen: React.FC = () => {
-  const { currentOrg, currentLibrary, user } = useAuth();
+  const { currentOrg, currentLibrary } = useAuth();
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<'loans' | 'reservations' | 'fines' | 'audit'>('loans');
@@ -248,7 +242,7 @@ export const CirculationDeskScreen: React.FC = () => {
   const handleMarkReadyForPickup = async (reservationId: string, bookTitle: string) => {
     if (!orgId || !libraryId) return;
     try {
-      const res = await api.circulation.markReadyForPickup(orgId, libraryId, reservationId, {});
+      await api.circulation.markReadyForPickup(orgId, libraryId, reservationId, {});
       showToast(`Reservation for "${bookTitle}" confirmed ready. 72-hour pickup countdown started!`, 'success');
       loadData();
     } catch (err: any) {

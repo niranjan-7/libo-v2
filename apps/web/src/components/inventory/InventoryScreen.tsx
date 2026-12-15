@@ -42,7 +42,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
     loanedCopies: 0,
     exceptionsCount: 0,
   });
-  const [total, setTotal] = useState(0);
+  const [, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
   // Filters

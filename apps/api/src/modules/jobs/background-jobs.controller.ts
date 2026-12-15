@@ -11,11 +11,12 @@ import { BackgroundJobsService } from './background-jobs.service';
 import { JobRunResultDto, OrgRole } from '@library/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 @Controller('organizations/:orgId/libraries/:libraryId/jobs')
-@UseGuards(JwtAuthGuard, OrgRoleGuard)
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class BackgroundJobsController {
   constructor(private readonly jobsService: BackgroundJobsService) {}
 
@@ -45,10 +46,10 @@ export class BackgroundJobsController {
   @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
   @HttpCode(HttpStatus.OK)
   async runNotificationDeliveries(
+    // Deliveries are stored per organization; :libraryId only scopes access (LibraryAccessGuard).
     @Param('orgId') orgId: string,
-    @Param('libraryId') libraryId: string,
   ): Promise<JobRunResultDto> {
-    return this.jobsService.runNotificationDeliverySweep(orgId, libraryId);
+    return this.jobsService.runNotificationDeliverySweep(orgId);
   }
 
   @Get('status')

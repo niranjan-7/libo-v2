@@ -11,9 +11,10 @@ import {
 } from '@library/contracts';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { Pill, Chip } from '../ui/Pill';
-import { LoadingState, ErrorState } from '../ui/StateIndicators';
+import { Pill } from '../ui/Pill';
+import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
+import { paths } from '../shell/navigation';
 import {
   FolderHeart,
   Award,
@@ -23,15 +24,12 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  BookOpen,
   Check,
   Lock,
   Globe,
   EyeOff,
-  ShieldAlert,
   Loader2,
   X,
-  ExternalLink,
 } from 'lucide-react';
 
 interface CommunityScreenProps {
@@ -64,7 +62,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
   const [loadingBadges, setLoadingBadges] = useState<boolean>(false);
 
   // Review Policy state
-  const [policy, setPolicy] = useState<ReviewPolicyConfigDto | null>(null);
+  const [, setPolicy] = useState<ReviewPolicyConfigDto | null>(null);
   const [requireBorrow, setRequireBorrow] = useState<boolean>(false);
   const [minAgeDays, setMinAgeDays] = useState<number>(0);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
@@ -224,7 +222,10 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
 
   // Share deep link
   const handleShareCollection = (collId: string) => {
-    const url = `${window.location.origin}?collectionId=${collId}`;
+    // Links into this library's community page; old /?collectionId= links still redirect here.
+    const url = currentLibrary
+      ? `${window.location.origin}${paths.librarySection(currentLibrary.libraryId, 'community')}?collectionId=${collId}`
+      : `${window.location.origin}/?collectionId=${collId}`;
     navigator.clipboard.writeText(url).then(() => {
       setCopiedLink(collId);
       showToast('Collection share link copied to clipboard!', 'success');

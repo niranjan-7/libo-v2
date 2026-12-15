@@ -8,6 +8,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { AuditModule } from '../audit/audit.module';
 import { BackgroundJobsService } from './background-jobs.service';
 import { BackgroundJobsController } from './background-jobs.controller';
+import { JobsSchedulerService } from './jobs-scheduler.service';
 
 @Module({
   imports: [
@@ -18,8 +19,8 @@ import { BackgroundJobsController } from './background-jobs.controller';
     NotificationsModule,
     AuditModule,
   ],
-  providers: [BackgroundJobsService],
+  providers: [BackgroundJobsService, JobsSchedulerService],
   controllers: [BackgroundJobsController],
-  exports: [BackgroundJobsService],
+  exports: [BackgroundJobsService, JobsSchedulerService],
 })
 export class BackgroundJobsModule {}

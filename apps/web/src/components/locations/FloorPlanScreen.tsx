@@ -7,7 +7,6 @@ import {
   LibraryFloorDto,
   CreateFloorRequest,
   FloorCirculationHeatmapResponse,
-  RackCirculationHeatmapDto,
 } from '@library/contracts';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -24,28 +23,17 @@ import {
   BookOpen,
   Edit3,
   Plus,
-  Layers,
   Eye,
   Flame,
-  TrendingUp,
-  Sparkles,
-  BarChart2,
   Navigation,
   Compass,
   Maximize2,
   Minimize2,
   ZoomIn,
   ZoomOut,
-  RotateCcw,
   Search,
-  Filter,
   X,
-  ChevronRight,
   Footprints,
-  Info,
-  CornerDownRight,
-  SlidersHorizontal,
-  ChevronDown,
   Copy,
   Check,
 } from 'lucide-react';
@@ -120,7 +108,6 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
   const [heatmapTimeRange, setHeatmapTimeRange] = useState<'30d' | '90d' | 'all'>('30d');
   const [heatmapData, setHeatmapData] = useState<FloorCirculationHeatmapResponse | null>(null);
   const [loadingHeatmap, setLoadingHeatmap] = useState<boolean>(false);
-  const [hoveredHeatmapRackCode, setHoveredHeatmapRackCode] = useState<string | null>(null);
 
   // Shelf Copy Search
   const [shelfBookSearch, setShelfBookSearch] = useState<string>('');
@@ -375,6 +362,8 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
     if (floorPlan && viewportRef.current) {
       handleFitToView();
     }
+    // Only when a different floor loads; re-fitting on every floorPlan/handler change would reset the user's pan/zoom.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [floorPlan?.floorId]);
 
   // When selected rack changes, optionally re-center or open inspector
@@ -410,7 +399,8 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
     : null;
 
   // Generate orthogonal wayfinding path SVG `d`
-  const wayfindingSvgPath = React.useMemo(() => {
+  // (Plain calculations: cheap, and memoising on freshly built objects never hit the cache.)
+  const wayfindingSvgPath = (() => {
     if (!targetCoords) return null;
     const sx = entranceCoords.x;
     const sy = entranceCoords.y;
@@ -420,15 +410,12 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
     // Intermediate aisle waypoints: navigate through central corridor then approach rack
     const midX = sx + (tx - sx) * 0.45;
     return `M ${sx} ${sy} L ${midX} ${sy} L ${midX} ${ty} L ${tx} ${ty}`;
-  }, [entranceCoords, targetCoords]);
+  })();
 
   // Estimated walking distance (1px ≈ 0.05 meters)
-  const estimatedWalkingMeters = React.useMemo(() => {
-    if (!targetCoords) return 0;
-    const dx = Math.abs(targetCoords.x - entranceCoords.x);
-    const dy = Math.abs(targetCoords.y - entranceCoords.y);
-    return Math.round((dx + dy) * 0.045);
-  }, [entranceCoords, targetCoords]);
+  const estimatedWalkingMeters = targetCoords
+    ? Math.round((Math.abs(targetCoords.x - entranceCoords.x) + Math.abs(targetCoords.y - entranceCoords.y)) * 0.045)
+    : 0;
 
   // Genres available across books for quick thematic filtering
   const availableGenres = React.useMemo(() => {
@@ -1185,12 +1172,6 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
 
                       <button
                         onClick={() => handleSelectRack(rackCode)}
-                        onMouseEnter={() => {
-                          if (rackCode) setHoveredHeatmapRackCode(rackCode);
-                        }}
-                        onMouseLeave={() => {
-                          setHoveredHeatmapRackCode(null);
-                        }}
                         className="rack-fixture-card"
                         style={{
                           width: '100%',

@@ -337,6 +337,10 @@ export class OrganizationsService {
       }
     }
 
+    if (dto.proposedRole === 'LIBRARIAN' && !dto.targetLibraryId) {
+      throw new BadRequestException('A librarian invitation must specify the library they will staff');
+    }
+
     // 3. Generate secure random invite token
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -345,7 +349,9 @@ export class OrganizationsService {
     const invitation = this.inviteRepo.create({
       organization_id: organizationId,
       email: dto.email,
-      proposed_role: (dto.proposedRole === 'LIBRARIAN' ? OrgRole.MEMBER : dto.proposedRole) as OrgRole,
+      // Keep 'LIBRARIAN' as-is: acceptance maps it to org MEMBER + library LIBRARIAN.
+      // (Collapsing it to MEMBER here used to turn invited librarians into readers.)
+      proposed_role: dto.proposedRole as OrgRole,
       target_library_id: dto.targetLibraryId || null,
       token_hash: tokenHash,
       expires_at: expiresAt,
@@ -380,15 +386,11 @@ export class OrganizationsService {
   async acceptInvitation(userId: string, rawToken: string) {
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
-    // Find invitation by token hash or raw token
-    let invite = await this.inviteRepo.findOne({
+    // Only the hash of the token is stored, so look it up by hash. (Matching the
+    // raw input against token_hash would let a leaked hash work as a token.)
+    const invite = await this.inviteRepo.findOne({
       where: { token_hash: tokenHash },
     });
-    if (!invite) {
-      invite = await this.inviteRepo.findOne({
-        where: { token_hash: rawToken },
-      });
-    }
 
     if (!invite) {
       throw new NotFoundException('Invitation token is invalid');
@@ -405,6 +407,11 @@ export class OrganizationsService {
     const user = await this.userRepo.findOne({ where: { user_id: userId } });
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    // An invitation is for one person: holding the link is not enough.
+    if (user.email.trim().toLowerCase() !== invite.email.trim().toLowerCase()) {
+      throw new ForbiddenException('This invitation was sent to a different email address');
     }
 
     // 1. Assign Org Membership

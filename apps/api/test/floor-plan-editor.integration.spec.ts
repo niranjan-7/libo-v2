@@ -33,7 +33,6 @@ describe('Floor Management, Spatial Layouts, Versions & Publishing Integration T
   let configService: ConfigService;
 
   let staffUserId: string;
-  let readerUserId: string;
   let testOrgId: string;
   let libraryAId: string;
   let libraryBId: string;
@@ -116,7 +115,7 @@ describe('Floor Management, Spatial Layouts, Versions & Publishing Integration T
       password: 'SecurePassword123!',
       displayName: 'Reader Map Viewer',
     });
-    readerUserId = readerReg.user.userId;
+    expect(readerReg.user.userId).toBeDefined();
 
     // Create Organization & Provision Dedicated Tenant Database
     const orgSlug = `floor-test-${Date.now()}`;

@@ -14,11 +14,12 @@ import { TopUpDto, WalletTransactionsQueryDto } from './dto/wallet.dto';
 import { WalletDto, WalletTransactionDto, OrgRole } from '@library/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 @Controller('organizations/:orgId/libraries/:libraryId/wallets')
-@UseGuards(JwtAuthGuard, OrgRoleGuard)
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class WalletController {
   constructor(private readonly walletService: WalletService) {}
 

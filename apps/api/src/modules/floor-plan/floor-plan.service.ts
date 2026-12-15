@@ -6,7 +6,6 @@ import {
   ConflictException,
   Optional,
 } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { AuditService } from '../audit/audit.service';
 import {

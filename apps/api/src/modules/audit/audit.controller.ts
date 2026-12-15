@@ -9,10 +9,11 @@ import { AuditService } from './audit.service';
 import { SystemAuditLogDto, OrgRole } from '@library/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
 
 @Controller('organizations/:orgId/libraries/:libraryId/audit-logs')
-@UseGuards(JwtAuthGuard, OrgRoleGuard)
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 

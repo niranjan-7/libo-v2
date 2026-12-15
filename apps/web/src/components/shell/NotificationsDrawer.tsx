@@ -1,0 +1,258 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { NotificationDto } from '@library/contracts';
+import { ArrowRight, Bell, X } from 'lucide-react';
+import { api } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../ui/Toast';
+import { paths } from './navigation';
+
+/** Polls the signed-in user's notifications for the current library. */
+export function useNotifications() {
+  const { currentOrg, currentLibrary } = useAuth();
+  const { showToast } = useToast();
+  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const orgId = currentOrg?.organization.organizationId;
+  const libraryId = currentLibrary?.libraryId;
+
+  const refresh = useCallback(async () => {
+    if (!orgId || !libraryId) return;
+    try {
+      const res = await api.notifications.getMyNotifications(orgId, libraryId);
+      setNotifications(res.items);
+      setUnreadCount(res.unreadCount);
+    } catch {
+      // Background poll failure is silent
+    }
+  }, [orgId, libraryId]);
+
+  useEffect(() => {
+    refresh();
+    const interval = setInterval(refresh, 20000);
+    return () => clearInterval(interval);
+  }, [refresh]);
+
+  const markAsRead = async (id: string) => {
+    if (!orgId || !libraryId) return;
+    try {
+      await api.notifications.markAsRead(orgId, libraryId, id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.notificationId === id ? { ...n, readAt: new Date().toISOString() } : n)),
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+    } catch (err: any) {
+      showToast(err.message || 'Failed to mark notification as read', 'error');
+    }
+  };
+
+  const markAllAsRead = async () => {
+    if (!orgId || !libraryId) return;
+    try {
+      await api.notifications.markAllAsRead(orgId, libraryId);
+      setNotifications((prev) => prev.map((n) => ({ ...n, readAt: new Date().toISOString() })));
+      setUnreadCount(0);
+      showToast('All notifications marked as read', 'info');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to mark all as read', 'error');
+    }
+  };
+
+  return { notifications, unreadCount, markAsRead, markAllAsRead };
+}
+
+/** Where a notification should take the user, or null if it has no destination. */
+export function notificationTarget(n: NotificationDto, fallbackLibraryId?: string): string | null {
+  const libraryId = n.libraryId || n.payload?.libraryId || fallbackLibraryId;
+  if (!libraryId) return null;
+  if (n.eventType === 'READER_ACCESS_REQUEST_PENDING') {
+    const highlight = n.payload?.requestId ? `&highlight=${encodeURIComponent(n.payload.requestId)}` : '';
+    return `${paths.librarySection(libraryId, 'members')}?tab=requests${highlight}`;
+  }
+  if (/^(LOAN_|RESERVATION_|FINE_|WALLET_)/.test(n.eventType)) {
+    return paths.librarySection(libraryId, 'my-loans');
+  }
+  return paths.librarySection(libraryId, 'catalog');
+}
+
+interface NotificationsDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  model: ReturnType<typeof useNotifications>;
+}
+
+export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ isOpen, onClose, model }) => {
+  const navigate = useNavigate();
+  const { currentLibrary } = useAuth();
+  const { showToast } = useToast();
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = model;
+
+  if (!isOpen) return null;
+
+  const handleClick = (n: NotificationDto) => {
+    if (!n.readAt) markAsRead(n.notificationId);
+    onClose();
+    const target = notificationTarget(n, currentLibrary?.libraryId);
+    if (!target) return;
+    navigate(target);
+    if (n.eventType === 'READER_ACCESS_REQUEST_PENDING') {
+      showToast('Opening Reader Access Requests for review & approval.', 'info');
+    } else if (n.eventType === 'ACCESS_REQUEST_APPROVED') {
+      showToast('Your reader access request was approved! Welcome.', 'success');
+    }
+  };
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1000,
+        display: 'flex',
+        justifyContent: 'flex-end',
+        background: 'rgba(0,0,0,0.4)',
+      }}
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-label="Notifications"
+        style={{
+          width: '100%',
+          maxWidth: '420px',
+          height: '100%',
+          background: 'var(--canvas)',
+          borderLeft: '1px solid var(--border)',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: 'var(--shadow-lg)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          style={{
+            padding: '16px 20px',
+            borderBottom: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Bell size={18} color="var(--accent)" />
+            <span style={{ fontWeight: 700, fontSize: '15px' }}>Notifications</span>
+            {unreadCount > 0 && (
+              <span className="pill blue" style={{ fontSize: '10px' }}>
+                {unreadCount} new
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {unreadCount > 0 && (
+              <button onClick={markAllAsRead} className="btn" style={{ fontSize: '11px', padding: '4px 8px' }}>
+                Mark all read
+              </button>
+            )}
+            <button onClick={onClose} className="icon-btn" aria-label="Close">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {notifications.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '40px 10px', color: 'var(--muted)' }}>
+              <Bell size={32} style={{ margin: '0 auto 12px', opacity: 0.3 }} />
+              <div style={{ fontWeight: 600 }}>No notifications yet</div>
+              <div style={{ fontSize: '12px', marginTop: '4px' }}>
+                Loan due dates, hold pickup updates, and fines will appear here.
+              </div>
+            </div>
+          ) : (
+            notifications.map((n) => {
+              const isUnread = !n.readAt;
+              return (
+                <button
+                  type="button"
+                  key={n.notificationId}
+                  onClick={() => handleClick(n)}
+                  className="notification-item-card"
+                  style={{
+                    textAlign: 'left',
+                    font: 'inherit',
+                    color: 'inherit',
+                    width: '100%',
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    border: '1px solid',
+                    borderColor: isUnread ? 'var(--accent)' : 'var(--border)',
+                    background: isUnread ? 'var(--canvas-subtle)' : 'var(--surface)',
+                    cursor: 'pointer',
+                    transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+                    position: 'relative',
+                    boxShadow: isUnread ? '0 2px 10px color-mix(in srgb, var(--accent) 14%, transparent)' : 'none',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+                    <div style={{ fontWeight: isUnread ? 700 : 600, fontSize: '13px', color: isUnread ? 'var(--fg)' : 'var(--text)' }}>
+                      {n.title}
+                    </div>
+                    {isUnread && (
+                      <span
+                        style={{
+                          width: '8px',
+                          height: '8px',
+                          borderRadius: '50%',
+                          background: 'var(--accent)',
+                          display: 'inline-block',
+                          marginTop: '4px',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px', lineHeight: 1.4 }}>{n.body}</div>
+                  <div
+                    style={{
+                      fontSize: '10px',
+                      color: 'var(--muted)',
+                      marginTop: '8px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '6px',
+                    }}
+                  >
+                    <span>
+                      {new Date(n.createdAt).toLocaleDateString()}{' '}
+                      {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                    <span style={{ fontFamily: 'monospace', textTransform: 'uppercase', opacity: 0.8 }}>{n.eventType}</span>
+                  </div>
+                  {n.eventType === 'READER_ACCESS_REQUEST_PENDING' && (
+                    <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'flex-end' }}>
+                      <span
+                        className="pill blue"
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '4px 10px',
+                        }}
+                      >
+                        Review & Approve <ArrowRight size={11} />
+                      </span>
+                    </div>
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

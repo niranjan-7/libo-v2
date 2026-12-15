@@ -1,7 +1,7 @@
 import React from 'react';
 import { StatusBadge } from './Pill';
 import { Button } from './Button';
-import { BookOpen, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 export interface BookItem {
   id?: string | number;

@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsNumber, IsOptional, IsString, validateSync } from 'class-validator';
+import { IsEnum, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
 
 export enum Environment {
   Development = 'development',
@@ -23,6 +23,24 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CORS_ORIGIN: string = 'http://localhost:5173';
+
+  // Allows POST .../catalog/seed (demo books, racks, copies). Defaults to on
+  // outside production and off in production.
+  @IsIn(['true', 'false'])
+  @IsOptional()
+  DEMO_SEED_ENABLED?: string;
+
+  // Set to 'false' to stop this instance running the scheduled circulation jobs
+  // (tests and CI do; running them on several instances is safe but redundant).
+  @IsIn(['true', 'false'])
+  @IsOptional()
+  SCHEDULED_JOBS_ENABLED?: string;
+
+  // Express "trust proxy" setting: unset when the API is reached directly,
+  // e.g. 1 when behind one reverse proxy. Needed for correct client IPs.
+  @IsString()
+  @IsOptional()
+  TRUST_PROXY?: string;
 
   // Control Plane DB
   @IsString()
@@ -63,11 +81,19 @@ export class EnvironmentVariables {
   @IsOptional()
   TENANT_DB_TEMPLATE_NAME: string = 'tenant_template_db';
 
-  // Security
+  // Security: required, no default. A missing secret must stop startup rather
+  // than fall back to a value anyone can read in the source code.
   @IsString()
-  @IsOptional()
-  JWT_SECRET: string = 'dev_jwt_secret_minimum_32_characters_key_here';
+  @IsNotEmpty()
+  @MinLength(32, { message: 'JWT_SECRET must be at least 32 characters' })
+  JWT_SECRET!: string;
 }
+
+/** Secrets that are published in this repository and must never sign production tokens. */
+export const PUBLISHED_DEV_JWT_SECRETS = new Set([
+  'super_secret_jwt_key_for_development_minimum_32_characters_long', // .env.example
+  'dev_jwt_secret_minimum_32_characters_key_here', // former hard-coded fallback
+]);
 
 export function validateEnvironment(config: Record<string, unknown>) {
   const validatedConfig = plainToInstance(EnvironmentVariables, config, {
@@ -79,8 +105,28 @@ export function validateEnvironment(config: Record<string, unknown>) {
   });
 
   if (errors.length > 0) {
-    throw new Error(`Environment validation error: ${errors.toString()}`);
+    const details = errors
+      .map((e) => `${e.property}: ${Object.values(e.constraints ?? {}).join('; ')}`)
+      .join('\n  ');
+    throw new Error(`Environment validation error:\n  ${details}`);
+  }
+
+  if (
+    validatedConfig.NODE_ENV === Environment.Production &&
+    PUBLISHED_DEV_JWT_SECRETS.has(validatedConfig.JWT_SECRET)
+  ) {
+    throw new Error(
+      'Environment validation error: JWT_SECRET is the published development value. Set a unique secret for production.',
+    );
   }
 
   return validatedConfig;
+}
+
+/** Whether the demo-catalog seed endpoint is allowed on this server. */
+export function isDemoSeedEnabled(config: { get<T = any>(key: string): T | undefined }): boolean {
+  const explicit = config.get<string>('DEMO_SEED_ENABLED');
+  if (explicit === 'true') return true;
+  if (explicit === 'false') return false;
+  return config.get<string>('NODE_ENV') !== Environment.Production;
 }

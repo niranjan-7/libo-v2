@@ -85,7 +85,7 @@ export class AuthService {
   }
 
   private generateToken(userId: string, email: string): string {
-    const secret = this.configService.get<string>('JWT_SECRET', 'dev_jwt_secret_minimum_32_characters_key_here');
+    const secret = this.configService.getOrThrow<string>('JWT_SECRET');
     return jwt.sign(
       {
         sub: userId,

@@ -14,7 +14,6 @@ import {
   InventoryStatsResponse,
   FloorPlanResponse,
   FloorCirculationHeatmapResponse,
-  RackCirculationHeatmapDto,
   RackDetailResponse,
   LibraryFloorDto,
   CreateFloorRequest,
@@ -45,7 +44,6 @@ import {
   JobRunResultDto,
   ReviewDto,
   CreateReviewRequest,
-  VoteReviewRequest,
   ReviewCommentDto,
   CreateReviewCommentRequest,
   ModerateReviewRequest,
@@ -70,16 +68,22 @@ import {
 
 const API_BASE = '/api/v1';
 
+/**
+ * The session lives only in the API's HttpOnly `auth_token` cookie, which page
+ * scripts can't read. Every request sends `X-Requested-With`, which the API
+ * requires on cookie-authenticated writes as CSRF protection.
+ */
+export const API_REQUEST_HEADERS: Record<string, string> = { 'X-Requested-With': 'libo-web' };
+
+// Older builds kept the JWT in localStorage; remove any leftover copy.
+localStorage.removeItem('auth_token');
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem('auth_token');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    ...API_REQUEST_HEADERS,
     ...(options.headers as Record<string, string>),
   };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
 
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
@@ -109,7 +113,6 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       });
-      if (res.token) localStorage.setItem('auth_token', res.token);
       return res;
     },
     login: async (body: LoginRequest): Promise<AuthResponse> => {
@@ -117,15 +120,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       });
-      if (res.token) localStorage.setItem('auth_token', res.token);
       return res;
     },
     logout: async (): Promise<{ success: boolean }> => {
-      try {
-        await request<{ success: boolean }>('/auth/logout', { method: 'POST' });
-      } finally {
-        localStorage.removeItem('auth_token');
-      }
+      await request<{ success: boolean }>('/auth/logout', { method: 'POST' });
       return { success: true };
     },
     getMe: async (): Promise<AuthResponse> => {
