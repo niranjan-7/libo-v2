@@ -337,6 +337,10 @@ export class OrganizationsService {
       }
     }
 
+    if (dto.proposedRole === 'LIBRARIAN' && !dto.targetLibraryId) {
+      throw new BadRequestException('A librarian invitation must specify the library they will staff');
+    }
+
     // 3. Generate secure random invite token
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -345,7 +349,9 @@ export class OrganizationsService {
     const invitation = this.inviteRepo.create({
       organization_id: organizationId,
       email: dto.email,
-      proposed_role: (dto.proposedRole === 'LIBRARIAN' ? OrgRole.MEMBER : dto.proposedRole) as OrgRole,
+      // Keep 'LIBRARIAN' as-is: acceptance maps it to org MEMBER + library LIBRARIAN.
+      // (Collapsing it to MEMBER here used to turn invited librarians into readers.)
+      proposed_role: dto.proposedRole as OrgRole,
       target_library_id: dto.targetLibraryId || null,
       token_hash: tokenHash,
       expires_at: expiresAt,

@@ -24,11 +24,12 @@ import {
 } from '@library/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 @Controller('organizations/:orgId/libraries/:libraryId/fines')
-@UseGuards(JwtAuthGuard, OrgRoleGuard)
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class FinesController {
   constructor(private readonly finesService: FinesService) {}
 
@@ -43,8 +44,8 @@ export class FinesController {
     @Req() req: any,
     @Query() query: FinesQueryDto,
   ): Promise<{ items: FineDto[]; total: number; totalOutstanding: number }> {
-    // If not admin/owner, restrict query to user's own fines
-    const isStaff = [OrgRole.OWNER, OrgRole.ADMIN].includes(req.orgRole);
+    // Readers only see their own fines; library staff may look up any reader.
+    const isStaff = req.libraryAccess?.isStaff === true;
     const effectiveQuery = isStaff
       ? query
       : { ...query, readerUserId: user.userId };
