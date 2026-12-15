@@ -1487,3 +1487,119 @@ body.dark .progress {
   border-radius: 999px;
   background: linear-gradient(90deg, #10b981 0%, #f59e0b 45%, #f97316 75%, #ef4444 100%);
 }
+
+/* ========================================================
+   FLUID FLOOR PLAN SPATIAL ENGINE & WAYFINDING
+   ======================================================== */
+@keyframes beaconRadar {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.9;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  70% {
+    transform: scale(1.35);
+    opacity: 0.3;
+    box-shadow: 0 0 0 20px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+    box-shadow: 0 0 0 28px transparent;
+  }
+}
+
+@keyframes dashFlow {
+  from {
+    stroke-dashoffset: 40;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pingSoft {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.blueprint-canvas-bg {
+  background-image: 
+    radial-gradient(circle, color-mix(in srgb, var(--border) 65%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+body.dark .blueprint-canvas-bg {
+  background-image: 
+    radial-gradient(circle, rgba(255, 255, 255, 0.12) 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+.floating-map-hud {
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 20;
+}
+
+.minimap-container {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.minimap-container:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.minimap-viewport-rect {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-radius: 4px;
+  pointer-events: none;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 40%, transparent);
+  transition: all 0.05s ease-out;
+}
+
+.rack-fixture-card {
+  position: absolute;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+  text-align: left;
+  user-select: none;
+  transition: transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.rack-fixture-card:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14) !important;
+}
+
+.wayfinding-particle {
+  animation: pingSoft 1.8s infinite ease-in-out;
+}
+
