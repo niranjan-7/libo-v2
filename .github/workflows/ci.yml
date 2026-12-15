@@ -32,6 +32,7 @@ jobs:
 
     env:
       NODE_ENV: test
+      SCHEDULED_JOBS_ENABLED: "false"
       CONTROL_PLANE_DB_HOST: 127.0.0.1
       CONTROL_PLANE_DB_PORT: 5432
       CONTROL_PLANE_DB_USER: postgres

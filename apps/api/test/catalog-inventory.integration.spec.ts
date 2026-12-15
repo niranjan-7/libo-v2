@@ -151,8 +151,24 @@ describe('Catalog & Physical Location Integration Tests', () => {
     }
   });
 
-  describe('1. Auto-seeding and Catalog Search', () => {
-    it('should auto-seed demo works and copies on first catalog search for Library 1', async () => {
+  describe('1. Explicit seeding and Catalog Search', () => {
+    it('should leave a new library empty when it is only read (no automatic demo data)', async () => {
+      const catalog = await catalogService.searchCatalog(testOrgId, library1Id, {});
+      expect(catalog.total).toBe(0);
+      expect(catalog.items).toHaveLength(0);
+
+      const inventory = await catalogService.getInventory(testOrgId, library1Id, {});
+      expect(inventory.total).toBe(0);
+
+      await expect(catalogService.getFloorPlan(testOrgId, library1Id, 1)).rejects.toThrow(NotFoundException);
+
+      // Reading must not have created anything behind the scenes
+      const again = await catalogService.searchCatalog(testOrgId, library1Id, {});
+      expect(again.total).toBe(0);
+    });
+
+    it('should load the demo works and copies when seeding is requested explicitly', async () => {
+      await catalogService.seedLibrary(testOrgId, library1Id);
       const result = await catalogService.searchCatalog(testOrgId, library1Id, {});
       expect(result.items.length).toBeGreaterThanOrEqual(8);
       expect(result.total).toBeGreaterThanOrEqual(8);

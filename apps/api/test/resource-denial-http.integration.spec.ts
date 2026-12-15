@@ -23,9 +23,8 @@ describe('Resource-level denial over HTTP', () => {
     auth = fx.auth;
     lib = fx.libPath;
     org = (path: string) => `/api/v1/organizations/${fx.orgId}${path}`;
-    // Seeds catalog + floor 1 for library 1
-    await api().get(lib(fx.orgId, fx.lib1, '/catalog')).set(auth(fx.owner)).expect(200);
-    await api().get(lib(fx.orgId, fx.lib1, '/floor-plan')).set(auth(fx.owner)).expect(200);
+    // Demo catalog + floor 1 for library 1
+    await fx.seedDemo(fx.lib1);
   }, 180000);
 
   afterAll(async () => {

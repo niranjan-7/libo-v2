@@ -40,8 +40,8 @@ describe('Library access control over HTTP', () => {
     readerBToken = fx.readerB.token;
     readerBId = fx.readerB.userId;
 
-    // Catalog for library 1 (auto-seeded on first read) and one loan + hold for reader A
-    await api().get(lib(orgId, lib1, '/catalog')).set(auth(ownerToken)).expect(200);
+    // Demo catalog for library 1, and one loan + hold for reader A
+    await fx.seedDemo(lib1);
     const inv = await api()
       .get(lib(orgId, lib1, '/inventory'))
       .query({ status: 'AVAILABLE' })

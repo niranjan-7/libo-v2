@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../api/client';
-import { BookWorkDto } from '@library/contracts';
+import { BookWorkDto, OrgRole } from '@library/contracts';
 import { BookCard } from '../ui/BookCard';
 import { TextInput, Select } from '../ui/Input';
 import { Button } from '../ui/Button';
@@ -26,7 +26,9 @@ const CATEGORIES = [
 ];
 
 export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) => {
-  const { currentOrg, currentLibrary } = useAuth();
+  const { currentOrg, currentLibrary, currentRole } = useAuth();
+  // Only owners/admins may load the demo catalog (the API enforces this too).
+  const canSeedDemo = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
   const { showToast } = useToast();
 
   const [books, setBooks] = useState<BookWorkDto[]>([]);
@@ -117,15 +119,17 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           >
             Refresh
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleSeedDemo}
-            disabled={seeding}
-            iconLeft={<Sparkles size={14} />}
-          >
-            {seeding ? 'Seeding...' : 'Seed Demo Data'}
-          </Button>
+          {canSeedDemo && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleSeedDemo}
+              disabled={seeding}
+              iconLeft={<Sparkles size={14} />}
+            >
+              {seeding ? 'Seeding...' : 'Seed Demo Data'}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -191,12 +195,15 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           description={
             searchTerm || selectedCategory !== 'All'
               ? 'No books match your active filter criteria. Try adjusting your search term or category.'
-              : 'This library currently has no books in its catalog. Seed demo data to populate titles, shelves, and physical copies.'
+              : canSeedDemo
+                ? 'This library has no books yet. Add titles and copies from the inventory, or load the demo catalog to explore.'
+                : 'This library has no books in its catalog yet.'
           }
-          action={{
-            label: 'Seed Demo Catalog',
-            onClick: handleSeedDemo,
-          }}
+          action={
+            canSeedDemo && !searchTerm && selectedCategory === 'All'
+              ? { label: 'Load Demo Catalog', onClick: handleSeedDemo }
+              : undefined
+          }
         />
       ) : (
         <>

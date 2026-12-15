@@ -11,6 +11,7 @@ import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { SYSTEM_ACTOR_ID } from '../../common/system-actor';
 import {
   CirculationPolicyDto,
   LoanDto,
@@ -915,7 +916,7 @@ export class CirculationService {
             organizationId,
             {
               libraryId,
-              actorUserId: 'SYSTEM',
+              actorUserId: SYSTEM_ACTOR_ID,
               action: 'EXPIRE_RESERVATION',
               entityType: 'RESERVATION',
               entityId: res.reservation_id,

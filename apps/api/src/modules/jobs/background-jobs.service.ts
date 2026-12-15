@@ -7,182 +7,164 @@ import { FinesService } from '../fines/fines.service';
 import { CirculationService } from '../circulation/circulation.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { JobRunResultDto, NotificationChannel } from '@library/contracts';
 
+import { SYSTEM_ACTOR_ID } from '../../common/system-actor';
+
+export type JobName = 'OVERDUE_FINE_SWEEP' | 'HOLD_EXPIRY_SWEEP' | 'NOTIFICATION_DELIVERY_SWEEP';
+
+/**
+ * Runs the circulation background jobs. Each run holds a PostgreSQL advisory
+ * lock in the organization's tenant database, so the same job can't run twice
+ * at once for the same library, even across several API instances (the old
+ * in-memory lock only covered one process). If the process dies, Postgres
+ * releases the lock with the session.
+ */
 @Injectable()
 export class BackgroundJobsService {
   private readonly logger = new Logger(BackgroundJobsService.name);
 
-  // In-flight mutex locks to prevent duplicate job execution per org/library
-  private readonly runningJobs = new Set<string>();
+  /** Jobs running in *this* API instance, for the status endpoint. */
+  private readonly runningHere = new Set<string>();
 
   constructor(
     private readonly finesService: FinesService,
     private readonly circulationService: CirculationService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
+    private readonly tenantConnectionService: TenantConnectionService,
   ) {}
 
-  private getJobLockKey(jobName: string, orgId: string, libraryId?: string): string {
-    return `${jobName}:${orgId}:${libraryId || 'all'}`;
-  }
-
-  private acquireLock(jobName: string, orgId: string, libraryId?: string): void {
-    const key = this.getJobLockKey(jobName, orgId, libraryId);
-    if (this.runningJobs.has(key)) {
-      throw new ConflictException(
-        `Job '${jobName}' is currently executing for this branch. Duplicate execution prevented.`,
-      );
-    }
-    this.runningJobs.add(key);
-  }
-
-  private releaseLock(jobName: string, orgId: string, libraryId?: string): void {
-    const key = this.getJobLockKey(jobName, orgId, libraryId);
-    this.runningJobs.delete(key);
+  /** Lock key inside the tenant database (one database per organization). */
+  static lockKey(jobName: JobName, scope: string): string {
+    return `libo-job:${jobName}:${scope}`;
   }
 
   /**
-   * Executes daily overdue fine generation with lock protection against duplicate runs.
+   * Runs `work` while holding the advisory lock for (job, scope) in the tenant
+   * database. Throws ConflictException if another run already holds it.
    */
-  async runOverdueFineSweep(
+  private async withJobLock<T>(
     organizationId: string,
-    libraryId: string,
-    actorUserId = '00000000-0000-0000-0000-000000000000',
-  ): Promise<JobRunResultDto> {
-    const jobName = 'OVERDUE_FINE_SWEEP';
-    this.acquireLock(jobName, organizationId, libraryId);
+    jobName: JobName,
+    scope: string,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const key = BackgroundJobsService.lockKey(jobName, scope);
+    const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
+    // Session-level advisory locks belong to one connection, so hold a
+    // dedicated one for the duration of the job.
+    const runner = tenantDs.createQueryRunner();
+    await runner.connect();
+    try {
+      const [{ locked }] = await runner.query(`SELECT pg_try_advisory_lock(hashtext($1)) AS locked`, [key]);
+      if (!locked) {
+        throw new ConflictException(
+          `Job '${jobName}' is already running for this ${scope === 'org' ? 'organization' : 'library'}. Duplicate execution prevented.`,
+        );
+      }
+      const localKey = `${organizationId}:${key}`;
+      this.runningHere.add(localKey);
+      try {
+        return await work();
+      } finally {
+        this.runningHere.delete(localKey);
+        await runner.query(`SELECT pg_advisory_unlock(hashtext($1))`, [key]).catch(() => undefined);
+      }
+    } finally {
+      await runner.release();
+    }
+  }
 
+  private async timed(
+    jobName: JobName,
+    run: () => Promise<Record<string, any>>,
+  ): Promise<JobRunResultDto> {
     const start = Date.now();
     try {
-      const result = await this.finesService.generateOverdueFines(organizationId, libraryId);
-      const durationMs = Date.now() - start;
-
-      // Log system audit
-      await this.auditService.log(organizationId, {
-        libraryId,
-        actorUserId,
-        action: 'BACKGROUND_JOB_OVERDUE_FINES',
-        entityType: 'JOB',
-        entityId: '00000000-0000-0000-0000-000000000000',
-        newValue: { ...result, durationMs },
-      });
-
-      return {
-        jobName,
-        success: true,
-        executedAt: new Date().toISOString(),
-        durationMs,
-        metrics: result,
-      };
+      const metrics = await run();
+      return { jobName, success: true, executedAt: new Date().toISOString(), durationMs: Date.now() - start, metrics };
     } catch (err: any) {
-      const durationMs = Date.now() - start;
+      if (err instanceof ConflictException) throw err;
       this.logger.error(`Job ${jobName} failed: ${err.message}`, err.stack);
       return {
         jobName,
         success: false,
         executedAt: new Date().toISOString(),
-        durationMs,
+        durationMs: Date.now() - start,
         metrics: {},
         error: err.message,
       };
-    } finally {
-      this.releaseLock(jobName, organizationId, libraryId);
     }
   }
 
-  /**
-   * Executes 72-hour hold expiry sweep and reassignments.
-   */
+  /** Charges any overdue days not yet charged (idempotent per loan and day). */
+  async runOverdueFineSweep(
+    organizationId: string,
+    libraryId: string,
+    actorUserId = SYSTEM_ACTOR_ID,
+  ): Promise<JobRunResultDto> {
+    const jobName: JobName = 'OVERDUE_FINE_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => {
+        const start = Date.now();
+        const result = await this.finesService.generateOverdueFines(organizationId, libraryId);
+        await this.auditService.log(organizationId, {
+          libraryId,
+          actorUserId,
+          action: 'BACKGROUND_JOB_OVERDUE_FINES',
+          entityType: 'JOB',
+          entityId: SYSTEM_ACTOR_ID,
+          newValue: { ...result, durationMs: Date.now() - start },
+        });
+        return result;
+      }),
+    );
+  }
+
+  /** Expires pickups past their 72-hour window and reallocates the copies. */
   async runHoldExpirySweep(
     organizationId: string,
     libraryId: string,
-    actorUserId = '00000000-0000-0000-0000-000000000000',
+    actorUserId = SYSTEM_ACTOR_ID,
   ): Promise<JobRunResultDto> {
-    const jobName = 'HOLD_EXPIRY_SWEEP';
-    this.acquireLock(jobName, organizationId, libraryId);
-
-    const start = Date.now();
-    try {
-      const result = await this.circulationService.processExpiries(organizationId, libraryId);
-      const durationMs = Date.now() - start;
-
-      await this.auditService.log(organizationId, {
-        libraryId,
-        actorUserId,
-        action: 'BACKGROUND_JOB_HOLD_EXPIRIES',
-        entityType: 'JOB',
-        entityId: '00000000-0000-0000-0000-000000000000',
-        newValue: { ...result, durationMs },
-      });
-
-      return {
-        jobName,
-        success: true,
-        executedAt: new Date().toISOString(),
-        durationMs,
-        metrics: result,
-      };
-    } catch (err: any) {
-      const durationMs = Date.now() - start;
-      return {
-        jobName,
-        success: false,
-        executedAt: new Date().toISOString(),
-        durationMs,
-        metrics: {},
-        error: err.message,
-      };
-    } finally {
-      this.releaseLock(jobName, organizationId, libraryId);
-    }
+    const jobName: JobName = 'HOLD_EXPIRY_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => {
+        const start = Date.now();
+        const result = await this.circulationService.processExpiries(organizationId, libraryId);
+        await this.auditService.log(organizationId, {
+          libraryId,
+          actorUserId,
+          action: 'BACKGROUND_JOB_HOLD_EXPIRIES',
+          entityType: 'JOB',
+          entityId: SYSTEM_ACTOR_ID,
+          newValue: { ...result, durationMs: Date.now() - start },
+        });
+        return result;
+      }),
+    );
   }
 
   /**
-   * Executes notification delivery sweep with safe retries and failure logging.
+   * Retries pending/failed notification deliveries. Deliveries are stored per
+   * organization, so the lock covers the whole organization.
    */
   async runNotificationDeliverySweep(
     organizationId: string,
-    libraryId?: string,
     simulateFailuresForChannels: NotificationChannel[] = [],
   ): Promise<JobRunResultDto> {
-    const jobName = 'NOTIFICATION_DELIVERY_SWEEP';
-    this.acquireLock(jobName, organizationId, libraryId);
-
-    const start = Date.now();
-    try {
-      const result = await this.notificationsService.processDeliveries(
-        organizationId,
-        simulateFailuresForChannels,
-      );
-      const durationMs = Date.now() - start;
-
-      return {
-        jobName,
-        success: true,
-        executedAt: new Date().toISOString(),
-        durationMs,
-        metrics: result,
-      };
-    } catch (err: any) {
-      const durationMs = Date.now() - start;
-      return {
-        jobName,
-        success: false,
-        executedAt: new Date().toISOString(),
-        durationMs,
-        metrics: {},
-        error: err.message,
-      };
-    } finally {
-      this.releaseLock(jobName, organizationId, libraryId);
-    }
+    const jobName: JobName = 'NOTIFICATION_DELIVERY_SWEEP';
+    return this.withJobLock(organizationId, jobName, 'org', () =>
+      this.timed(jobName, () =>
+        this.notificationsService.processDeliveries(organizationId, simulateFailuresForChannels),
+      ),
+    );
   }
 
-  /**
-   * Status check of active running jobs.
-   */
+  /** Jobs currently running in this API instance (other instances are not visible here). */
   getActiveJobs(): string[] {
-    return Array.from(this.runningJobs);
+    return Array.from(this.runningHere);
   }
 }

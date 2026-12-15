@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
+import { IsEnum, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
 
 export enum Environment {
   Development = 'development',
@@ -23,6 +23,18 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   CORS_ORIGIN: string = 'http://localhost:5173';
+
+  // Allows POST .../catalog/seed (demo books, racks, copies). Defaults to on
+  // outside production and off in production.
+  @IsIn(['true', 'false'])
+  @IsOptional()
+  DEMO_SEED_ENABLED?: string;
+
+  // Set to 'false' to stop this instance running the scheduled circulation jobs
+  // (tests and CI do; running them on several instances is safe but redundant).
+  @IsIn(['true', 'false'])
+  @IsOptional()
+  SCHEDULED_JOBS_ENABLED?: string;
 
   // Express "trust proxy" setting: unset when the API is reached directly,
   // e.g. 1 when behind one reverse proxy. Needed for correct client IPs.
@@ -109,4 +121,12 @@ export function validateEnvironment(config: Record<string, unknown>) {
   }
 
   return validatedConfig;
+}
+
+/** Whether the demo-catalog seed endpoint is allowed on this server. */
+export function isDemoSeedEnabled(config: { get<T = any>(key: string): T | undefined }): boolean {
+  const explicit = config.get<string>('DEMO_SEED_ENABLED');
+  if (explicit === 'true') return true;
+  if (explicit === 'false') return false;
+  return config.get<string>('NODE_ENV') !== Environment.Production;
 }
