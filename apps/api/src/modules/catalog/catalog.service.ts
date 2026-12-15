@@ -3,7 +3,6 @@ import {
   Logger,
   NotFoundException,
   ConflictException,
-  BadRequestException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -216,7 +215,7 @@ export class CatalogService {
 
     // 5. Fetch all copies of these editions in this library
     const editionIds = editions.map((e: any) => e.editionId);
-    let copiesByEdition: Record<string, BookCopyDto[]> = {};
+    const copiesByEdition: Record<string, BookCopyDto[]> = {};
 
     if (editionIds.length > 0) {
       const copyRows = await tenantDs.query(
@@ -332,8 +331,8 @@ export class CatalogService {
 
     const { search, status, condition, limit = 25, offset = 0 } = query;
 
-    let where = [`c.library_id = $1`];
-    let params: any[] = [libraryId];
+    const where = [`c.library_id = $1`];
+    const params: any[] = [libraryId];
     let pIdx = 2;
 
     if (search && search.trim()) {

@@ -14,7 +14,6 @@ import {
   UserPlus,
   Moon,
   Sun,
-  Layers,
   MapPin,
   BarChart3,
   Settings,
@@ -34,7 +33,6 @@ import {
   Globe,
   ArrowLeft,
   ArrowRight,
-  ChevronRight,
   Code2,
 } from 'lucide-react';
 import { CreateOrgModal } from './CreateOrgModal';
@@ -110,7 +108,6 @@ export const DashboardShell: React.FC = () => {
     myLibraries,
     activeLibrary,
     isReaderOnly,
-    selectOrganization,
     selectLibrary,
     selectActiveLibrary,
     logout,
@@ -285,7 +282,6 @@ export const DashboardShell: React.FC = () => {
   };
 
   const canManageLibraries = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
-  const isStaff = canManageLibraries || activeLibrary?.role === 'LIBRARIAN';
   const canInviteMembers = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
 
   const libraryCount = currentOrg?.libraries.length || 0;

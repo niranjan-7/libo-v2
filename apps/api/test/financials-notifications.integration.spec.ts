@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
-import { ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
+import { ConflictException, BadRequestException } from '@nestjs/common';
 import { UserEntity } from '../src/database/control-plane/entities/user.entity';
 import { OrganizationEntity } from '../src/database/control-plane/entities/organization.entity';
 import { OrgMembershipEntity } from '../src/database/control-plane/entities/org-membership.entity';
@@ -176,7 +176,9 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
         await controlPlaneDs.query(`DELETE FROM "users" WHERE email ~ '^financial-(staff|reader)-[0-9]+@library\\.test$'`);
         await controlPlaneDs.destroy();
       }
-    } catch {}
+    } catch {
+      // best-effort test cleanup
+    }
   });
 
   describe('1. Append-Only Wallet Ledger & Simulated Top-Ups', () => {

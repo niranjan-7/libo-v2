@@ -10,7 +10,7 @@ import {
   IsNumber,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CopyCondition, CopyStatus, ReservationStatus, LoanStatus } from '@library/contracts';
+import { CopyCondition, ReservationStatus, LoanStatus } from '@library/contracts';
 
 export class CheckoutDto {
   @IsString()

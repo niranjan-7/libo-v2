@@ -11,8 +11,8 @@ import {
 } from '@library/contracts';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { Pill, Chip } from '../ui/Pill';
-import { LoadingState, ErrorState } from '../ui/StateIndicators';
+import { Pill } from '../ui/Pill';
+import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import {
   FolderHeart,
@@ -23,15 +23,12 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  BookOpen,
   Check,
   Lock,
   Globe,
   EyeOff,
-  ShieldAlert,
   Loader2,
   X,
-  ExternalLink,
 } from 'lucide-react';
 
 interface CommunityScreenProps {
@@ -64,7 +61,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
   const [loadingBadges, setLoadingBadges] = useState<boolean>(false);
 
   // Review Policy state
-  const [policy, setPolicy] = useState<ReviewPolicyConfigDto | null>(null);
+  const [, setPolicy] = useState<ReviewPolicyConfigDto | null>(null);
   const [requireBorrow, setRequireBorrow] = useState<boolean>(false);
   const [minAgeDays, setMinAgeDays] = useState<number>(0);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);

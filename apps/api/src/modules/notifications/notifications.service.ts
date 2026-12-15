@@ -3,7 +3,6 @@ import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import {
   NotificationDto,
-  NotificationDeliveryDto,
   NotificationChannel,
   NotificationDeliveryStatus,
 } from '@library/contracts';
@@ -118,7 +117,7 @@ export class NotificationsService {
 
     const where: string[] = [`"user_id" = $1`];
     const params: any[] = [userId];
-    let pIdx = 2;
+    const pIdx = 2;
 
     if (unreadOnly) {
       where.push(`"read_at" IS NULL`);
@@ -147,7 +146,7 @@ export class NotificationsService {
     );
 
     const notificationIds = rows.map((r: any) => r.notification_id);
-    let deliveriesByNotifId: Record<string, any[]> = {};
+    const deliveriesByNotifId: Record<string, any[]> = {};
 
     if (notificationIds.length > 0) {
       const delRows = await tenantDs.query(

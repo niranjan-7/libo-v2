@@ -27,7 +27,6 @@ import {
   PenLine,
   X,
   Loader2,
-  ShieldAlert,
 } from 'lucide-react';
 
 interface BookDetailsScreenProps {

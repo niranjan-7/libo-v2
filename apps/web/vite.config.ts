@@ -1,3 +1,4 @@
+/// <reference types="vitest" />
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -9,6 +10,11 @@ export default defineConfig({
     alias: {
       '@library/contracts': path.resolve(__dirname, '../../packages/contracts/src/index.ts'),
     },
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.{ts,tsx}'],
+    restoreMocks: true,
   },
   server: {
     port: 5173,

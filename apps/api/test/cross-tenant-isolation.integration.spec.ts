@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
-import { NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { UserEntity } from '../src/database/control-plane/entities/user.entity';
 import { OrganizationEntity } from '../src/database/control-plane/entities/organization.entity';
 import { OrgMembershipEntity } from '../src/database/control-plane/entities/org-membership.entity';
@@ -23,7 +23,7 @@ import { FinesService } from '../src/modules/fines/fines.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { CommunityService } from '../src/modules/community/community.service';
 import { FloorPlanService } from '../src/modules/floor-plan/floor-plan.service';
-import { OrgRole, FineType, CopyStatus, CopyCondition } from '@library/contracts';
+import { FineType, CopyStatus, CopyCondition } from '@library/contracts';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
@@ -174,7 +174,9 @@ describe('Cross-Tenant Isolation, Concurrent Limits & Resource Boundary Integrat
         await controlPlaneDs.query(`DELETE FROM "users" WHERE email LIKE '%@isolation-test.com'`);
         await controlPlaneDs.destroy();
       }
-    } catch {}
+    } catch {
+      // best-effort test cleanup
+    }
   });
 
   // =========================================================================

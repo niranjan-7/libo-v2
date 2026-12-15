@@ -9,15 +9,11 @@ import { Switch } from '../ui/Switch';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import {
-  Settings,
   Save,
   Clock,
-  ShieldAlert,
-  Coins,
   Library,
   MessageSquare,
   RefreshCw,
-  Sparkles,
 } from 'lucide-react';
 
 export const BranchSettingsScreen: React.FC = () => {

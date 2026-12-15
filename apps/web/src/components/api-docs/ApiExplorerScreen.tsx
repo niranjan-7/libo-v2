@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import {
-  Code2,
   ExternalLink,
   Search,
   Send,
@@ -10,15 +9,10 @@ import {
   ChevronDown,
   ChevronRight,
   Shield,
-  Layers,
   Terminal,
-  Zap,
-  Globe,
-  Database,
   RefreshCw,
   Download,
   AlertCircle,
-  FileCode2,
   Clock,
   Sparkles,
 } from 'lucide-react';
@@ -747,7 +741,6 @@ export const ApiExplorerScreen: React.FC = () => {
   const [expandedId, setExpandedId] = useState<string | null>('auth-me');
 
   // Interactive Request State
-  const [requestHeaders, setRequestHeaders] = useState<Record<string, string>>({});
   const [paramValues, setParamValues] = useState<Record<string, string>>({});
   const [bodyInputs, setBodyInputs] = useState<Record<string, string>>({});
 

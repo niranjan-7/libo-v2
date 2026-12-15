@@ -7,7 +7,7 @@ import {
   ForbiddenException,
   Optional,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
@@ -19,7 +19,6 @@ import {
   LoanStatus,
   ReservationStatus,
   CopyStatus,
-  CopyCondition,
 } from '@library/contracts';
 import {
   CheckoutDto,

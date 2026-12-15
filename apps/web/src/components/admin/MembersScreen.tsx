@@ -8,16 +8,10 @@ import { Chip, StatusBadge } from '../ui/Pill';
 import { LoadingState, EmptyState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import {
-  Users,
   UserPlus,
   Mail,
   Shield,
-  Calendar,
-  CheckCircle2,
-  Clock,
   RefreshCw,
-  Copy,
-  Check,
   X,
   UserCheck,
   UserX,
@@ -299,7 +293,6 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                   {accessRequests.map((req) => {
                     const isPending = req.status === 'PENDING';
                     const isApproved = req.status === 'APPROVED';
-                    const isRejected = req.status === 'REJECTED';
                     const isProcessing = processingId === req.requestId;
                     const isHighlighted = req.requestId === highlightRequestId;
 
