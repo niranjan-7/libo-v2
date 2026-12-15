@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@library/contracts": "*",
+    "@zxing/browser": "^0.1.5",
+    "@zxing/library": "^0.21.3",
     "lucide-react": "^1.55.0",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",

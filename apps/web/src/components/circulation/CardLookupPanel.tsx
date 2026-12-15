@@ -6,6 +6,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { StatusBadge } from '../ui/Pill';
 import { NoticeBox } from '../ui/Notice';
+import { CameraScanButton } from '../scanner/CameraScanner';
 
 const money = (amount: number, currency: string) => {
   try {
@@ -90,6 +91,15 @@ export const CardScanForm: React.FC<CardScanFormProps> = ({
         autoComplete="off"
         spellCheck={false}
         style={{ flex: 1, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', letterSpacing: '0.04em' }}
+      />
+      <CameraScanButton
+        kind="card"
+        label={`${label}: scan with camera`}
+        disabled={loading}
+        onScanned={(text) => {
+          setValue(text);
+          onSubmit(text); // a scan is complete, so look it up straight away
+        }}
       />
       <Button
         type={insideForm ? 'button' : 'submit'}
