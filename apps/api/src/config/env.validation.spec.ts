@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { validateEnvironment } from './env.validation';
+import { isDemoSeedEnabled, validateEnvironment } from './env.validation';
 
 describe('validateEnvironment', () => {
   const base = {
@@ -39,5 +39,23 @@ describe('validateEnvironment', () => {
   it('accepts a strong unique secret in production', () => {
     const config = validateEnvironment({ ...base, NODE_ENV: 'production', JWT_SECRET: strongSecret });
     expect(config.JWT_SECRET).toBe(strongSecret);
+  });
+});
+
+describe('isDemoSeedEnabled', () => {
+  const config = (values: Record<string, string>) => ({ get: (key: string) => values[key] as any });
+
+  it('is on by default outside production', () => {
+    expect(isDemoSeedEnabled(config({ NODE_ENV: 'development' }))).toBe(true);
+    expect(isDemoSeedEnabled(config({ NODE_ENV: 'test' }))).toBe(true);
+  });
+
+  it('is off by default in production', () => {
+    expect(isDemoSeedEnabled(config({ NODE_ENV: 'production' }))).toBe(false);
+  });
+
+  it('follows an explicit DEMO_SEED_ENABLED either way', () => {
+    expect(isDemoSeedEnabled(config({ NODE_ENV: 'production', DEMO_SEED_ENABLED: 'true' }))).toBe(true);
+    expect(isDemoSeedEnabled(config({ NODE_ENV: 'development', DEMO_SEED_ENABLED: 'false' }))).toBe(false);
   });
 });

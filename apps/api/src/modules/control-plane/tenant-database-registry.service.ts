@@ -127,6 +127,12 @@ export class TenantDatabaseRegistryService {
     }
   }
 
+  /** Organization ids of every tenant database that is ready to serve requests. */
+  async listHealthyOrganizationIds(): Promise<string[]> {
+    const tenants = await this.registryRepo.find({ where: { status: 'HEALTHY' } });
+    return tenants.map((t) => t.organization_id);
+  }
+
   /**
    * Applies migrations across all registered healthy tenant databases
    */

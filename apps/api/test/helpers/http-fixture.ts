@@ -42,6 +42,8 @@ export interface HttpFixture {
   otherOrgId: string;
   otherLib: string;
   register: (label: string) => Promise<TestUser>;
+  /** Loads the demo catalog, racks, floor plan and copies into a library (as the org owner). */
+  seedDemo: (libraryId: string) => Promise<void>;
   teardown: () => Promise<void>;
 }
 
@@ -50,6 +52,8 @@ const PASSWORD = 'Password123!';
 export async function createHttpFixture(name: string): Promise<HttpFixture> {
   const suffix = `${name}${Date.now()}`.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(-14);
 
+  // Tests trigger jobs directly; the cron schedule must not fire mid-test.
+  process.env.SCHEDULED_JOBS_ENABLED = 'false';
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication();
   configureApp(app);
@@ -133,6 +137,10 @@ export async function createHttpFixture(name: string): Promise<HttpFixture> {
   const readerA = await approveReader('readera', lib1);
   const readerB = await approveReader('readerb', lib1);
 
+  const seedDemo = async (libraryId: string) => {
+    await api().post(libPath(orgId, libraryId, '/catalog/seed')).set(auth(owner)).expect(200);
+  };
+
   const teardown = async () => {
     const tenantDbs: string[] = [];
     for (const id of createdOrgIds) {
@@ -166,7 +174,7 @@ export async function createHttpFixture(name: string): Promise<HttpFixture> {
   };
 
   return {
-    app, api, auth, libPath, register, teardown,
+    app, api, auth, libPath, register, seedDemo, teardown,
     owner, admin, librarian, readerA, readerB, otherOwner,
     orgId, lib1, lib2, otherOrgId, otherLib,
   };

@@ -113,6 +113,7 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
       circulationService,
       notificationsService,
       auditService,
+      connectionService,
     );
 
     // Setup Staff & Reader Users
@@ -496,22 +497,29 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
   });
 
   describe('6. Background Jobs Mutex Lock & Duplicate Execution Prevention', () => {
-    it('should prevent duplicate concurrent execution of the same background job', async () => {
-      // Running overdue fine sweep
-      const sweepPromise1 = jobsService.runOverdueFineSweep(testOrgId, libraryId);
+    it('should refuse to run a job while another process holds its database lock', async () => {
+      // Simulate another API instance running the same job: hold the advisory
+      // lock from a separate connection to the tenant database.
+      const tenantDs = await connectionService.getTenantConnection(testOrgId);
+      const otherInstance = tenantDs.createQueryRunner();
+      await otherInstance.connect();
+      const key = BackgroundJobsService.lockKey('OVERDUE_FINE_SWEEP', libraryId);
+      try {
+        await otherInstance.query(`SELECT pg_advisory_lock(hashtext($1))`, [key]);
 
-      // Simultaneous execution must be rejected with ConflictException due to running mutex lock
-      await expect(
-        jobsService.runOverdueFineSweep(testOrgId, libraryId),
-      ).rejects.toThrow(ConflictException);
+        await expect(jobsService.runOverdueFineSweep(testOrgId, libraryId)).rejects.toThrow(ConflictException);
 
-      // Await first sweep completion
-      const sweep1 = await sweepPromise1;
-      expect(sweep1.success).toBe(true);
+        // A different job for the same library is not blocked by this lock
+        const otherJob = await jobsService.runHoldExpirySweep(testOrgId, libraryId);
+        expect(otherJob.success).toBe(true);
+      } finally {
+        await otherInstance.query(`SELECT pg_advisory_unlock(hashtext($1))`, [key]);
+        await otherInstance.release();
+      }
 
-      // After completion, the mutex lock is released and running again is allowed
-      const sweep2 = await jobsService.runOverdueFineSweep(testOrgId, libraryId);
-      expect(sweep2.success).toBe(true);
+      // Once released, the job runs normally, twice in a row
+      expect((await jobsService.runOverdueFineSweep(testOrgId, libraryId)).success).toBe(true);
+      expect((await jobsService.runOverdueFineSweep(testOrgId, libraryId)).success).toBe(true);
     });
 
     it('should execute hold expiry and notification delivery sweeps cleanly', async () => {
@@ -519,7 +527,7 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
       expect(expirySweep.jobName).toBe('HOLD_EXPIRY_SWEEP');
       expect(expirySweep.success).toBe(true);
 
-      const deliverySweep = await jobsService.runNotificationDeliverySweep(testOrgId, libraryId);
+      const deliverySweep = await jobsService.runNotificationDeliverySweep(testOrgId);
       expect(deliverySweep.jobName).toBe('NOTIFICATION_DELIVERY_SWEEP');
       expect(deliverySweep.success).toBe(true);
     });

@@ -46,10 +46,10 @@ export class BackgroundJobsController {
   @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
   @HttpCode(HttpStatus.OK)
   async runNotificationDeliveries(
+    // Deliveries are stored per organization; :libraryId only scopes access (LibraryAccessGuard).
     @Param('orgId') orgId: string,
-    @Param('libraryId') libraryId: string,
   ): Promise<JobRunResultDto> {
-    return this.jobsService.runNotificationDeliverySweep(orgId, libraryId);
+    return this.jobsService.runNotificationDeliverySweep(orgId);
   }
 
   @Get('status')
