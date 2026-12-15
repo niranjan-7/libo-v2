@@ -4,49 +4,29 @@ import {
   ExecutionContext,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as jwt from 'jsonwebtoken';
-import { AuthenticatedUser } from '../decorators/current-user.decorator';
+import { extractSessionToken, verifySessionToken } from '../auth/session-token';
 
+/**
+ * Attaches the user when a valid token is present, otherwise continues as a guest.
+ * Only used on read-only routes, so no CSRF check is needed here.
+ */
 @Injectable()
 export class OptionalJwtAuthGuard implements CanActivate {
   constructor(private readonly configService: ConfigService) {}
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
-    const token = this.extractToken(request);
+    const extracted = extractSessionToken(request);
+    request.user = null;
 
-    if (!token) {
-      request.user = null;
-      return true;
-    }
-
-    try {
-      const secret = this.configService.get<string>('JWT_SECRET', 'dev_jwt_secret_minimum_32_characters_key_here');
-      const payload = jwt.verify(token, secret) as { sub: string; email: string };
-
-      const user: AuthenticatedUser = {
-        userId: payload.sub,
-        email: payload.email,
-      };
-
-      request.user = user;
-    } catch {
-      request.user = null;
+    if (extracted) {
+      try {
+        request.user = verifySessionToken(extracted.token, this.configService.getOrThrow<string>('JWT_SECRET'));
+      } catch {
+        request.user = null;
+      }
     }
 
     return true;
-  }
-
-  private extractToken(request: any): string | null {
-    const authHeader = request.headers?.authorization;
-    if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-      return authHeader.slice(7).trim();
-    }
-
-    if (request.cookies && request.cookies.auth_token) {
-      return request.cookies.auth_token;
-    }
-
-    return null;
   }
 }

@@ -167,7 +167,9 @@ describe('Circulation Engine Integration Tests', () => {
         await controlPlaneDs.query(`DELETE FROM "organizations" WHERE organization_id = $1`, [testOrgId]);
       }
       if (controlPlaneDs?.isInitialized) {
-        await controlPlaneDs.query(`DELETE FROM "users" WHERE email LIKE '%@library.test'`);
+        // Only this suite's own accounts: a broad '%@library.test' match also deleted
+        // the local demo login (admin@library.test).
+        await controlPlaneDs.query(`DELETE FROM "users" WHERE email ~ '^(circulation-staff|reader[0-9])-[0-9]+@library\\.test$'`);
         await controlPlaneDs.destroy();
       }
     } catch {}

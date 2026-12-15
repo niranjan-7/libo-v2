@@ -11,13 +11,12 @@
  * Call `teardown()` in afterAll: it drops the tenant databases and deletes the
  * control-plane rows it created.
  */
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import request = require('supertest');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const cookieParser = require('cookie-parser');
 import { AppModule } from '../../src/app.module';
+import { configureApp } from '../../src/app.setup';
 import { TenantConnectionService } from '../../src/modules/tenant-connection/tenant-connection.service';
 
 export interface TestUser {
@@ -53,9 +52,7 @@ export async function createHttpFixture(name: string): Promise<HttpFixture> {
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication();
-  app.setGlobalPrefix('api/v1');
-  app.use(cookieParser());
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  configureApp(app);
   await app.init();
 
   const controlPlane = app.get(DataSource);

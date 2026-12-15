@@ -22,6 +22,7 @@ import {
   AcceptInviteDto,
   UpdateMemberAccessDto,
 } from './dto/organization.dto';
+import { AuthRateLimitGuard, InviteAcceptRateLimit } from '../../common/guards/auth-rate-limit.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
@@ -105,6 +106,8 @@ export class OrganizationsController {
   }
 
   @Post('invitations/accept')
+  @UseGuards(AuthRateLimitGuard)
+  @InviteAcceptRateLimit()
   @HttpCode(HttpStatus.OK)
   async acceptInvitation(
     @CurrentUser() user: AuthenticatedUser,

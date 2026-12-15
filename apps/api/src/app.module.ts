@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { validateEnvironment } from './config/env.validation';
 import { getControlPlaneTypeOrmConfig } from './config/database.config';
 import { HealthModule } from './modules/health/health.module';
@@ -31,6 +32,8 @@ import { AppController } from './app.controller';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => getControlPlaneTypeOrmConfig(configService),
     }),
+    // Defaults only; the routes guarded by AuthRateLimitGuard set their own limits.
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
     ControlPlaneModule,
     TenantConnectionModule,
     AuthModule,
