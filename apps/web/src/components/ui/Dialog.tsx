@@ -2,6 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
 
+/** Open dialogs, innermost last. */
+const openDialogs: symbol[] = [];
+
 export interface DialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -24,23 +27,30 @@ export const Dialog: React.FC<DialogProps> = ({
   children,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
+  // Latest onClose without re-running the effect (which would reorder the stack) on every render.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
-  // Close on Escape key press
+  // Escape closes only the topmost dialog, and page scrolling stays locked until the last one closes.
+  // (Dialogs can stack, e.g. the camera scanner opened from the checkout dialog.)
   useEffect(() => {
+    if (!isOpen) return;
+    const id = Symbol('dialog');
+    openDialogs.push(id);
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
+      if (e.key === 'Escape' && openDialogs[openDialogs.length - 1] === id) {
+        onCloseRef.current();
       }
     };
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    }
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
+      const index = openDialogs.indexOf(id);
+      if (index >= 0) openDialogs.splice(index, 1);
+      if (openDialogs.length === 0) document.body.style.overflow = '';
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { CardLookupPanel, CardScanForm, useCardLookup } from './CardLookupPanel';
+import { CameraScanButton } from '../scanner/CameraScanner';
 import { api } from '../../api/client';
 import {
   LoanDto,
@@ -1017,12 +1018,16 @@ export const CirculationDeskScreen: React.FC = () => {
       >
         <form onSubmit={handleCheckout} style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '16px' }}>
           <FormField label="Physical Copy Barcode" required hint="e.g. CP-00121">
-            <TextInput
-              placeholder="Scan or enter copy barcode..."
-              value={checkoutBarcode}
-              onChange={(e) => setCheckoutBarcode(e.target.value)}
-              autoFocus
-            />
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <TextInput
+                placeholder="Scan or enter copy barcode..."
+                value={checkoutBarcode}
+                onChange={(e) => setCheckoutBarcode(e.target.value)}
+                autoFocus
+                style={{ flex: 1 }}
+              />
+              <CameraScanButton kind="copy" label="Scan the copy's barcode with the camera" onScanned={setCheckoutBarcode} />
+            </div>
           </FormField>
 
           <CheckoutBorrowerField
@@ -1063,12 +1068,16 @@ export const CirculationDeskScreen: React.FC = () => {
       >
         <form onSubmit={handleReturn} style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '16px' }}>
           <FormField label="Physical Copy Barcode" required hint="e.g. CP-00121">
-            <TextInput
-              placeholder="Scan or enter copy barcode..."
-              value={returnBarcode}
-              onChange={(e) => setReturnBarcode(e.target.value)}
-              autoFocus
-            />
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <TextInput
+                placeholder="Scan or enter copy barcode..."
+                value={returnBarcode}
+                onChange={(e) => setReturnBarcode(e.target.value)}
+                autoFocus
+                style={{ flex: 1 }}
+              />
+              <CameraScanButton kind="copy" label="Scan the returned copy's barcode with the camera" onScanned={setReturnBarcode} />
+            </div>
           </FormField>
 
           <FormField label="Inspected Copy Condition" required>

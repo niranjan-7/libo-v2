@@ -1737,3 +1737,60 @@ body.dark .blueprint-canvas-bg {
     print-color-adjust: exact;
   }
 }
+
+/* ============================================================
+   Camera barcode scanner
+   ============================================================ */
+.scanner-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b0f14;
+}
+.scanner-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Aiming frame: dims everything outside it. */
+.scanner-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.scanner-frame.square {
+  width: 55%;
+  aspect-ratio: 1;
+}
+.scanner-frame.wide {
+  width: 78%;
+  height: 34%;
+}
+.scanner-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  text-align: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scanner-frame {
+    animation: scannerPulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes scannerPulse {
+  0%, 100% { border-color: rgba(255, 255, 255, 0.9); }
+  50% { border-color: color-mix(in srgb, var(--accent) 70%, #fff); }
+}
