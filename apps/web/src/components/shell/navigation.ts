@@ -1,0 +1,118 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  ArrowRightLeft,
+  BarChart3,
+  Barcode,
+  BookOpen,
+  Clock,
+  FolderHeart,
+  MapPin,
+  Settings,
+  Users,
+} from 'lucide-react';
+
+export type LibraryRole = 'OWNER' | 'ADMIN' | 'LIBRARIAN' | 'READER';
+
+/** URL paths. Library pages carry the library id so refresh, back and shared links work. */
+export const paths = {
+  libraries: '/libraries',
+  explore: '/explore',
+  organization: '/organization',
+  showcase: '/showcase',
+  apiExplorer: '/api-explorer',
+  library: (libraryId: string) => `/l/${libraryId}`,
+  librarySection: (libraryId: string, section: LibrarySection) => `/l/${libraryId}/${section}`,
+  book: (libraryId: string, bookId: string) => `/l/${libraryId}/catalog/${bookId}`,
+  map: (libraryId: string, rack?: string) => `/l/${libraryId}/map${rack ? `?rack=${encodeURIComponent(rack)}` : ''}`,
+};
+
+export type LibrarySection =
+  | 'catalog'
+  | 'inventory'
+  | 'map'
+  | 'circulation'
+  | 'my-loans'
+  | 'members'
+  | 'analytics'
+  | 'settings'
+  | 'community';
+
+export interface LibraryNavItem {
+  section: LibrarySection;
+  label: string;
+  icon: LucideIcon;
+}
+
+const STAFF: LibraryRole[] = ['OWNER', 'ADMIN', 'LIBRARIAN'];
+const ADMINS: LibraryRole[] = ['OWNER', 'ADMIN'];
+
+/** Which roles may open each library section. The API enforces this too; this only shapes the UI. */
+export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
+  catalog: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  map: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  community: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  // In the reader menu only, but anyone can borrow (loan notifications link here for staff too).
+  'my-loans': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  inventory: STAFF,
+  circulation: STAFF,
+  members: STAFF,
+  analytics: ADMINS,
+  settings: ADMINS,
+};
+
+export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
+  if (role === 'READER') {
+    return [
+      { section: 'catalog', label: 'Catalog & Search', icon: BookOpen },
+      { section: 'map', label: 'Floor Map & Shelves', icon: MapPin },
+      { section: 'my-loans', label: 'My Loans & Holds', icon: Clock },
+      { section: 'community', label: 'Community & Lists', icon: FolderHeart },
+    ];
+  }
+  const staff: LibraryNavItem[] = [
+    { section: 'catalog', label: 'Catalog Management', icon: BookOpen },
+    { section: 'inventory', label: 'Copy Inventory', icon: Barcode },
+    { section: 'map', label: 'Floor Plans & Spatial Racks', icon: MapPin },
+    { section: 'circulation', label: 'Circulation Desk', icon: ArrowRightLeft },
+  ];
+  if (role === 'LIBRARIAN') {
+    return [
+      ...staff,
+      { section: 'members', label: 'Reader Access Requests', icon: Users },
+      { section: 'community', label: 'Community & Collections', icon: FolderHeart },
+    ];
+  }
+  return [
+    ...staff,
+    { section: 'members', label: 'Members & Access', icon: Users },
+    { section: 'analytics', label: 'Branch Analytics', icon: BarChart3 },
+    { section: 'settings', label: 'Branch Settings', icon: Settings },
+    { section: 'community', label: 'Community & Collections', icon: FolderHeart },
+  ];
+}
+
+const SECTION_TITLES: Record<LibrarySection, string> = {
+  catalog: 'Catalog & Search',
+  inventory: 'Copy Inventory',
+  map: 'Floor Map & Shelves',
+  circulation: 'Circulation Desk',
+  'my-loans': 'My Loans & Holds',
+  members: 'Members & Access',
+  analytics: 'Branch Analytics',
+  settings: 'Branch Settings',
+  community: 'Community & Lists',
+};
+
+/** Breadcrumb title for the current path. */
+export function titleForPath(pathname: string): string {
+  const library = /^\/l\/[^/]+\/([^/]+)/.exec(pathname);
+  if (library) return SECTION_TITLES[library[1] as LibrarySection] ?? 'Library';
+  if (pathname.startsWith(paths.explore)) return 'Explore Directory';
+  if (pathname.startsWith(paths.organization)) return 'Organization Hub';
+  if (pathname.startsWith(paths.showcase)) return 'Component Showcase';
+  if (pathname.startsWith(paths.apiExplorer)) return 'API Documentation (Swagger)';
+  return 'My Libraries';
+}
+
+export const rolePillClass = (role: LibraryRole) =>
+  role === 'OWNER' ? 'green' : role === 'ADMIN' ? 'blue' : role === 'LIBRARIAN' ? 'purple' : 'yellow';

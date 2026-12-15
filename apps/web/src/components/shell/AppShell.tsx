@@ -1,0 +1,94 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Outlet, matchPath, useLocation, useSearchParams } from 'react-router-dom';
+import { CreateOrgModal } from '../CreateOrgModal';
+import { CreateLibraryModal } from '../CreateLibraryModal';
+import { InviteMemberModal } from '../InviteMemberModal';
+import { AcceptInviteModal } from '../AcceptInviteModal';
+import { AppearanceDrawer } from '../theme/AppearanceDrawer';
+import { HubSidebar, LibrarySidebar } from './Sidebars';
+import { TopBar } from './TopBar';
+import { NotificationsDrawer, useNotifications } from './NotificationsDrawer';
+import { ShellActions, ShellProvider } from './ShellContext';
+
+/** Signed-in layout: sidebar (library or hub), top bar, page outlet, shared dialogs. */
+export const AppShell: React.FC = () => {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const libraryId = matchPath('/l/:libraryId/*', location.pathname)?.params.libraryId ?? null;
+
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [showCreateOrg, setShowCreateOrg] = useState(false);
+  const [showCreateLibrary, setShowCreateLibrary] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [acceptInvite, setAcceptInvite] = useState<{ open: boolean; token: string }>({ open: false, token: '' });
+  const [showAppearance, setShowAppearance] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const notifications = useNotifications();
+
+  // Invite links (/?invite=TOKEN) open the accept dialog, then drop the token from the URL.
+  const inviteToken = searchParams.get('invite');
+  useEffect(() => {
+    if (!inviteToken) return;
+    setAcceptInvite({ open: true, token: inviteToken });
+    const next = new URLSearchParams(searchParams);
+    next.delete('invite');
+    setSearchParams(next, { replace: true });
+  }, [inviteToken, searchParams, setSearchParams]);
+
+  // Close the mobile menu whenever the page changes.
+  useEffect(() => setIsMobileOpen(false), [location.pathname]);
+
+  const actions: ShellActions = useMemo(
+    () => ({
+      openCreateOrg: () => setShowCreateOrg(true),
+      openCreateLibrary: () => setShowCreateLibrary(true),
+      openInvite: () => setShowInvite(true),
+      openAcceptInvite: (token = '') => setAcceptInvite({ open: true, token }),
+      closeMobileNav: () => setIsMobileOpen(false),
+    }),
+    [],
+  );
+
+  return (
+    <ShellProvider value={actions}>
+      <div className="app-container">
+        {isMobileOpen && <div className="sidebar-backdrop" onClick={() => setIsMobileOpen(false)} aria-hidden="true" />}
+
+        <aside className={`app-sidebar ${isMobileOpen ? 'open' : ''}`}>
+          {libraryId ? (
+            <LibrarySidebar libraryId={libraryId} onNavigate={actions.closeMobileNav} />
+          ) : (
+            <HubSidebar isMobileOpen={isMobileOpen} onNavigate={actions.closeMobileNav} />
+          )}
+        </aside>
+
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+          <TopBar
+            libraryId={libraryId}
+            unreadCount={notifications.unreadCount}
+            onToggleMobileNav={() => setIsMobileOpen((open) => !open)}
+            onOpenAppearance={() => setShowAppearance(true)}
+            onOpenNotifications={() => setShowNotifications(true)}
+          />
+          <main className="app-content">
+            {/* Re-keyed per path so the enter animation plays on every navigation. */}
+            <div className="tab-content-enter" key={location.pathname}>
+              <Outlet />
+            </div>
+          </main>
+        </div>
+
+        <CreateOrgModal isOpen={showCreateOrg} onClose={() => setShowCreateOrg(false)} />
+        <CreateLibraryModal isOpen={showCreateLibrary} onClose={() => setShowCreateLibrary(false)} />
+        <InviteMemberModal isOpen={showInvite} onClose={() => setShowInvite(false)} />
+        <AcceptInviteModal
+          isOpen={acceptInvite.open}
+          onClose={() => setAcceptInvite({ open: false, token: '' })}
+          initialToken={acceptInvite.token}
+        />
+        <AppearanceDrawer isOpen={showAppearance} onClose={() => setShowAppearance(false)} />
+        <NotificationsDrawer isOpen={showNotifications} onClose={() => setShowNotifications(false)} model={notifications} />
+      </div>
+    </ShellProvider>
+  );
+};

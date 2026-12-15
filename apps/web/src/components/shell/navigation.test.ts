@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { NotificationDto } from '@library/contracts';
+import { libraryNavFor, paths, sectionRoles, titleForPath } from './navigation';
+import { notificationTarget } from './NotificationsDrawer';
+
+const note = (eventType: string, extra: Partial<NotificationDto> = {}) =>
+  ({ notificationId: 'n1', eventType, title: '', body: '', createdAt: '', payload: {}, ...extra }) as NotificationDto;
+
+describe('library navigation', () => {
+  it('shows readers only reader sections', () => {
+    expect(libraryNavFor('READER').map((i) => i.section)).toEqual(['catalog', 'map', 'my-loans', 'community']);
+  });
+
+  it('gives librarians desk tools but not admin settings', () => {
+    const sections = libraryNavFor('LIBRARIAN').map((i) => i.section);
+    expect(sections).toEqual(expect.arrayContaining(['inventory', 'circulation', 'members']));
+    expect(sections).not.toContain('settings');
+    expect(sections).not.toContain('analytics');
+  });
+
+  it('only lists sections the role is allowed to open', () => {
+    for (const role of ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'] as const) {
+      for (const item of libraryNavFor(role)) {
+        expect(sectionRoles[item.section]).toContain(role);
+      }
+    }
+  });
+
+  it('titles the breadcrumb from the URL', () => {
+    expect(titleForPath('/l/abc/circulation')).toBe('Circulation Desk');
+    expect(titleForPath('/l/abc/catalog/book-1')).toBe('Catalog & Search');
+    expect(titleForPath('/explore')).toBe('Explore Directory');
+    expect(titleForPath('/libraries')).toBe('My Libraries');
+  });
+
+  it('builds library URLs', () => {
+    expect(paths.book('lib', 'b 1')).toBe('/l/lib/catalog/b 1');
+    expect(paths.map('lib', 'Rack B')).toBe('/l/lib/map?rack=Rack%20B');
+  });
+});
+
+describe('notificationTarget', () => {
+  it('opens the access-request queue with the request highlighted', () => {
+    expect(
+      notificationTarget(note('READER_ACCESS_REQUEST_PENDING', { libraryId: 'lib', payload: { requestId: 'r9' } })),
+    ).toBe('/l/lib/members?tab=requests&highlight=r9');
+  });
+
+  it('sends loan, hold, fine and wallet events to My Loans', () => {
+    for (const type of ['LOAN_OVERDUE_FINE', 'RESERVATION_READY_FOR_PICKUP', 'FINE_INCURRED', 'WALLET_TOPUP_SUCCESS']) {
+      expect(notificationTarget(note(type, { libraryId: 'lib' }))).toBe('/l/lib/my-loans');
+    }
+  });
+
+  it('uses the payload or current library, and has no target without one', () => {
+    expect(notificationTarget(note('ACCESS_REQUEST_APPROVED', { payload: { libraryId: 'p' } }))).toBe('/l/p/catalog');
+    expect(notificationTarget(note('SOMETHING'), 'current')).toBe('/l/current/catalog');
+    expect(notificationTarget(note('SOMETHING'))).toBeNull();
+  });
+});

@@ -3,7 +3,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { AuthScreen } from './components/AuthScreen';
-import { DashboardShell } from './components/DashboardShell';
+import { BrowserRouter } from 'react-router-dom';
+import { AppRoutes } from './routes/AppRoutes';
 import { ConnectivityBanner } from './components/ConnectivityBanner';
 import { ComponentShowcase } from './components/showcase/ComponentShowcase';
 import { BookOpen, ArrowLeft } from 'lucide-react';
@@ -92,7 +93,7 @@ const MainApp: React.FC = () => {
     <>
       <ConnectivityBanner />
       {isAuthenticated ? (
-        <DashboardShell />
+        <AppRoutes />
       ) : (
         <AuthScreen onOpenShowcase={() => setShowStandaloneShowcase(true)} />
       )}
@@ -102,12 +103,14 @@ const MainApp: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <ThemeProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <MainApp />
-        </AuthProvider>
-      </ToastProvider>
-    </ThemeProvider>
+    <BrowserRouter>
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <MainApp />
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </BrowserRouter>
   );
 };

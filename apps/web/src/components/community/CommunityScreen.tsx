@@ -14,6 +14,7 @@ import { Card } from '../ui/Card';
 import { Pill } from '../ui/Pill';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
+import { paths } from '../shell/navigation';
 import {
   FolderHeart,
   Award,
@@ -221,7 +222,10 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
 
   // Share deep link
   const handleShareCollection = (collId: string) => {
-    const url = `${window.location.origin}?collectionId=${collId}`;
+    // Links into this library's community page; old /?collectionId= links still redirect here.
+    const url = currentLibrary
+      ? `${window.location.origin}${paths.librarySection(currentLibrary.libraryId, 'community')}?collectionId=${collId}`
+      : `${window.location.origin}/?collectionId=${collId}`;
     navigator.clipboard.writeText(url).then(() => {
       setCopiedLink(collId);
       showToast('Collection share link copied to clipboard!', 'success');
