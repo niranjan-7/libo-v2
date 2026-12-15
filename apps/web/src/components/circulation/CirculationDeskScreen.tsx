@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { CardLookupPanel, CardScanForm, useCardLookup } from './CardLookupPanel';
 import { api } from '../../api/client';
 import {
   LoanDto,
@@ -104,6 +105,8 @@ export const CirculationDeskScreen: React.FC = () => {
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
   const [checkoutBarcode, setCheckoutBarcode] = useState('');
   const [checkoutReaderId, setCheckoutReaderId] = useState('');
+  // Who the checkout is for, when known from a card scan (shown instead of the raw id).
+  const [checkoutReaderLabel, setCheckoutReaderLabel] = useState('');
   const [checkoutReservationId, setCheckoutReservationId] = useState('');
   const [isCheckingOut, setIsCheckingOut] = useState(false);
 
@@ -178,7 +181,7 @@ export const CirculationDeskScreen: React.FC = () => {
     e.preventDefault();
     if (!orgId || !libraryId) return;
     if (!checkoutBarcode.trim() || !checkoutReaderId.trim()) {
-      showToast('Barcode and Reader ID are required', 'error');
+      showToast('Scan a copy barcode and the borrower\'s library card', 'error');
       return;
     }
 
@@ -194,6 +197,7 @@ export const CirculationDeskScreen: React.FC = () => {
       setShowCheckoutModal(false);
       setCheckoutBarcode('');
       setCheckoutReaderId('');
+      setCheckoutReaderLabel('');
       setCheckoutReservationId('');
       loadData();
     } catch (err: any) {
@@ -511,6 +515,23 @@ export const CirculationDeskScreen: React.FC = () => {
         </div>
       </Card>
 
+      {/* Member lookup by library card */}
+      <CardLookupPanel
+        orgId={orgId}
+        libraryId={libraryId}
+        onCheckoutForReader={(reader) => {
+          setCheckoutReaderId(reader.userId);
+          setCheckoutReaderLabel(`${reader.name} · card ${reader.cardNumber}`);
+          setCheckoutReservationId('');
+          setCheckoutBarcode('');
+          setShowCheckoutModal(true);
+        }}
+        onAssessFineForReader={(userId) => {
+          setAssessReaderId(userId);
+          setShowAssessFineModal(true);
+        }}
+      />
+
       {/* 4. Tabs: Loans vs Holds Queue vs Fines vs System Audit Logs */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
         <Tabs
@@ -776,6 +797,7 @@ export const CirculationDeskScreen: React.FC = () => {
                                   onClick={() => {
                                     setCheckoutBarcode(res.assignedBarcode!);
                                     setCheckoutReaderId(res.readerUserId);
+                                    setCheckoutReaderLabel(`Reader on this hold (${res.readerUserId.slice(0, 8)}…)`);
                                     setCheckoutReservationId(res.reservationId);
                                     setShowCheckoutModal(true);
                                   }}
@@ -1003,13 +1025,15 @@ export const CirculationDeskScreen: React.FC = () => {
             />
           </FormField>
 
-          <FormField label="Borrower Reader User ID" required hint="Reader central UUID">
-            <TextInput
-              placeholder="Paste reader UUID..."
-              value={checkoutReaderId}
-              onChange={(e) => setCheckoutReaderId(e.target.value)}
-            />
-          </FormField>
+          <CheckoutBorrowerField
+            orgId={orgId}
+            libraryId={libraryId}
+            readerLabel={checkoutReaderId ? checkoutReaderLabel || checkoutReaderId : ''}
+            onPick={(userId, label) => {
+              setCheckoutReaderId(userId);
+              setCheckoutReaderLabel(label);
+            }}
+          />
 
           <FormField label="Linked Reservation ID (Optional)" hint="Leave blank for walk-in checkout">
             <TextInput
@@ -1275,5 +1299,47 @@ export const CirculationDeskScreen: React.FC = () => {
         </form>
       </Dialog>
     </div>
+  );
+};
+
+/** Checkout dialog: who is borrowing. Scan their card, or keep the reader already chosen. */
+const CheckoutBorrowerField: React.FC<{
+  orgId?: string;
+  libraryId?: string;
+  readerLabel: string;
+  onPick: (userId: string, label: string) => void;
+}> = ({ orgId, libraryId, readerLabel, onPick }) => {
+  const { error, loading, lookup } = useCardLookup(orgId, libraryId);
+
+  if (readerLabel) {
+    return (
+      <FormField label="Borrower" required>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '9px 12px', border: '1px solid var(--border)', borderRadius: '10px', background: 'var(--canvas)' }}>
+          <strong style={{ fontSize: '13px' }}>{readerLabel}</strong>
+          <Button type="button" size="sm" variant="ghost" onClick={() => onPick('', '')}>
+            Change
+          </Button>
+        </div>
+      </FormField>
+    );
+  }
+
+  return (
+    <FormField label="Borrower's library card" required hint="Scan the card's QR code or type its number">
+      <CardScanForm
+        insideForm
+        label="Borrower's library card"
+        loading={loading}
+        onSubmit={async (cardNumber) => {
+          const found = await lookup(cardNumber);
+          if (found) onPick(found.userId, `${found.holderName} · card ${found.cardNumber}`);
+        }}
+      />
+      {error && (
+        <div role="alert" style={{ color: 'var(--danger-text)', fontSize: '12px', marginTop: '6px' }}>
+          {error}
+        </div>
+      )}
+    </FormField>
   );
 };

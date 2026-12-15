@@ -6,6 +6,7 @@ import {
   BookOpen,
   Clock,
   FolderHeart,
+  IdCard,
   MapPin,
   Settings,
   Users,
@@ -35,7 +36,8 @@ export type LibrarySection =
   | 'members'
   | 'analytics'
   | 'settings'
-  | 'community';
+  | 'community'
+  | 'card';
 
 export interface LibraryNavItem {
   section: LibrarySection;
@@ -51,6 +53,7 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
   catalog: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   map: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   community: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  card: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   // In the reader menu only, but anyone can borrow (loan notifications link here for staff too).
   'my-loans': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   inventory: STAFF,
@@ -67,6 +70,7 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
       { section: 'map', label: 'Floor Map & Shelves', icon: MapPin },
       { section: 'my-loans', label: 'My Loans & Holds', icon: Clock },
       { section: 'community', label: 'Community & Lists', icon: FolderHeart },
+      { section: 'card', label: 'My Library Card', icon: IdCard },
     ];
   }
   const staff: LibraryNavItem[] = [
@@ -80,6 +84,7 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
       ...staff,
       { section: 'members', label: 'Reader Access Requests', icon: Users },
       { section: 'community', label: 'Community & Collections', icon: FolderHeart },
+      { section: 'card', label: 'My Library Card', icon: IdCard },
     ];
   }
   return [
@@ -88,6 +93,7 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
     { section: 'analytics', label: 'Branch Analytics', icon: BarChart3 },
     { section: 'settings', label: 'Branch Settings', icon: Settings },
     { section: 'community', label: 'Community & Collections', icon: FolderHeart },
+    { section: 'card', label: 'My Library Card', icon: IdCard },
   ];
 }
 
@@ -101,6 +107,7 @@ const SECTION_TITLES: Record<LibrarySection, string> = {
   analytics: 'Branch Analytics',
   settings: 'Branch Settings',
   community: 'Community & Lists',
+  card: 'My Library Card',
 };
 
 /** Breadcrumb title for the current path. */

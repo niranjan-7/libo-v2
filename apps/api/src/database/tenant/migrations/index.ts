@@ -1,0 +1,14 @@
+import { InitialTenantSchema1700000000001 } from './1700000000001-InitialTenantSchema';
+import { CreateReaderAccessRequests1700000000002 } from './1700000000002-CreateReaderAccessRequests';
+import { AddLibraryCardNumbers1700000000003 } from './1700000000003-AddLibraryCardNumbers';
+
+/**
+ * Every tenant-database migration, in order. The single list used for
+ * provisioning, fleet upgrades and the CLI (they used to keep separate lists,
+ * and two of them had fallen behind).
+ */
+export const TENANT_MIGRATIONS = [
+  InitialTenantSchema1700000000001,
+  CreateReaderAccessRequests1700000000002,
+  AddLibraryCardNumbers1700000000003,
+];

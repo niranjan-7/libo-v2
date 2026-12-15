@@ -8,7 +8,7 @@ const note = (eventType: string, extra: Partial<NotificationDto> = {}) =>
 
 describe('library navigation', () => {
   it('shows readers only reader sections', () => {
-    expect(libraryNavFor('READER').map((i) => i.section)).toEqual(['catalog', 'map', 'my-loans', 'community']);
+    expect(libraryNavFor('READER').map((i) => i.section)).toEqual(['catalog', 'map', 'my-loans', 'community', 'card']);
   });
 
   it('gives librarians desk tools but not admin settings', () => {

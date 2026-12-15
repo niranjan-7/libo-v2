@@ -1603,3 +1603,137 @@ body.dark .blueprint-canvas-bg {
   animation: pingSoft 1.8s infinite ease-in-out;
 }
 
+
+/* ============================================================
+   Digital library card
+   ============================================================ */
+.library-card-face {
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 1.586; /* ID-1 card proportions */
+  box-sizing: border-box;
+  border-radius: calc(var(--radius) + 4px);
+  padding: 20px 22px;
+  color: #fff;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.16) 0, transparent 42%),
+    linear-gradient(140deg, var(--accent) 0%, var(--accent-strong) 100%);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--accent-strong) 35%, transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.library-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.library-card-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 15px;
+  min-width: 0;
+}
+.library-card-brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-card-kind {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+.library-card-body {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+.library-card-qr {
+  background: #fff;
+  border-radius: 10px;
+  padding: 6px;
+  line-height: 0;
+  flex-shrink: 0;
+}
+.library-card-qr img,
+.library-card-qr-placeholder {
+  width: 112px;
+  height: 112px;
+  display: block;
+}
+.library-card-qr-placeholder {
+  background: repeating-linear-gradient(45deg, #eef1ee, #eef1ee 6px, #fff 6px, #fff 12px);
+}
+.library-card-details {
+  min-width: 0;
+}
+.library-card-holder {
+  font-size: 18px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-card-meta {
+  font-size: 12px;
+  opacity: 0.85;
+  margin-top: 2px;
+}
+.library-card-number {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-top: 12px;
+}
+.library-card-status {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+@media (max-width: 480px) {
+  .library-card-face {
+    aspect-ratio: auto;
+  }
+  .library-card-qr img,
+  .library-card-qr-placeholder {
+    width: 92px;
+    height: 92px;
+  }
+  .library-card-number {
+    font-size: 18px;
+  }
+}
+
+/* Printing the card page prints only the card, at roughly real card size. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-library-card,
+  .print-library-card * {
+    visibility: visible;
+  }
+  .print-library-card {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 86mm;
+    max-width: none;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

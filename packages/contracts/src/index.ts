@@ -879,3 +879,34 @@ export interface UserLibraryMembershipDto {
 }
 
 
+
+// ============================================================
+// Digital library card
+// ============================================================
+
+/** A member's card for one library (cards are per library). */
+export interface LibraryCardDto {
+  cardNumber: string;
+  issuedAt: string;
+  libraryId: string;
+  libraryName: string;
+  holderName: string;
+  role: string;
+  status: string;
+  memberSince: string;
+}
+
+/** What the circulation desk sees after scanning a card. */
+export interface LibraryCardLookupDto {
+  cardNumber: string;
+  userId: string;
+  holderName: string;
+  email: string | null;
+  role: string;
+  status: string;
+  memberSince: string;
+  activeLoans: LoanDto[];
+  activeReservations: ReservationDto[];
+  wallet: { balance: number; currencyCode: string };
+  outstandingFines: number;
+}

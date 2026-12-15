@@ -3,8 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { TenantDatabaseRegistryEntity } from '../../database/control-plane/entities/tenant-registry.entity';
-import { InitialTenantSchema1700000000001 } from '../../database/tenant/migrations/1700000000001-InitialTenantSchema';
-import { CreateReaderAccessRequests1700000000002 } from '../../database/tenant/migrations/1700000000002-CreateReaderAccessRequests';
+import { TENANT_MIGRATIONS } from '../../database/tenant/migrations';
 
 @Injectable()
 export class TenantDatabaseRegistryService {
@@ -59,7 +58,7 @@ export class TenantDatabaseRegistryService {
       username,
       password,
       database: databaseName,
-      migrations: [InitialTenantSchema1700000000001, CreateReaderAccessRequests1700000000002],
+      migrations: TENANT_MIGRATIONS,
       synchronize: false,
       logging: false,
     });
@@ -109,7 +108,7 @@ export class TenantDatabaseRegistryService {
       username: this.configService.get<string>('TENANT_DB_USER', 'postgres'),
       password: this.configService.get<string>('TENANT_DB_PASSWORD', 'postgres'),
       database: registry.database_name,
-      migrations: [InitialTenantSchema1700000000001],
+      migrations: TENANT_MIGRATIONS,
       synchronize: false,
       logging: false,
     });

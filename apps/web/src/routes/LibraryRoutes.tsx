@@ -16,6 +16,7 @@ import { CommunityScreen } from '../components/community/CommunityScreen';
 import { MembersScreen } from '../components/admin/MembersScreen';
 import { BranchSettingsScreen } from '../components/admin/BranchSettingsScreen';
 import { AnalyticsScreen } from '../components/admin/AnalyticsScreen';
+import { LibraryCardScreen } from '../components/library-card/LibraryCardScreen';
 
 /** The `:libraryId` of the current route. Only use under LibraryLayout. */
 export function useLibraryId(): string {
@@ -143,3 +144,4 @@ export const MembersPage: React.FC = () => {
 export const CirculationPage = CirculationDeskScreen;
 export const AnalyticsPage = AnalyticsScreen;
 export const SettingsPage = BranchSettingsScreen;
+export const LibraryCardPage = LibraryCardScreen;
