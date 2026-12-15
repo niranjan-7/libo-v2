@@ -30,7 +30,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) return JSON.parse(saved);
-    } catch {}
+    } catch {
+      // Corrupt or unavailable storage: fall back to the default theme.
+    }
     return DEFAULT_THEME_STATE;
   });
 
@@ -66,7 +68,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Save to localStorage
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
-    } catch {}
+    } catch {
+      // Storage full or disabled (e.g. private mode): the theme still applies for this session.
+    }
   }, [theme]);
 
   const setPreset = (presetId: ThemePresetId) => {

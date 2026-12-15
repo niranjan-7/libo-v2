@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
-import { ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
+import { ConflictException, BadRequestException } from '@nestjs/common';
 import { UserEntity } from '../src/database/control-plane/entities/user.entity';
 import { OrganizationEntity } from '../src/database/control-plane/entities/organization.entity';
 import { OrgMembershipEntity } from '../src/database/control-plane/entities/org-membership.entity';
@@ -167,10 +167,14 @@ describe('Circulation Engine Integration Tests', () => {
         await controlPlaneDs.query(`DELETE FROM "organizations" WHERE organization_id = $1`, [testOrgId]);
       }
       if (controlPlaneDs?.isInitialized) {
-        await controlPlaneDs.query(`DELETE FROM "users" WHERE email LIKE '%@library.test'`);
+        // Only this suite's own accounts: a broad '%@library.test' match also deleted
+        // the local demo login (admin@library.test).
+        await controlPlaneDs.query(`DELETE FROM "users" WHERE email ~ '^(circulation-staff|reader[0-9])-[0-9]+@library\\.test$'`);
         await controlPlaneDs.destroy();
       }
-    } catch {}
+    } catch {
+      // best-effort test cleanup
+    }
   });
 
   describe('1. Walk-in Checkout & Concurrency Controls', () => {

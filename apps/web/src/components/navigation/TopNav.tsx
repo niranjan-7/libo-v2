@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, Settings, Bell, Palette } from 'lucide-react';
+import { Menu, Bell, Palette } from 'lucide-react';
 import { IconButton } from '../ui/Button';
 
 export interface TopNavProps {

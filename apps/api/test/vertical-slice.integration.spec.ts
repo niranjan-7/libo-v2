@@ -109,7 +109,9 @@ describe('Vertical Slice End-to-End Integration Tests', () => {
     if (createdOrgId && controlPlaneDs?.isInitialized) {
       try {
         await controlPlaneDs.query(`DELETE FROM "organizations" WHERE "organization_id" = $1`, [createdOrgId]);
-      } catch {}
+      } catch {
+      // best-effort test cleanup
+    }
     }
 
     if (controlPlaneDs?.isInitialized) {

@@ -43,7 +43,7 @@ export interface ReviewCardProps {
 
 export const ReviewCard: React.FC<ReviewCardProps> = ({
   review,
-  currentUserId,
+  currentUserId: _currentUserId,
   isStaff = false,
   onVote,
   onComment,

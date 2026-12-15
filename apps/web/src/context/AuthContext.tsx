@@ -102,7 +102,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setMyLibraries([]);
       setSelectedOrgId(null);
       setSelectedLibId(null);
-      localStorage.removeItem('auth_token');
       localStorage.removeItem('active_org_id');
       localStorage.removeItem('active_lib_id');
     } finally {

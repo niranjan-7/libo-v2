@@ -7,7 +7,6 @@ import {
   LibraryFloorDto,
   CreateFloorRequest,
   FloorCirculationHeatmapResponse,
-  RackCirculationHeatmapDto,
 } from '@library/contracts';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -24,12 +23,8 @@ import {
   BookOpen,
   Edit3,
   Plus,
-  Layers,
   Eye,
   Flame,
-  TrendingUp,
-  Sparkles,
-  BarChart2,
 } from 'lucide-react';
 
 interface FloorPlanScreenProps {

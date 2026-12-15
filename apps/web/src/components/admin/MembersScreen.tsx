@@ -8,16 +8,10 @@ import { Chip, StatusBadge } from '../ui/Pill';
 import { LoadingState, EmptyState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import {
-  Users,
   UserPlus,
   Mail,
   Shield,
-  Calendar,
-  CheckCircle2,
-  Clock,
   RefreshCw,
-  Copy,
-  Check,
   X,
   UserCheck,
   UserX,
@@ -77,7 +71,8 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
     setLoading(true);
     try {
       const [membersList, invitesList, requestsList] = await Promise.all([
-        api.organizations.getMembers(orgId),
+        // The member directory is owner/admin only; librarians just see access requests.
+        isStaff ? api.organizations.getMembers(orgId) : Promise.resolve([]),
         isStaff ? api.organizations.getInvitations(orgId) : Promise.resolve([]),
         libraryId ? api.libraries.getAccessRequests(orgId, libraryId) : Promise.resolve([]),
       ]);
@@ -101,7 +96,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
         prev.map((r) => (r.requestId === requestId ? { ...r, status: 'APPROVED' } : r)),
       );
       // Refresh member list in background
-      api.organizations.getMembers(orgId).then((m) => setMembers(m)).catch(() => {});
+      if (isStaff) api.organizations.getMembers(orgId).then((m) => setMembers(m)).catch(() => {});
     } catch (err: any) {
       showToast(err.message || 'Could not approve reader request.', 'error');
     } finally {
@@ -298,7 +293,6 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                   {accessRequests.map((req) => {
                     const isPending = req.status === 'PENDING';
                     const isApproved = req.status === 'APPROVED';
-                    const isRejected = req.status === 'REJECTED';
                     const isProcessing = processingId === req.requestId;
                     const isHighlighted = req.requestId === highlightRequestId;
 

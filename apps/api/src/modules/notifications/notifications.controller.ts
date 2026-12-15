@@ -13,10 +13,11 @@ import { NotificationDto } from '@library/contracts';
 import { NotificationsQueryDto } from './dto/notifications.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 @Controller('organizations/:orgId/libraries/:libraryId/notifications')
-@UseGuards(JwtAuthGuard, OrgRoleGuard)
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 

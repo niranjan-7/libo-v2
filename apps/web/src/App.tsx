@@ -6,7 +6,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { DashboardShell } from './components/DashboardShell';
 import { ConnectivityBanner } from './components/ConnectivityBanner';
 import { ComponentShowcase } from './components/showcase/ComponentShowcase';
-import { BookOpen, Sparkles, ArrowLeft } from 'lucide-react';
+import { BookOpen, ArrowLeft } from 'lucide-react';
 import { Button } from './components/ui/Button';
 
 const MainApp: React.FC = () => {

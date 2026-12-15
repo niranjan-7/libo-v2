@@ -4,9 +4,10 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
   Optional,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
@@ -18,7 +19,6 @@ import {
   LoanStatus,
   ReservationStatus,
   CopyStatus,
-  CopyCondition,
 } from '@library/contracts';
 import {
   CheckoutDto,
@@ -993,6 +993,7 @@ export class CirculationService {
     libraryId: string,
     actorUserId: string,
     loanId: string,
+    restrictToReaderUserId?: string,
   ): Promise<LoanDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
@@ -1027,6 +1028,10 @@ export class CirculationService {
         throw new NotFoundException(`Loan '${loanId}' not found`);
       }
       const loan = loanRows[0];
+
+      if (restrictToReaderUserId && loan.reader_user_id !== restrictToReaderUserId) {
+        throw new ForbiddenException('Access denied: You can only extend your own loans');
+      }
 
       if (loan.status !== LoanStatus.ACTIVE) {
         throw new BadRequestException(`Cannot extend loan: status is ${loan.status}`);
@@ -1144,6 +1149,7 @@ export class CirculationService {
     libraryId: string,
     actorUserId: string,
     reservationId: string,
+    restrictToReaderUserId?: string,
   ): Promise<ReservationDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
@@ -1173,6 +1179,10 @@ export class CirculationService {
         throw new NotFoundException(`Reservation '${reservationId}' not found`);
       }
       const reservation = resRows[0];
+
+      if (restrictToReaderUserId && reservation.reader_user_id !== restrictToReaderUserId) {
+        throw new ForbiddenException('Access denied: You can only cancel your own reservations');
+      }
 
       if ([ReservationStatus.FULFILLED, ReservationStatus.EXPIRED, ReservationStatus.CANCELLED].includes(reservation.status)) {
         throw new BadRequestException(`Cannot cancel reservation in ${reservation.status} state`);

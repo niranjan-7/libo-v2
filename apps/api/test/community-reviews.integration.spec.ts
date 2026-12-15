@@ -2,7 +2,7 @@ import { DataSource } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
-import { ConflictException, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { UserEntity } from '../src/database/control-plane/entities/user.entity';
 import { OrganizationEntity } from '../src/database/control-plane/entities/organization.entity';
 import { OrgMembershipEntity } from '../src/database/control-plane/entities/org-membership.entity';
@@ -19,7 +19,6 @@ import { CatalogService } from '../src/modules/catalog/catalog.service';
 import { CirculationService } from '../src/modules/circulation/circulation.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { CommunityService } from '../src/modules/community/community.service';
-import { OrgRole } from '@library/contracts';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 

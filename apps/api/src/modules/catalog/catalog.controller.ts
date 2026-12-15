@@ -22,10 +22,12 @@ import { CatalogService } from './catalog.service';
 import { CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/catalog.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
+import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
 
 @Controller('organizations/:orgId/libraries/:libraryId')
-@UseGuards(JwtAuthGuard, OrgRoleGuard)
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class CatalogController {
   constructor(private readonly catalogService: CatalogService) {}
 
@@ -69,7 +71,7 @@ export class CatalogController {
    * Register a new physical copy into the library's physical inventory
    */
   @Post('inventory')
-  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @RequireLibraryStaff()
   async createCopy(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,

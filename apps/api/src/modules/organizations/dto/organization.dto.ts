@@ -4,7 +4,6 @@ import {
   Matches,
   IsOptional,
   IsEmail,
-  IsEnum,
   IsNotEmpty,
 } from 'class-validator';
 import { Transform } from 'class-transformer';

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ui/Toast';
-import { KeyRound, X, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { KeyRound, X, AlertCircle } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;

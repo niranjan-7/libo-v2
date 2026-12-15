@@ -2,8 +2,8 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ForbiddenException,
   BadRequestException,
-  ConflictException,
 } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -361,6 +361,12 @@ export class FinesService {
         throw new NotFoundException(`Fine '${fineId}' not found`);
       }
       const fine = fineRows[0];
+
+      // Payment debits the fined reader's wallet, so only that reader may pay.
+      // (Staff who want to clear a fine use the audited waiver instead.)
+      if (fine.reader_user_id !== actorUserId) {
+        throw new ForbiddenException('Access denied: You can only pay your own fines');
+      }
 
       if ([FineStatus.PAID, FineStatus.WAIVED].includes(fine.status)) {
         throw new BadRequestException(`Cannot settle fine: current status is already ${fine.status}`);

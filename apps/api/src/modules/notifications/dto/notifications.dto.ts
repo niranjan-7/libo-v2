@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsObject, IsEnum, IsNumber, Min } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsObject, IsNumber, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { NotificationChannel } from '@library/contracts';
 

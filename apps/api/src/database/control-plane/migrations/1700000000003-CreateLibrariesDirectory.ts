@@ -27,7 +27,8 @@ export class CreateLibrariesDirectory1700000000003 implements MigrationInterface
         WHERE "status" = 'HEALTHY'
       `);
 
-      for (const tenant of tenants) {
+      // No-op loop kept as-is so this already-applied migration is unchanged in behaviour.
+      for (const _tenant of tenants) {
         try {
           // Connect to each tenant database via dblink or dynamic query if applicable,
           // or rely on application bootstrap to sync.

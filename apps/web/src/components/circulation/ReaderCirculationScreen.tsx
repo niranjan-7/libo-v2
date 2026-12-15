@@ -4,7 +4,6 @@ import { api } from '../../api/client';
 import {
   LoanDto,
   ReservationDto,
-  LoanStatus,
   ReservationStatus,
   WalletDto,
   WalletTransactionDto,
@@ -16,7 +15,7 @@ import { Card, KpiCard } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextInput, FormField } from '../ui/Input';
-import { Chip, StatusBadge } from '../ui/Pill';
+import { StatusBadge } from '../ui/Pill';
 import { LoadingState, EmptyState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import {
@@ -25,10 +24,8 @@ import {
   Barcode,
   Flame,
   CheckCircle2,
-  AlertTriangle,
   RotateCcw,
   Sparkles,
-  Calendar,
   Wallet,
   CreditCard,
   ArrowDownLeft,
@@ -103,7 +100,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
     loadData();
   }, [loadData]);
 
-  const handleExtendLoan = async (loanId: string, title: string) => {
+  const handleExtendLoan = async (loanId: string, _title: string) => {
     if (!orgId || !libraryId) return;
     try {
       const updated = await api.circulation.extendLoan(orgId, libraryId, loanId);

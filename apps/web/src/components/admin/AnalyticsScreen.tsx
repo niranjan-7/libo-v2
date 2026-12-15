@@ -11,16 +11,11 @@ import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import {
-  BarChart3,
   BookOpen,
   ArrowRightLeft,
   Clock,
-  AlertTriangle,
   Receipt,
-  CheckCircle2,
   RefreshCw,
-  Layers,
-  Shield,
   Activity,
 } from 'lucide-react';
 
