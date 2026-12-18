@@ -10,6 +10,7 @@ import {
   LibraryDto,
   CatalogSearchResponse,
   BookWorkDto,
+  AlsoBorrowedBookDto,
   BookCopyDto,
   InventoryStatsResponse,
   FloorPlanResponse,
@@ -253,6 +254,13 @@ export const api = {
       bookId: string,
     ): Promise<BookWorkDto> => {
       return request<BookWorkDto>(`/organizations/${orgId}/libraries/${libraryId}/catalog/${bookId}`);
+    },
+    getAlsoBorrowed: async (
+      orgId: string,
+      libraryId: string,
+      bookId: string,
+    ): Promise<{ items: AlsoBorrowedBookDto[] }> => {
+      return request(`/organizations/${orgId}/libraries/${libraryId}/catalog/${bookId}/also-borrowed`);
     },
     seedDemo: async (
       orgId: string,

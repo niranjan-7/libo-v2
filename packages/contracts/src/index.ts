@@ -707,6 +707,19 @@ export interface NotificationDeliveryDto {
   errorMessage?: string | null;
 }
 
+/** A book suggested under "Readers also borrowed" on a book's page. */
+export interface AlsoBorrowedBookDto {
+  bookId: string;
+  title: string;
+  authorName: string | null;
+  categoryName: string | null;
+  coverUrl?: string;
+  /** Copies on the shelf in this library right now. */
+  availableCopies: number;
+  /** Copies this library holds, not counting withdrawn ones. */
+  totalCopies: number;
+}
+
 /** The signed-in user's notification choices (organization-wide). */
 export interface NotificationPreferencesDto {
   /** Reminders 2 days before a loan is due and while it's overdue. */

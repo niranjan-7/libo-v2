@@ -80,6 +80,7 @@ describe('BookDetailsScreen shared review links', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
     vi.spyOn(api.catalog, 'getBookDetails').mockResolvedValue(book);
+    vi.spyOn(api.catalog, 'getAlsoBorrowed').mockResolvedValue({ items: [] });
     vi.spyOn(api.community, 'checkEligibility').mockResolvedValue({
       canReview: false,
       policy: { requireBorrowBeforeReview: false, minAccountAgeDays: 0 },
