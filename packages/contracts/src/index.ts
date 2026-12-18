@@ -10,6 +10,8 @@ export type HealthStatus = 'ok' | 'degraded' | 'down';
 export interface DatabaseHealthInfo {
   controlPlane: 'connected' | 'disconnected';
   latencyMs?: number;
+  /** True when the database answered, but slower than the health threshold. */
+  slow?: boolean;
   message?: string;
 }
 

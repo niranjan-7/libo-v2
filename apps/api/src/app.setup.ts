@@ -1,7 +1,11 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { HttpAdapterHost } from '@nestjs/core';
 import helmet from 'helmet';
+import compression = require('compression');
 import cookieParser = require('cookie-parser');
+import { DatabaseUnavailableFilter } from './common/filters/database-unavailable.filter';
+import { slowRequestLogger } from './common/slow-request.logger';
 
 export const SWAGGER_PATH = 'api/docs';
 
@@ -32,12 +36,22 @@ export function configureApp(app: INestApplication): void {
     (req.path.startsWith(`/${SWAGGER_PATH}`) ? docsHelmet : apiHelmet)(req, res, next),
   );
 
+  // Log slow requests (set SLOW_REQUEST_MS=0 to turn off).
+  const slowMs = Number(configService.get<string>('SLOW_REQUEST_MS', '500'));
+  if (slowMs > 0) app.use(slowRequestLogger(slowMs));
+
+  // Gzip JSON responses (lists of loans, copies and audit logs compress ~5-10x).
+  app.use(compression({ threshold: 1024 }));
+
   app.use(cookieParser());
 
   app.enableCors({
     origin: corsOrigin,
     credentials: true,
   });
+
+  // A slow or unreachable database answers 503 with a plain message instead of a generic 500.
+  app.useGlobalFilters(new DatabaseUnavailableFilter(app.get(HttpAdapterHost).httpAdapter));
 
   app.useGlobalPipes(
     new ValidationPipe({

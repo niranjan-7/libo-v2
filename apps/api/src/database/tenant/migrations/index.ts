@@ -1,6 +1,7 @@
 import { InitialTenantSchema1700000000001 } from './1700000000001-InitialTenantSchema';
 import { CreateReaderAccessRequests1700000000002 } from './1700000000002-CreateReaderAccessRequests';
 import { AddLibraryCardNumbers1700000000003 } from './1700000000003-AddLibraryCardNumbers';
+import { AddForeignKeyIndexes1700000000004 } from './1700000000004-AddForeignKeyIndexes';
 
 /**
  * Every tenant-database migration, in order. The single list used for
@@ -11,4 +12,5 @@ export const TENANT_MIGRATIONS = [
   InitialTenantSchema1700000000001,
   CreateReaderAccessRequests1700000000002,
   AddLibraryCardNumbers1700000000003,
+  AddForeignKeyIndexes1700000000004,
 ];
