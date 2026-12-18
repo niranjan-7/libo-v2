@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { PageSkeleton } from '../ui/StateIndicators';
+import { preloadScreens } from '../../lib/lazyScreens';
 import { Outlet, matchPath, useLocation, useSearchParams } from 'react-router-dom';
 import { CreateOrgModal } from '../CreateOrgModal';
 import { CreateLibraryModal } from '../CreateLibraryModal';
@@ -38,6 +40,9 @@ export const AppShell: React.FC = () => {
   // Close the mobile menu whenever the page changes.
   useEffect(() => setIsMobileOpen(false), [location.pathname]);
 
+  // Once the first page is showing, fetch the other screens' code in the background.
+  useEffect(() => preloadScreens(), []);
+
   const actions: ShellActions = useMemo(
     () => ({
       openCreateOrg: () => setShowCreateOrg(true),
@@ -73,7 +78,10 @@ export const AppShell: React.FC = () => {
           <main className="app-content">
             {/* Re-keyed per path so the enter animation plays on every navigation. */}
             <div className="tab-content-enter" key={location.pathname}>
-              <Outlet />
+              {/* Each screen's code downloads when first opened; show the page outline meanwhile. */}
+              <Suspense fallback={<PageSkeleton />}>
+                <Outlet />
+              </Suspense>
             </div>
           </main>
         </div>

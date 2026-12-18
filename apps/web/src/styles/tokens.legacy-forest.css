@@ -53,7 +53,7 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--text);
-  font: var(--font-size)/1.45 Inter, Roboto, system-ui, -apple-system, sans-serif;
+  font: var(--font-size)/1.45 'Inter Variable', Inter, Roboto, system-ui, -apple-system, sans-serif;
   letter-spacing: -0.008em;
   -webkit-font-smoothing: antialiased;
 }
