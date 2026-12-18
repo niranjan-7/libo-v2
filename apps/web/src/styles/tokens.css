@@ -2031,3 +2031,31 @@ body.dark .blueprint-canvas-bg {
     box-shadow: 0 0 0 3px var(--accent);
   }
 }
+
+/* Section-level refresh state (data stays visible while it updates). */
+.section-updating {
+  position: absolute;
+  top: -22px;
+  right: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.section-stale-note {
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #7a2e0e;
+  background: #fff4e5;
+  border: 1px solid #f5c58a;
+}
+.link-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@library/contracts": "*",
+    "@tanstack/react-query": "^5.108.8",
     "@zxing/browser": "^0.1.5",
     "@zxing/library": "^0.21.3",
     "lucide-react": "^1.55.0",
