@@ -49,6 +49,8 @@ export interface KpiCardProps {
   };
   icon?: React.ReactNode;
   className?: string;
+  /** Show placeholders instead of the value (first load only; keep old figures on refresh). */
+  loading?: boolean;
 }
 
 export const KpiCard: React.FC<KpiCardProps> = ({
@@ -58,7 +60,21 @@ export const KpiCard: React.FC<KpiCardProps> = ({
   trend,
   icon,
   className = '',
+  loading = false,
 }) => {
+  if (loading) {
+    // Placeholder bars instead of a misleading "0" while the figure loads.
+    return (
+      <div className={`kpi-card ${className}`} aria-busy="true">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <small>{label}</small>
+          {icon && <span style={{ color: 'var(--muted)' }}>{icon}</span>}
+        </div>
+        <span className="skeleton skeleton-value" aria-label={`Loading ${label}`} />
+        {caption && <span className="skeleton skeleton-line" aria-hidden="true" />}
+      </div>
+    );
+  }
   return (
     <div className={`kpi-card ${className}`}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>

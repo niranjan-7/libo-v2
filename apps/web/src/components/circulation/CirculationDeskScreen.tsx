@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
 import { CardLookupPanel, CardScanForm, useCardLookup } from './CardLookupPanel';
 import { CameraScanButton } from '../scanner/CameraScanner';
@@ -46,6 +47,8 @@ export const CirculationDeskScreen: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'loans' | 'reservations' | 'fines' | 'audit'>('loans');
   const [loading, setLoading] = useState(true);
+  // Figures stay as placeholders until the first load finishes, rather than reading 0.
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Stats
   const [stats, setStats] = useState<CirculationDeskStatsResponse>({
@@ -59,6 +62,7 @@ export const CirculationDeskScreen: React.FC = () => {
   const [loans, setLoans] = useState<LoanDto[]>([]);
   const [loansTotal, setLoansTotal] = useState(0);
   const [loanSearch, setLoanSearch] = useState('');
+  const debouncedLoanSearch = useDebouncedValue(loanSearch.trim());
   const [loanStatusFilter, setLoanStatusFilter] = useState<'all' | 'ACTIVE' | 'OVERDUE' | 'RETURNED'>('ACTIVE');
 
   // Reservations
@@ -130,7 +134,7 @@ export const CirculationDeskScreen: React.FC = () => {
       const [statsRes, loansRes, resRes, policyRes, finesRes, auditRes] = await Promise.all([
         api.circulation.getStats(orgId, libraryId),
         api.circulation.getLoans(orgId, libraryId, {
-          search: loanSearch || undefined,
+          search: debouncedLoanSearch || undefined,
           status: loanStatusFilter !== 'all' ? loanStatusFilter : undefined,
           limit: 100,
         }),
@@ -147,6 +151,7 @@ export const CirculationDeskScreen: React.FC = () => {
       ]);
 
       setStats(statsRes);
+      setHasLoaded(true);
       setLoans(loansRes.items);
       setLoansTotal(loansRes.total);
       setReservations(resRes.items);
@@ -166,7 +171,7 @@ export const CirculationDeskScreen: React.FC = () => {
   }, [
     orgId,
     libraryId,
-    loanSearch,
+    debouncedLoanSearch,
     loanStatusFilter,
     resStatusFilter,
     fineStatusFilter,
@@ -441,24 +446,28 @@ export const CirculationDeskScreen: React.FC = () => {
         }}
       >
         <KpiCard
+          loading={!hasLoaded}
           label="Active Loans"
           value={String(stats.activeLoansCount)}
           caption="Currently checked out by readers"
           icon={<BookOpen size={20} />}
         />
         <KpiCard
+          loading={!hasLoaded}
           label="Overdue Loans"
           value={String(stats.overdueLoansCount)}
           caption={stats.overdueLoansCount > 0 ? 'Accruing daily overdue fines' : 'All loans in good standing'}
           icon={<AlertTriangle size={20} color={stats.overdueLoansCount > 0 ? 'var(--status-danger-text)' : undefined} />}
         />
         <KpiCard
+          loading={!hasLoaded}
           label="Ready on Hold Shelf"
           value={String(stats.readyForPickupCount)}
           caption="72-hour pickup countdown running"
           icon={<Clock size={20} color={stats.readyForPickupCount > 0 ? 'var(--status-warning-text)' : undefined} />}
         />
         <KpiCard
+          loading={!hasLoaded}
           label="Total Outstanding Fines"
           value={`${currency} ${finesOutstandingTotal.toFixed(2)}`}
           caption={`${finesTotal} fine records in ledger`}

@@ -1933,3 +1933,83 @@ body.dark .blueprint-canvas-bg {
     break-after: auto;
   }
 }
+
+/* ============================================================
+   Connection status bar
+   ============================================================ */
+.connection-banner {
+  position: sticky;
+  top: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7a2e0e;
+  background: #fff4e5;
+  border-bottom: 1px solid #f5c58a;
+}
+.connection-banner.ok {
+  color: #14532d;
+  background: #e8f7ee;
+  border-bottom-color: #a7dfbd;
+}
+.connection-banner-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.connection-banner-retry:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* ============================================================
+   Loading placeholders
+   ============================================================ */
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--muted) 14%, transparent) 25%,
+    color-mix(in srgb, var(--muted) 24%, transparent) 50%,
+    color-mix(in srgb, var(--muted) 14%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+.skeleton-value {
+  width: 56%;
+  height: 28px;
+  margin: 6px 0 4px;
+}
+.skeleton-line {
+  width: 80%;
+  height: 11px;
+}
+@keyframes skeletonShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

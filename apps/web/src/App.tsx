@@ -6,6 +6,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { BrowserRouter } from 'react-router-dom';
 import { AppRoutes } from './routes/AppRoutes';
 import { ConnectivityBanner } from './components/ConnectivityBanner';
+import { ConnectionBanner } from './components/ConnectionBanner';
 import { ComponentShowcase } from './components/showcase/ComponentShowcase';
 import { BookOpen, ArrowLeft } from 'lucide-react';
 import { Button } from './components/ui/Button';
@@ -91,7 +92,9 @@ const MainApp: React.FC = () => {
 
   return (
     <>
-      <ConnectivityBanner />
+      {/* The scaffold health panel is a developer tool; users get the slim connection bar instead. */}
+      {import.meta.env.DEV && <ConnectivityBanner />}
+      <ConnectionBanner />
       {isAuthenticated ? (
         <AppRoutes />
       ) : (
