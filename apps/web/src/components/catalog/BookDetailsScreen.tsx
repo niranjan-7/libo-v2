@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { paths } from '../shell/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../api/client';
 import {
@@ -110,6 +112,65 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
   useEffect(() => {
     fetchReviewsAndEligibility();
   }, [fetchReviewsAndEligibility]);
+
+  // A shared review link (?reviewId=…): scroll to that review and highlight it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const sharedReviewId = searchParams.get('reviewId');
+  const [highlightedReviewId, setHighlightedReviewId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sharedReviewId || loadingReviews || !currentOrg || !currentLibrary) return;
+    let cancelled = false;
+    const focus = (id: string) => {
+      setHighlightedReviewId(id);
+      // Wait a frame so a review added just now is in the DOM.
+      requestAnimationFrame(() =>
+        document.getElementById(`review-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+      );
+      setTimeout(() => !cancelled && setHighlightedReviewId(null), 3000);
+    };
+    const clearParam = () =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('reviewId');
+          return next;
+        },
+        { replace: true },
+      );
+
+    if (reviews.some((r) => r.reviewId === sharedReviewId)) {
+      focus(sharedReviewId);
+      clearParam();
+      return () => {
+        cancelled = true;
+      };
+    }
+    // Not in this book's list: it may belong to another book, or be one only its author/staff can see.
+    api.community
+      .getDeepLinkReview(currentOrg.organization.organizationId, sharedReviewId)
+      .then(({ review }) => {
+        if (cancelled) return;
+        if (review.bookId !== bookId) {
+          navigate(`${paths.book(currentLibrary.libraryId, review.bookId)}?reviewId=${encodeURIComponent(review.reviewId)}`, {
+            replace: true,
+          });
+          return;
+        }
+        setReviews((prev) => (prev.some((r) => r.reviewId === review.reviewId) ? prev : [review, ...prev]));
+        focus(review.reviewId);
+        clearParam();
+      })
+      .catch(() => {
+        if (cancelled) return;
+        showToast("That shared review isn't available. It may have been removed or hidden.", 'info');
+        clearParam();
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once the list has loaded for this link
+  }, [sharedReviewId, loadingReviews]);
 
   const handleVoteReview = async (reviewId: string, vote: 1 | -1 | 0) => {
     if (!currentOrg) return;
@@ -632,8 +693,12 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {reviews.map((rev) => (
-              <ReviewCard
+              <div
                 key={rev.reviewId}
+                id={`review-${rev.reviewId}`}
+                className={highlightedReviewId === rev.reviewId ? 'review-highlight' : undefined}
+              >
+              <ReviewCard
                 review={{
                   id: rev.reviewId,
                   title: rev.title,
@@ -656,6 +721,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
                 comments={reviewComments[rev.reviewId]}
                 isLoadingComments={loadingCommentsMap[rev.reviewId]}
               />
+              </div>
             ))}
           </div>
         )}
