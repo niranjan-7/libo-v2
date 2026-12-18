@@ -39,10 +39,33 @@ describe('resilientFetch', () => {
     expect(getConnectionStatus()).toBe('unreachable');
   });
 
+  it('treats a proxy error page (5xx without JSON) as the server being unreachable', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 500, headers: { 'content-type': 'text/plain' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const err = await resilientFetch('/api/v1/x', {}, { retryDelayMs: 0 }).catch((e) => e);
+    expect(err.kind).toBe('network');
+    expect(err.message).toBe(MESSAGES.network);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getConnectionStatus()).toBe('unreachable');
+  });
+
+  it("keeps the API's own JSON 503 (e.g. a slow database) as an answer, not an outage", async () => {
+    const body = JSON.stringify({ statusCode: 503, message: 'The database is taking too long to respond.' });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(body, { status: 503, headers: { 'content-type': 'application/json' } })),
+    );
+    const res = await resilientFetch('/api/v1/x', {}, { retryDelayMs: 0 });
+    expect(res.status).toBe(503);
+    expect(getConnectionStatus()).toBe('online');
+  });
+
   it('retries a GET once on a gateway error and returns the second answer', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }))
+      .mockResolvedValueOnce(
+        new Response('{"message":"busy"}', { status: 502, headers: { 'content-type': 'application/json' } }),
+      )
       .mockResolvedValueOnce(ok());
     vi.stubGlobal('fetch', fetchMock);
     const res = await resilientFetch('/api/v1/x', {}, { retryDelayMs: 0 });
