@@ -12,6 +12,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
+import { ReportExports } from './ReportExports';
 import {
   BookOpen,
   ArrowRightLeft,
@@ -105,6 +106,8 @@ export const AnalyticsScreen: React.FC = () => {
           Refresh Metrics
         </Button>
       </div>
+
+      {orgId && libraryId && <ReportExports orgId={orgId} libraryId={libraryId} />}
 
       {/* KPI Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>

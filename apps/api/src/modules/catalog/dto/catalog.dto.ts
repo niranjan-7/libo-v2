@@ -5,7 +5,16 @@ import {
   IsUUID,
   IsInt,
   Min,
+  Max,
   IsNotEmpty,
+  IsArray,
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsBoolean,
+  IsNumber,
+  IsUrl,
+  MaxLength,
+  ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CopyCondition, CopyStatus } from '@library/contracts';
@@ -84,4 +93,96 @@ export class InventoryQueryDto {
   @IsInt()
   @Min(0)
   offset?: number = 0;
+}
+
+export class CatalogImportRowDto {
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  isbn?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  title!: string;
+
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(255, { each: true })
+  authors!: string[];
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  category?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  publisher?: string;
+
+  @IsInt()
+  @Min(1000)
+  @Max(2100)
+  @IsOptional()
+  publicationYear?: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  format?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  language?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(5000)
+  synopsis?: string;
+
+  @IsUrl({ protocols: ['https'], require_protocol: true })
+  @IsOptional()
+  @MaxLength(500)
+  coverUrl?: string;
+
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1_000_000)
+  @IsOptional()
+  replacementCost?: number;
+
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  copies!: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  shelfCode?: string;
+}
+
+export class CatalogImportDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => CatalogImportRowDto)
+  rows!: CatalogImportRowDto[];
+
+  @IsBoolean()
+  @IsOptional()
+  findCovers?: boolean;
+}
+
+export class BookLookupDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @MaxLength(30, { each: true })
+  isbns!: string[];
 }

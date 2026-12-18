@@ -21,6 +21,7 @@ import { CommunityModule } from './modules/community/community.module';
 import { FloorPlanModule } from './modules/floor-plan/floor-plan.module';
 import { LibrariesModule } from './modules/libraries/libraries.module';
 import { LibraryCardModule } from './modules/library-card/library-card.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -53,6 +54,7 @@ import { AppController } from './app.controller';
     CommunityModule,
     FloorPlanModule,
     LibraryCardModule,
+    ReportsModule,
     HealthModule,
   ],
   controllers: [AppController],

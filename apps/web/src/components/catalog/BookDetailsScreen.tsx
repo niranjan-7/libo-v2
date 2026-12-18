@@ -19,6 +19,7 @@ import { StatusBadge, Chip } from '../ui/Pill';
 import { LoadingState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { ReviewCard } from '../ui/ReviewCard';
+import { CoverImage } from '../ui/CoverImage';
 import {
   ArrowLeft,
   MapPin,
@@ -369,6 +370,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
             {authorsText}
           </span>
           <i className="cover-orbit" aria-hidden="true" />
+          <CoverImage src={book.coverUrl} title={book.title} />
         </div>
 
         {/* Work Metadata & Synopsis */}

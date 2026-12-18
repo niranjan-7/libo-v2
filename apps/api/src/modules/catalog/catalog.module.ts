@@ -3,6 +3,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrgMembershipEntity } from '../../database/control-plane/entities/org-membership.entity';
 import { CatalogController } from './catalog.controller';
 import { CatalogService } from './catalog.service';
+import { CatalogImportService } from './catalog-import.service';
+import { BookLookupService } from './book-lookup.service';
+import { AuditModule } from '../audit/audit.module';
 import { TenantConnectionModule } from '../tenant-connection/tenant-connection.module';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 
@@ -10,9 +13,10 @@ import { OrgRoleGuard } from '../../common/guards/org-role.guard';
   imports: [
     TypeOrmModule.forFeature([OrgMembershipEntity]),
     TenantConnectionModule,
+    AuditModule,
   ],
   controllers: [CatalogController],
-  providers: [CatalogService, OrgRoleGuard],
+  providers: [CatalogService, CatalogImportService, BookLookupService, OrgRoleGuard],
   exports: [CatalogService],
 })
 export class CatalogModule {}

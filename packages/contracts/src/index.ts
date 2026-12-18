@@ -285,6 +285,70 @@ export interface CatalogSearchResponse {
   offset: number;
 }
 
+/** Book details found on Open Library for one ISBN. `found: false` means nothing matched. */
+export interface BookLookupResult {
+  isbn: string;
+  found: boolean;
+  title?: string;
+  subtitle?: string;
+  authors: string[];
+  publisher?: string;
+  publicationYear?: number;
+  synopsis?: string;
+  coverUrl?: string;
+  /** Present when this ISBN is already in the library's catalog. */
+  existingBookId?: string;
+}
+
+/** One book to add. A known ISBN only adds copies to the existing edition. */
+export interface CatalogImportRow {
+  isbn?: string;
+  title: string;
+  authors: string[];
+  category?: string;
+  publisher?: string;
+  publicationYear?: number;
+  format?: string;
+  language?: string;
+  synopsis?: string;
+  coverUrl?: string;
+  replacementCost?: number;
+  copies: number;
+  /** Shelf code such as F1-RA-S2; the library's first shelf when left out. */
+  shelfCode?: string;
+}
+
+export interface CatalogImportRequest {
+  rows: CatalogImportRow[];
+  /** Look up a cover on Open Library for new books that have none. Default true. */
+  findCovers?: boolean;
+}
+
+export interface CatalogImportRowResult {
+  /** 1-based position in the request. */
+  row: number;
+  title: string;
+  status: 'created' | 'copies_added' | 'error';
+  bookId?: string;
+  barcodes: string[];
+  message?: string;
+}
+
+export interface CatalogImportResponse {
+  created: number;
+  copiesAdded: number;
+  failed: number;
+  results: CatalogImportRowResult[];
+}
+
+export interface CoverRefreshResponse {
+  /** Books without a cover that were looked up in this call. */
+  checked: number;
+  found: number;
+  /** Books still without a cover that this call did not get to. */
+  remaining: number;
+}
+
 export type FloorPlanVersionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type SpatialElementType = 'RACK' | 'WALL' | 'DOOR' | 'DESK';
 

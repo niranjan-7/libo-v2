@@ -30,6 +30,12 @@ export class EnvironmentVariables {
   @IsOptional()
   DEMO_SEED_ENABLED?: string;
 
+  // Set to 'false' to stop looking up book details and covers on Open Library
+  // (openlibrary.org) by ISBN or title. On by default.
+  @IsIn(['true', 'false'])
+  @IsOptional()
+  BOOK_LOOKUP_ENABLED?: string;
+
   // Set to 'false' to stop this instance running the scheduled circulation jobs
   // (tests and CI do; running them on several instances is safe but redundant).
   @IsIn(['true', 'false'])

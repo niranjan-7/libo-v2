@@ -11,7 +11,8 @@ import { Chip } from '../ui/Pill';
 import { Card } from '../ui/Card';
 import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
-import { Search, Sparkles, RefreshCw } from 'lucide-react';
+import { Search, Sparkles, RefreshCw, Upload, ImageDown } from 'lucide-react';
+import { ImportBooksDialog } from './ImportBooksDialog';
 
 interface CatalogScreenProps {
   onSelectBook: (bookId: string) => void;
@@ -28,12 +29,16 @@ const CATEGORIES = [
 ];
 
 export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) => {
-  const { currentOrg, currentLibrary, currentRole } = useAuth();
+  const { currentOrg, currentLibrary, currentRole, activeLibrary } = useAuth();
   // Only owners/admins may load the demo catalog (the API enforces this too).
   const canSeedDemo = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
+  // Owners, admins and this library's librarians manage its books (the API enforces this too).
+  const isStaff = canSeedDemo || activeLibrary?.role === 'LIBRARIAN';
   const { showToast } = useToast();
 
   const [seeding, setSeeding] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [findingCovers, setFindingCovers] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -81,8 +86,30 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
     }
   };
 
+  const handleFindCovers = async () => {
+    if (!orgId || !libraryId) return;
+    setFindingCovers(true);
+    try {
+      const res = await api.catalog.refreshCovers(orgId, libraryId);
+      if (res.checked === 0) {
+        showToast('Every book here already has a cover, or none could be found earlier.', 'info');
+      } else {
+        const more = res.remaining > 0 ? ` ${res.remaining} more to check: click again.` : '';
+        showToast(`Found ${res.found} of ${res.checked} covers on Open Library.${more}`, res.found > 0 ? 'success' : 'info');
+      }
+      await fetchCatalog();
+    } catch (err) {
+      showToast((err as Error).message || "Covers couldn't be looked up", 'error');
+    } finally {
+      setFindingCovers(false);
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {isStaff && orgId && libraryId && (
+        <ImportBooksDialog isOpen={importOpen} onClose={() => setImportOpen(false)} orgId={orgId} libraryId={libraryId} />
+      )}
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
@@ -112,6 +139,24 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           >
             Refresh
           </Button>
+          {isStaff && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleFindCovers}
+                isLoading={findingCovers}
+                disabled={findingCovers}
+                iconLeft={<ImageDown size={14} />}
+                title="Look up missing covers on Open Library"
+              >
+                Find covers
+              </Button>
+              <Button variant="primary" size="sm" onClick={() => setImportOpen(true)} iconLeft={<Upload size={14} />}>
+                Import books
+              </Button>
+            </>
+          )}
           {canSeedDemo && (
             <Button
               variant="primary"
@@ -231,6 +276,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
                 status: b.availableCopies > 0 ? 'Available' : 'On loan',
                 copies: b.availableCopies,
                 rating: b.averageRating.toFixed(1),
+                coverUrl: b.coverUrl,
               };
 
               return (
