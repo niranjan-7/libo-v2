@@ -5,12 +5,14 @@ import { CirculationPolicyService } from '../../src/modules/circulation/circulat
 import { LoansService } from '../../src/modules/circulation/loans.service';
 import { ReservationsService } from '../../src/modules/circulation/reservations.service';
 import { CirculationOverviewService } from '../../src/modules/circulation/circulation-overview.service';
+import { LoanRemindersService } from '../../src/modules/circulation/loan-reminders.service';
 
 export interface CirculationServices {
   policy: CirculationPolicyService;
   loans: LoansService;
   reservations: ReservationsService;
   overview: CirculationOverviewService;
+  reminders: LoanRemindersService;
 }
 
 /** Wires the circulation services by hand, the way the Nest module does. */
@@ -23,5 +25,9 @@ export function createCirculationServices(
   const loans = new LoansService(connectionService, policy, notificationsService, auditService);
   const reservations = new ReservationsService(connectionService, policy, notificationsService, auditService);
   const overview = new CirculationOverviewService(connectionService, policy, loans, reservations);
-  return { policy, loans, reservations, overview };
+  const reminders = new LoanRemindersService(
+    connectionService,
+    notificationsService ?? new NotificationsService(connectionService),
+  );
+  return { policy, loans, reservations, overview, reminders };
 }

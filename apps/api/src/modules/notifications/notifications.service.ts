@@ -1,18 +1,27 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import {
   NotificationDto,
   NotificationChannel,
   NotificationDeliveryStatus,
+  NotificationPreferencesDto,
 } from '@library/contracts';
 import { CreateNotificationDto, NotificationsQueryDto } from './dto/notifications.dto';
+import { LogNotificationSender, NOTIFICATION_SENDER, NotificationSender } from './notification-sender';
 
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(private readonly tenantConnectionService: TenantConnectionService) {}
+  private readonly sender: NotificationSender;
+
+  constructor(
+    private readonly tenantConnectionService: TenantConnectionService,
+    @Optional() @Inject(NOTIFICATION_SENDER) sender?: NotificationSender,
+  ) {
+    this.sender = sender ?? new LogNotificationSender();
+  }
 
   private extractRow<T = any>(result: any): T {
     if (!result) return {} as T;
@@ -223,7 +232,7 @@ export class NotificationsService {
     return tenantDs.transaction(async (manager) => {
       // Find pending deliveries or failed deliveries that haven't reached max 3 attempts
       const deliveries = await manager.query(
-        `SELECT d.*, n.title, n.user_id
+        `SELECT d.*, n.title, n.body, n.event_type, n.user_id
          FROM "notification_deliveries" d
          JOIN "notifications" n ON n.notification_id = d.notification_id
          WHERE d.status IN ('PENDING', 'FAILED') AND d.attempt_count < 3
@@ -250,7 +259,24 @@ export class NotificationsService {
           );
           failedCount++;
         } else {
-          // Success
+          try {
+            await this.sender.send({
+              channel: d.channel as NotificationChannel,
+              userId: d.user_id,
+              eventType: d.event_type,
+              title: d.title,
+              body: d.body,
+            });
+          } catch (err: any) {
+            await manager.query(
+              `UPDATE "notification_deliveries"
+               SET "status" = 'FAILED', "attempt_count" = $1, "error_message" = $2
+               WHERE "delivery_id" = $3`,
+              [attempt, String(err?.message || err).slice(0, 500), d.delivery_id],
+            );
+            failedCount++;
+            continue;
+          }
           await manager.query(
             `UPDATE "notification_deliveries"
              SET "status" = 'SENT', "attempt_count" = $1, "sent_at" = NOW(), "error_message" = NULL
@@ -271,6 +297,34 @@ export class NotificationsService {
         failedCount,
       };
     });
+  }
+
+  /** The user's notification choices; a user who never changed them gets the defaults. */
+  async getPreferences(organizationId: string, userId: string): Promise<NotificationPreferencesDto> {
+    const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
+    const rows = await tenantDs.query(
+      `SELECT "due_date_reminders" FROM "notification_preferences" WHERE "user_id" = $1`,
+      [userId],
+    );
+    return { dueDateReminders: rows[0]?.due_date_reminders ?? true };
+  }
+
+  async updatePreferences(
+    organizationId: string,
+    userId: string,
+    changes: Partial<NotificationPreferencesDto>,
+  ): Promise<NotificationPreferencesDto> {
+    const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
+    const rows = await tenantDs.query(
+      `INSERT INTO "notification_preferences" ("user_id", "due_date_reminders", "updated_at")
+       VALUES ($1, COALESCE($2, TRUE), NOW())
+       ON CONFLICT ("user_id") DO UPDATE
+         SET "due_date_reminders" = COALESCE($2, "notification_preferences"."due_date_reminders"),
+             "updated_at" = NOW()
+       RETURNING "due_date_reminders"`,
+      [userId, changes.dueDateReminders ?? null],
+    );
+    return { dueDateReminders: rows[0].due_date_reminders };
   }
 
   private mapNotification(row: any, deliveries: any[]): NotificationDto {

@@ -7,6 +7,7 @@ import { api, withSignal } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { paths } from './navigation';
+import { ReminderPreference } from './ReminderPreference';
 
 type NotificationsResponse = { items: NotificationDto[]; total: number; unreadCount: number };
 
@@ -269,6 +270,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ isOpen
             })
           )}
         </div>
+        <ReminderPreference />
       </div>
     </div>
   );

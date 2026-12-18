@@ -6,6 +6,7 @@ import { CirculationPolicyService } from './circulation-policy.service';
 import { LoansService } from './loans.service';
 import { ReservationsService } from './reservations.service';
 import { CirculationOverviewService } from './circulation-overview.service';
+import { LoanRemindersService } from './loan-reminders.service';
 import { TenantConnectionModule } from '../tenant-connection/tenant-connection.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AuditModule } from '../audit/audit.module';
@@ -24,6 +25,7 @@ import { OrgRoleGuard } from '../../common/guards/org-role.guard';
     LoansService,
     ReservationsService,
     CirculationOverviewService,
+    LoanRemindersService,
     OrgRoleGuard,
   ],
   exports: [
@@ -31,6 +33,7 @@ import { OrgRoleGuard } from '../../common/guards/org-role.guard';
     LoansService,
     ReservationsService,
     CirculationOverviewService,
+    LoanRemindersService,
   ],
 })
 export class CirculationModule {}

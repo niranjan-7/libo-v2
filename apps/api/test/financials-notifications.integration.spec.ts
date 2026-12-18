@@ -114,6 +114,7 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
       notificationsService,
       auditService,
       connectionService,
+      circulationService.reminders,
     );
 
     // Setup Staff & Reader Users
