@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { OrgRole } from '@library/contracts';
 import { UserPlus, X, AlertCircle, CheckCircle2, Copy, Check } from 'lucide-react';
@@ -10,6 +11,7 @@ interface Props {
 
 export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const { currentOrg, currentRole, inviteMember } = useAuth();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState('');
   const [proposedRole, setProposedRole] = useState<OrgRole | 'LIBRARIAN'>('LIBRARIAN');
   const [targetLibraryId, setTargetLibraryId] = useState<string>('');
@@ -37,6 +39,8 @@ export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
         targetLibraryId: targetLibraryId || undefined,
       });
       setGeneratedToken(res.token);
+      // The Members screen's invitations tab shows the new invitation.
+      queryClient.invalidateQueries({ queryKey: ['invitations', currentOrg?.organization.organizationId] });
     } catch (err: any) {
       setError(err.message || 'Failed to generate invitation.');
     } finally {

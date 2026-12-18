@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { LibraryCardDto } from '@library/contracts';
 import { ToastProvider } from '../ui/Toast';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { testQueryClient } from '../../test/queryTestUtils';
 import { LibraryCardScreen, cardQrDataUrl } from './LibraryCardScreen';
 import { api } from '../../api/client';
 
@@ -25,9 +27,11 @@ const card = (cardNumber: string): LibraryCardDto => ({
 
 const renderScreen = () =>
   render(
+    <QueryClientProvider client={testQueryClient()}>
     <ToastProvider>
       <LibraryCardScreen />
-    </ToastProvider>,
+    </ToastProvider>
+    </QueryClientProvider>,
   );
 
 describe('LibraryCardScreen', () => {

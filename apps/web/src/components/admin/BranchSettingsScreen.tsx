@@ -1,6 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { circulationKey, useCirculationPolicy } from '../circulation/desk/queries';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import { CirculationPolicyDto, ReviewPolicyConfigDto, OrgRole } from '@library/contracts';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -20,7 +22,6 @@ export const BranchSettingsScreen: React.FC = () => {
   const { currentOrg, currentLibrary, currentRole } = useAuth();
   const { showToast } = useToast();
 
-  const [loading, setLoading] = useState(true);
   const [savingCirc, setSavingCirc] = useState(false);
   const [savingReview, setSavingReview] = useState(false);
 
@@ -46,29 +47,41 @@ export const BranchSettingsScreen: React.FC = () => {
   const libraryId = currentLibrary?.libraryId;
   const isStaff = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
 
-  const loadPolicies = useCallback(async () => {
-    if (!orgId || !libraryId) return;
-    setLoading(true);
-    try {
-      const [cp, rp] = await Promise.all([
-        api.circulation.getPolicy(orgId, libraryId),
-        api.community.getPolicy(orgId, libraryId).catch(() => ({
-          requireBorrowHistory: false,
-          minAccountAgeDays: 0,
-        })),
-      ]);
-      setCircPolicy(cp);
-      setReviewPolicy(rp);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load branch configuration', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, libraryId, showToast]);
+  // The same cached policies the circulation desk and community screens use; the form edits a copy.
+  const queryClient = useQueryClient();
+  const circQuery = useCirculationPolicy();
+  const reviewKey = ['reviewPolicy', orgId, libraryId];
+  const reviewQuery = useQuery({
+    queryKey: reviewKey,
+    queryFn: async ({ signal }) => {
+      try {
+        return await withSignal(signal, () => api.community.getPolicy(orgId!, libraryId!));
+      } catch {
+        return { requireBorrowHistory: false, minAccountAgeDays: 0 } as ReviewPolicyConfigDto;
+      }
+    },
+    enabled: !!orgId && !!libraryId,
+  });
+  const loading = circQuery.isPending || reviewQuery.isPending;
 
   useEffect(() => {
-    loadPolicies();
-  }, [loadPolicies]);
+    if (circQuery.data) setCircPolicy(circQuery.data);
+  }, [circQuery.data]);
+  useEffect(() => {
+    if (reviewQuery.data) setReviewPolicy(reviewQuery.data);
+  }, [reviewQuery.data]);
+  useEffect(() => {
+    if (circQuery.isError && !circQuery.data) {
+      showToast(circQuery.error.message || 'Failed to load branch configuration', 'error');
+    }
+  }, [circQuery.isError, circQuery.data, circQuery.error, showToast]);
+
+  /** Reload from the server, discarding unsaved edits. */
+  const loadPolicies = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: [...circulationKey(orgId, libraryId), 'policy'] }),
+      queryClient.invalidateQueries({ queryKey: reviewKey }),
+    ]);
 
   const handleSaveCircPolicy = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,6 +90,7 @@ export const BranchSettingsScreen: React.FC = () => {
     try {
       const updated = await api.circulation.updatePolicy(orgId, libraryId, circPolicy);
       setCircPolicy(updated);
+      queryClient.setQueryData([...circulationKey(orgId, libraryId), 'policy'], updated);
       showToast('Circulation policy updated successfully', 'success');
     } catch (err: any) {
       showToast(err.message || 'Failed to update circulation policy', 'error');
@@ -92,6 +106,7 @@ export const BranchSettingsScreen: React.FC = () => {
     try {
       const updated = await api.community.updatePolicy(orgId, libraryId, reviewPolicy);
       setReviewPolicy(updated);
+      queryClient.setQueryData(reviewKey, updated);
       showToast('Community review policy updated successfully', 'success');
     } catch (err: any) {
       showToast(err.message || 'Failed to update review policy', 'error');
@@ -124,7 +139,7 @@ export const BranchSettingsScreen: React.FC = () => {
         <Button
           variant="secondary"
           size="sm"
-          onClick={loadPolicies}
+          onClick={() => loadPolicies()}
           iconLeft={<RefreshCw size={14} />}
         >
           Refresh Settings

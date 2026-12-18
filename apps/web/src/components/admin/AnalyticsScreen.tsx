@@ -1,6 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { circulationKey, useAuditLogs, useCirculationStats, useFines } from '../circulation/desk/queries';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import {
   CirculationDeskStatsResponse,
   InventoryStatsResponse,
@@ -23,55 +25,50 @@ export const AnalyticsScreen: React.FC = () => {
   const { currentOrg, currentLibrary } = useAuth();
   const { showToast } = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [circStats, setCircStats] = useState<CirculationDeskStatsResponse>({
+  const orgId = currentOrg?.organization.organizationId;
+  const libraryId = currentLibrary?.libraryId;
+  const queryClient = useQueryClient();
+
+  // Stats, fines and audit entries are the circulation desk's queries: both screens share the cache.
+  const statsQuery = useCirculationStats();
+  const finesQuery = useFines('all');
+  const auditQuery = useAuditLogs();
+  const invQuery = useQuery({
+    queryKey: ['inventory', orgId, libraryId, { limit: 1 }],
+    queryFn: ({ signal }) => withSignal(signal, () => api.inventory.getInventory(orgId!, libraryId!, { limit: 1 })),
+    enabled: !!orgId && !!libraryId,
+  });
+
+  const queries = [statsQuery, finesQuery, auditQuery, invQuery];
+  const loading = queries.some((q) => q.isPending && q.fetchStatus !== 'idle');
+  const circStats: CirculationDeskStatsResponse = statsQuery.data ?? {
     activeLoansCount: 0,
     overdueLoansCount: 0,
     readyForPickupCount: 0,
     pendingReservationsCount: 0,
-  });
-  const [invStats, setInvStats] = useState<InventoryStatsResponse>({
+  };
+  const invStats: InventoryStatsResponse = invQuery.data?.stats ?? {
     totalCopies: 0,
     availableCopies: 0,
     loanedCopies: 0,
     exceptionsCount: 0,
-  });
-  const [fineLedger, setFineLedger] = useState({
-    totalCount: 0,
-    totalOutstanding: 0,
-  });
-  const [auditLogs, setAuditLogs] = useState<SystemAuditLogDto[]>([]);
+  };
+  const fineLedger = {
+    totalCount: finesQuery.data?.total ?? 0,
+    totalOutstanding: finesQuery.data?.totalOutstanding ?? 0,
+  };
+  const auditLogs: SystemAuditLogDto[] = (auditQuery.data?.items ?? []).slice(0, 8);
 
-  const orgId = currentOrg?.organization.organizationId;
-  const libraryId = currentLibrary?.libraryId;
-
-  const loadData = useCallback(async () => {
-    if (!orgId || !libraryId) return;
-    setLoading(true);
-    try {
-      const [circRes, invRes, finesRes, auditRes] = await Promise.all([
-        api.circulation.getStats(orgId, libraryId),
-        api.inventory.getInventory(orgId, libraryId, { limit: 1 }),
-        api.fines.getFines(orgId, libraryId, { limit: 1 }),
-        api.auditLogs.getAuditLogs(orgId, libraryId, { limit: 8 }),
-      ]);
-      setCircStats(circRes);
-      setInvStats(invRes.stats);
-      setFineLedger({
-        totalCount: finesRes.total,
-        totalOutstanding: finesRes.totalOutstanding,
-      });
-      setAuditLogs(auditRes.items);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load analytics data', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, libraryId, showToast]);
-
+  const firstError = queries.find((q) => q.isError && !q.data)?.error;
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (firstError) showToast(firstError.message || 'Failed to load analytics data', 'error');
+  }, [firstError, showToast]);
+
+  const loadData = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: circulationKey(orgId, libraryId) }),
+      queryClient.invalidateQueries({ queryKey: ['inventory', orgId, libraryId] }),
+    ]);
 
   if (loading) {
     return (
@@ -102,7 +99,7 @@ export const AnalyticsScreen: React.FC = () => {
         <Button
           variant="secondary"
           size="sm"
-          onClick={loadData}
+          onClick={() => loadData()}
           iconLeft={<RefreshCw size={14} />}
         >
           Refresh Metrics

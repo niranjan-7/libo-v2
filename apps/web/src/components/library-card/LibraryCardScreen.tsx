@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { LibraryCardDto } from '@library/contracts';
 import { BookOpen, Printer, RefreshCw } from 'lucide-react';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
+import { useQueryState } from '../../lib/useQueryState';
 import { useAuth } from '../../context/AuthContext';
 import { BarcodeSvg } from '../labels/BarcodeSvg';
 import { Button } from '../ui/Button';
@@ -63,32 +64,27 @@ export const LibraryCardScreen: React.FC = () => {
   const orgId = currentOrg?.organization.organizationId;
   const libraryId = currentLibrary?.libraryId;
 
-  const [card, setCard] = useState<LibraryCardDto | null>(null);
+  // null = this user has no card in this library (a manager who isn't a member).
+  const { data: card, setData: setCard, query: cardQuery } = useQueryState<LibraryCardDto | null | undefined>({
+    queryKey: ['libraryCard', orgId, libraryId],
+    queryFn: async ({ signal }) => {
+      try {
+        return await withSignal(signal, () => api.libraryCard.getMine(orgId!, libraryId!));
+      } catch (err) {
+        if (/no library card/i.test((err as Error).message || '')) return null;
+        throw err;
+      }
+    },
+    enabled: !!orgId && !!libraryId,
+    fallback: undefined,
+  });
+  const state: 'loading' | 'ready' | 'none' | 'error' =
+    card === undefined ? (cardQuery.isError ? 'error' : 'loading') : card === null ? 'none' : 'ready';
+  const error = cardQuery.error?.message || 'Could not load your library card.';
+  const load = () => cardQuery.refetch();
   const [qrSrc, setQrSrc] = useState<string | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'none' | 'error'>('loading');
-  const [error, setError] = useState('');
   const [confirmReissue, setConfirmReissue] = useState(false);
   const [reissuing, setReissuing] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!orgId || !libraryId) return;
-    setState('loading');
-    try {
-      setCard(await api.libraryCard.getMine(orgId, libraryId));
-      setState('ready');
-    } catch (err: any) {
-      if (/no library card/i.test(err.message || '')) {
-        setState('none');
-      } else {
-        setError(err.message || 'Could not load your library card.');
-        setState('error');
-      }
-    }
-  }, [orgId, libraryId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   useEffect(() => {
     let cancelled = false;

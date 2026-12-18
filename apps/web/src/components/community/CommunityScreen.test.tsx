@@ -5,6 +5,8 @@ import { CollectionDto, OrgRole } from '@library/contracts';
 import { ToastProvider } from '../ui/Toast';
 import { CommunityScreen } from './CommunityScreen';
 import { api } from '../../api/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { testQueryClient } from '../../test/queryTestUtils';
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
@@ -36,6 +38,7 @@ const LocationProbe = () => {
 
 const renderAt = (url: string) =>
   render(
+    <QueryClientProvider client={testQueryClient()}>
     <MemoryRouter initialEntries={[url]}>
       <ToastProvider>
         <Routes>
@@ -50,7 +53,8 @@ const renderAt = (url: string) =>
           />
         </Routes>
       </ToastProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 describe('CommunityScreen shared links', () => {

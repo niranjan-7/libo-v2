@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
+import { useQueryState } from '../../lib/useQueryState';
 import { LibraryDirectoryEntryDto } from '@library/contracts';
 import {
   Library,
@@ -35,8 +36,12 @@ export const LibraryDirectoryScreen: React.FC<Props> = ({
   const { user, selectActiveLibrary, refreshData } = useAuth();
   const { showToast } = useToast();
 
-  const [libraries, setLibraries] = useState<LibraryDirectoryEntryDto[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: libraries, setData: setLibraries, query: directoryQuery } = useQueryState<LibraryDirectoryEntryDto[]>({
+    queryKey: ['libraryDirectory'],
+    queryFn: ({ signal }) => withSignal(signal, () => api.libraries.getDirectory()),
+    fallback: [],
+  });
+  const isLoading = directoryQuery.isPending;
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'ACTIVE' | 'PENDING' | 'AVAILABLE'>('ALL');
 
@@ -45,21 +50,11 @@ export const LibraryDirectoryScreen: React.FC<Props> = ({
   const [requestNotes, setRequestNotes] = useState('');
   const [isSubmittingReq, setIsSubmittingReq] = useState(false);
 
-  const fetchDirectory = async () => {
-    setIsLoading(true);
-    try {
-      const data = await api.libraries.getDirectory();
-      setLibraries(data);
-    } catch (err: any) {
-      showToast(err.message || 'Could not fetch public libraries directory', 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchDirectory();
-  }, []);
+    if (directoryQuery.isError && !directoryQuery.data) {
+      showToast(directoryQuery.error.message || 'Could not fetch public libraries directory', 'error');
+    }
+  }, [directoryQuery.isError, directoryQuery.data, directoryQuery.error, showToast]);
 
   const handleEnterLibrary = (lib: LibraryDirectoryEntryDto) => {
     selectActiveLibrary(lib.libraryId);

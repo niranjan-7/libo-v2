@@ -5,6 +5,8 @@ import { BookWorkDto, ReviewDto } from '@library/contracts';
 import { ToastProvider } from '../ui/Toast';
 import { BookDetailsScreen } from './BookDetailsScreen';
 import { api } from '../../api/client';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { testQueryClient } from '../../test/queryTestUtils';
 
 // Stable objects, like the real context: new ones each render would re-run every data effect.
 const auth = vi.hoisted(() => ({
@@ -55,6 +57,7 @@ const LocationProbe = () => {
 
 const renderAt = (url: string) =>
   render(
+    <QueryClientProvider client={testQueryClient()}>
     <MemoryRouter initialEntries={[url]}>
       <ToastProvider>
         <Routes>
@@ -69,7 +72,8 @@ const renderAt = (url: string) =>
           />
         </Routes>
       </ToastProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 describe('BookDetailsScreen shared review links', () => {

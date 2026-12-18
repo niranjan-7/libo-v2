@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useQueryState } from '../../lib/useQueryState';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import {
   CollectionDto,
   BadgeDto,
@@ -46,9 +48,16 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
   const [activeSubTab, setActiveSubTab] = useState<'collections' | 'badges' | 'policies'>('collections');
 
   // Collections state
-  const [collections, setCollections] = useState<CollectionDto[]>([]);
+  const orgId = currentOrg?.organization.organizationId;
+  const libraryId = currentLibrary?.libraryId;
+  const { data: collections, setData: setCollections, query: collectionsQuery } = useQueryState<CollectionDto[]>({
+    queryKey: ['collections', orgId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.community.getCollections(orgId!)),
+    enabled: !!orgId,
+    fallback: [],
+  });
+  const loadingCollections = collectionsQuery.isPending;
   const [selectedCollection, setSelectedCollection] = useState<CollectionDto | null>(null);
-  const [loadingCollections, setLoadingCollections] = useState<boolean>(true);
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [createTitle, setCreateTitle] = useState<string>('');
   const [createDesc, setCreateDesc] = useState<string>('');
@@ -58,82 +67,45 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
   const [copiedLink, setCopiedLink] = useState<string | null>(null);
 
   // Badges state
-  const [badges, setBadges] = useState<BadgeDto[]>([]);
-  const [myBadges, setMyBadges] = useState<ReaderBadgeDto[]>([]);
-  const [loadingBadges, setLoadingBadges] = useState<boolean>(false);
+  // Badges and the review policy load when their tab is first opened, then stay cached.
+  const badgesQuery = useQuery({
+    queryKey: ['badges', orgId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.community.getBadges(orgId!)),
+    enabled: !!orgId && activeSubTab === 'badges',
+    staleTime: 5 * 60_000,
+  });
+  const myBadgesQuery = useQuery({
+    queryKey: ['badges', orgId, 'mine'],
+    queryFn: ({ signal }) => withSignal(signal, () => api.community.getMyBadges(orgId!)),
+    enabled: !!orgId && activeSubTab === 'badges',
+  });
+  const badges: BadgeDto[] = badgesQuery.data ?? [];
+  const myBadges: ReaderBadgeDto[] = myBadgesQuery.data ?? [];
+  const loadingBadges = badgesQuery.isPending || myBadgesQuery.isPending;
 
   // Review Policy state
-  const [, setPolicy] = useState<ReviewPolicyConfigDto | null>(null);
+  const { setData: setPolicy, query: policyQuery } = useQueryState<ReviewPolicyConfigDto | null>({
+    queryKey: ['reviewPolicy', orgId, libraryId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.community.getPolicy(orgId!, libraryId!)),
+    enabled: !!orgId && !!libraryId && activeSubTab === 'policies',
+    fallback: null,
+  });
   const [requireBorrow, setRequireBorrow] = useState<boolean>(false);
   const [minAgeDays, setMinAgeDays] = useState<number>(0);
   const [savingPolicy, setSavingPolicy] = useState<boolean>(false);
 
-  // Load Collections
-  const fetchCollections = useCallback(async () => {
-    if (!currentOrg) return;
-    setLoadingCollections(true);
-    try {
-      const data = await api.community.getCollections(currentOrg.organization.organizationId);
-      setCollections(data);
-      if (selectedCollection) {
-        const refreshed = await api.community.getCollectionDetails(
-          currentOrg.organization.organizationId,
-          selectedCollection.collectionId,
-        );
-        setSelectedCollection(refreshed);
-      }
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load collections', 'error');
-    } finally {
-      setLoadingCollections(false);
-    }
-  }, [currentOrg, selectedCollection, showToast]);
-
-  // Load Badges
-  const fetchBadges = useCallback(async () => {
-    if (!currentOrg) return;
-    setLoadingBadges(true);
-    try {
-      const [allBadges, earned] = await Promise.all([
-        api.community.getBadges(currentOrg.organization.organizationId),
-        api.community.getMyBadges(currentOrg.organization.organizationId),
-      ]);
-      setBadges(allBadges);
-      setMyBadges(earned);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load badges', 'error');
-    } finally {
-      setLoadingBadges(false);
-    }
-  }, [currentOrg, showToast]);
-
-  // Load Policy
-  const fetchPolicy = useCallback(async () => {
-    if (!currentOrg || !currentLibrary) return;
-    try {
-      const p = await api.community.getPolicy(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-      );
-      setPolicy(p);
-      setRequireBorrow(p.requireBorrowHistory);
-      setMinAgeDays(p.minAccountAgeDays);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load review policy', 'error');
-    }
-  }, [currentOrg, currentLibrary, showToast]);
-
+  // Surface load failures (the sections show what they have).
+  const loadError = [collectionsQuery, badgesQuery, myBadgesQuery, policyQuery].find((q) => q.isError && !q.data)?.error;
   useEffect(() => {
-    fetchCollections();
-  }, [currentOrg]);
+    if (loadError) showToast(loadError.message || 'Failed to load community data', 'error');
+  }, [loadError, showToast]);
 
+  // Fill the policy form once the policy arrives.
   useEffect(() => {
-    if (activeSubTab === 'badges') {
-      fetchBadges();
-    } else if (activeSubTab === 'policies') {
-      fetchPolicy();
-    }
-  }, [activeSubTab, fetchBadges, fetchPolicy]);
+    if (!policyQuery.data) return;
+    setRequireBorrow(policyQuery.data.requireBorrowHistory);
+    setMinAgeDays(policyQuery.data.minAccountAgeDays);
+  }, [policyQuery.data]);
 
   // A shared collection link (?collectionId=…) opens that collection.
   const [searchParams, setSearchParams] = useSearchParams();
