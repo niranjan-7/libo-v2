@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   Barcode,
+  BellRing,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -79,6 +80,21 @@ export const CirculationDeskScreen: React.FC = () => {
     onError: (err: Error) => showToast(err.message || 'Failed to execute overdue sweep', 'error'),
   });
 
+  const reminderRun = useMutation({
+    mutationFn: () => api.jobs.runDueDateReminders(orgId!, libraryId!),
+    onSuccess: (result) => {
+      const dueSoon = result.metrics?.dueSoonSent || 0;
+      const overdue = result.metrics?.overdueSent || 0;
+      showToast(
+        dueSoon + overdue === 0
+          ? 'No reminders were due: everyone has already been reminded.'
+          : `Sent ${dueSoon} due-soon and ${overdue} overdue reminder${dueSoon + overdue === 1 ? '' : 's'}.`,
+        'success',
+      );
+    },
+    onError: (err: Error) => showToast(err.message || 'Reminders could not be sent', 'error'),
+  });
+
   const openCheckout = (prefill: CheckoutPrefill = {}) => setCheckout(prefill);
   const openAssess = (readerId = '') => setAssessReaderId(readerId);
 
@@ -111,6 +127,15 @@ export const CirculationDeskScreen: React.FC = () => {
             iconLeft={<Clock size={14} />}
           >
             {expirySweep.isPending ? 'Sweeping...' : '72h Expiry Sweep'}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => reminderRun.mutate()}
+            disabled={reminderRun.isPending}
+            iconLeft={<BellRing size={14} />}
+            title="Send due-soon and overdue reminders that haven't gone out yet"
+          >
+            {reminderRun.isPending ? 'Sending...' : 'Send Due Reminders'}
           </Button>
           <Button variant="secondary" onClick={() => setReturnBarcode('')} iconLeft={<CheckCircle2 size={14} />}>
             Fast Return

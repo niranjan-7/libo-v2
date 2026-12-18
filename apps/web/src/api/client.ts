@@ -40,6 +40,7 @@ import {
   CreateManualFineRequest,
   GenerateOverdueFinesResponse,
   NotificationDto,
+  NotificationPreferencesDto,
   SystemAuditLogDto,
   JobRunResultDto,
   ReviewDto,
@@ -768,6 +769,19 @@ export const api = {
         },
       );
     },
+    getPreferences: async (orgId: string, libraryId: string): Promise<NotificationPreferencesDto> => {
+      return request(`/organizations/${orgId}/libraries/${libraryId}/notifications/preferences`);
+    },
+    updatePreferences: async (
+      orgId: string,
+      libraryId: string,
+      changes: Partial<NotificationPreferencesDto>,
+    ): Promise<NotificationPreferencesDto> => {
+      return request(`/organizations/${orgId}/libraries/${libraryId}/notifications/preferences`, {
+        method: 'PUT',
+        body: JSON.stringify(changes),
+      });
+    },
   },
   auditLogs: {
     getAuditLogs: async (
@@ -793,6 +807,11 @@ export const api = {
     },
     runHoldExpiries: async (orgId: string, libraryId: string): Promise<JobRunResultDto> => {
       return request<JobRunResultDto>(`/organizations/${orgId}/libraries/${libraryId}/jobs/run-hold-expiries`, {
+        method: 'POST',
+      });
+    },
+    runDueDateReminders: async (orgId: string, libraryId: string): Promise<JobRunResultDto> => {
+      return request<JobRunResultDto>(`/organizations/${orgId}/libraries/${libraryId}/jobs/run-due-date-reminders`, {
         method: 'POST',
       });
     },

@@ -42,6 +42,17 @@ export class BackgroundJobsController {
     return this.jobsService.runHoldExpirySweep(orgId, libraryId, user.userId);
   }
 
+  @Post('run-due-date-reminders')
+  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async runDueDateReminders(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<JobRunResultDto> {
+    return this.jobsService.runDueDateReminderSweep(orgId, libraryId, user.userId, false);
+  }
+
   @Post('run-notification-deliveries')
   @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
   @HttpCode(HttpStatus.OK)

@@ -22,6 +22,8 @@ export interface SweepSummary {
  * - Hold expiry: every 15 minutes (pickup windows are 72 hours).
  * - Overdue fines: hourly. Fines are unique per loan and day, so repeated runs
  *   never double-charge; hourly runs pick up each library's new day promptly.
+ * - Due-date reminders: hourly; each reminder goes out once, and only between
+ *   9:00 and 21:00 library time.
  * - Notification delivery retries: every 5 minutes.
  */
 @Injectable()
@@ -49,6 +51,11 @@ export class JobsSchedulerService {
     if (this.enabled) await this.sweepAllLibraries('OVERDUE_FINE_SWEEP');
   }
 
+  @Cron('20 * * * *', { name: 'due-date-reminder-sweep' })
+  async scheduledDueDateReminders(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('DUE_DATE_REMINDER_SWEEP');
+  }
+
   @Cron('*/5 * * * *', { name: 'notification-delivery-sweep' })
   async scheduledNotificationDelivery(): Promise<void> {
     if (this.enabled) await this.sweepAllOrganizations();
@@ -59,7 +66,7 @@ export class JobsSchedulerService {
    * `onlyOrganizationIds` narrows the sweep (used by tests and manual runs).
    */
   async sweepAllLibraries(
-    jobName: 'HOLD_EXPIRY_SWEEP' | 'OVERDUE_FINE_SWEEP',
+    jobName: 'HOLD_EXPIRY_SWEEP' | 'OVERDUE_FINE_SWEEP' | 'DUE_DATE_REMINDER_SWEEP',
     onlyOrganizationIds?: string[],
   ): Promise<SweepSummary> {
     const summary: SweepSummary = { jobName, ran: 0, skippedBusy: 0, failed: 0 };
@@ -75,11 +82,11 @@ export class JobsSchedulerService {
         continue;
       }
       for (const libraryId of libraryIds) {
-        await this.runOne(summary, `${orgId}/${libraryId}`, () =>
-          jobName === 'HOLD_EXPIRY_SWEEP'
-            ? this.jobs.runHoldExpirySweep(orgId, libraryId)
-            : this.jobs.runOverdueFineSweep(orgId, libraryId),
-        );
+        await this.runOne(summary, `${orgId}/${libraryId}`, () => {
+          if (jobName === 'HOLD_EXPIRY_SWEEP') return this.jobs.runHoldExpirySweep(orgId, libraryId);
+          if (jobName === 'DUE_DATE_REMINDER_SWEEP') return this.jobs.runDueDateReminderSweep(orgId, libraryId);
+          return this.jobs.runOverdueFineSweep(orgId, libraryId);
+        });
       }
     }
     this.logSummary(summary);
