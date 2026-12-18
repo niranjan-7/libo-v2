@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NotificationDto } from '@library/contracts';
@@ -92,6 +92,17 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ isOpen
   const { currentLibrary } = useAuth();
   const { showToast } = useToast();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = model;
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

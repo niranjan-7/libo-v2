@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../api/client';
 import {
@@ -133,6 +134,37 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
       fetchPolicy();
     }
   }, [activeSubTab, fetchBadges, fetchPolicy]);
+
+  // A shared collection link (?collectionId=…) opens that collection.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sharedCollectionId = searchParams.get('collectionId');
+  useEffect(() => {
+    if (!sharedCollectionId || !currentOrg) return;
+    let cancelled = false;
+    setActiveSubTab('collections');
+    api.community
+      .getDeepLinkCollection(currentOrg.organization.organizationId, sharedCollectionId)
+      .then(({ collection }) => !cancelled && setSelectedCollection(collection))
+      .catch(
+        () =>
+          !cancelled &&
+          showToast("That shared collection isn't available. It may be private or deleted.", 'info'),
+      )
+      .finally(() => {
+        if (cancelled) return;
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete('collectionId');
+            return next;
+          },
+          { replace: true },
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sharedCollectionId, currentOrg, showToast, setSearchParams]);
 
   // Select Collection details
   const handleOpenCollection = async (collId: string) => {
