@@ -1,18 +1,13 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useFloorPlanData, HeatmapRange } from './floorPlan/useFloorPlanData';
+import { useCanvasNavigation } from './floorPlan/useCanvasNavigation';
+import { Minimap } from './floorPlan/Minimap';
+import { RackInspector } from './floorPlan/RackInspector';
+import { AddFloorDialog } from './floorPlan/AddFloorDialog';
+import { DoorIcon } from './floorPlan/icons';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
-import {
-  FloorPlanResponse,
-  RackDetailResponse,
-  LibraryFloorDto,
-  CreateFloorRequest,
-  FloorCirculationHeatmapResponse,
-} from '@library/contracts';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import { Chip, StatusBadge } from '../ui/Pill';
-import { Dialog } from '../ui/Dialog';
-import { FormField, TextInput } from '../ui/Input';
 import { LoadingState, EmptyState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { FloorPlanEditor } from './FloorPlanEditor';
@@ -20,7 +15,6 @@ import {
   MapPin,
   CheckCircle2,
   RefreshCw,
-  BookOpen,
   Edit3,
   Plus,
   Eye,
@@ -34,8 +28,6 @@ import {
   Search,
   X,
   Footprints,
-  Copy,
-  Check,
 } from 'lucide-react';
 
 interface FloorPlanScreenProps {
@@ -52,42 +44,17 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
   const isStaff = currentRole && ['OWNER', 'ADMIN'].includes(currentRole);
 
   // Floor Selection
-  const [floors, setFloors] = useState<LibraryFloorDto[]>([]);
   const [selectedFloorId, setSelectedFloorId] = useState<string | null>(null);
-  const [loadingFloors, setLoadingFloors] = useState<boolean>(true);
 
   // Editor vs Viewer Mode
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
 
   // Add Floor Modal
   const [showAddFloorDialog, setShowAddFloorDialog] = useState<boolean>(false);
-  const [newFloorNumber, setNewFloorNumber] = useState<number>(1);
-  const [newFloorName, setNewFloorName] = useState<string>('Level 1 - Main Stacks');
-  const [newCanvasWidth, setNewCanvasWidth] = useState<number>(1000);
-  const [newCanvasHeight, setNewCanvasHeight] = useState<number>(700);
-  const [isCreatingFloor, setIsCreatingFloor] = useState<boolean>(false);
 
-  // Viewer Mode Data
-  const [floorPlan, setFloorPlan] = useState<FloorPlanResponse | null>(null);
+  // Viewer Mode selection
   const [selectedRackCode, setSelectedRackCode] = useState<string>(initialRackCode || 'A');
-  const [rackDetails, setRackDetails] = useState<RackDetailResponse | null>(null);
   const [selectedShelfNumber, setSelectedShelfNumber] = useState<number | null>(null);
-  const [loadingMap, setLoadingMap] = useState<boolean>(false);
-  const [loadingRack, setLoadingRack] = useState<boolean>(false);
-
-  // ==========================================
-  // FLUID CANVAS NAVIGATION & PAN/ZOOM ENGINE
-  // ==========================================
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const [zoomLevel, setZoomLevel] = useState<number>(0.85);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 40, y: 30 });
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const dragStartRef = useRef<{ x: number; y: number; panX: number; panY: number }>({
-    x: 0,
-    y: 0,
-    panX: 40,
-    panY: 30,
-  });
 
   // Layout View Mode (Split View vs Fullscreen Panoramic Canvas)
   const [isPanoramic, setIsPanoramic] = useState<boolean>(false);
@@ -105,96 +72,43 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
 
   // Circulation Heatmap Overlay State
   const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
-  const [heatmapTimeRange, setHeatmapTimeRange] = useState<'30d' | '90d' | 'all'>('30d');
-  const [heatmapData, setHeatmapData] = useState<FloorCirculationHeatmapResponse | null>(null);
-  const [loadingHeatmap, setLoadingHeatmap] = useState<boolean>(false);
+  const [heatmapTimeRange, setHeatmapTimeRange] = useState<HeatmapRange>('30d');
 
-  // Shelf Copy Search
-  const [shelfBookSearch, setShelfBookSearch] = useState<string>('');
-  const [copiedBarcode, setCopiedBarcode] = useState<string | null>(null);
-
-  // 1. Fetch Floors List
-  const fetchFloors = useCallback(async () => {
-    if (!currentOrg || !currentLibrary) return;
-    setLoadingFloors(true);
-    try {
-      const data = await api.floorPlan.getFloors(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-      );
-      setFloors(data);
-      if (data.length > 0 && !selectedFloorId) {
-        setSelectedFloorId(data[0].floorId);
-      }
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load floors', 'error');
-    } finally {
-      setLoadingFloors(false);
-    }
-  }, [currentOrg, currentLibrary, selectedFloorId, showToast]);
+  // Data: floors, the published plan, heatmap and the selected rack (cached queries).
+  const data = useFloorPlanData({
+    selectedFloorId,
+    isEditMode,
+    showHeatmap,
+    heatmapRange: heatmapTimeRange,
+    rackCode: selectedRackCode,
+  });
+  const { floors, selectedFloor, floorPlan, heatmapData, rackDetails } = data;
+  const loadingFloors = data.floorsQuery.isPending;
+  const loadingMap = data.planQuery.isPending && data.planQuery.fetchStatus !== 'idle';
+  const loadingHeatmap = data.heatmapQuery.isFetching;
+  const loadingRack = data.rackQuery.isPending && data.rackQuery.fetchStatus !== 'idle';
 
   useEffect(() => {
-    fetchFloors();
-  }, [fetchFloors]);
-
-  const selectedFloor = floors.find((f) => f.floorId === selectedFloorId) || floors[0] || null;
-
-  // 2. Fetch Published Floor Plan for Selected Floor
-  const fetchPublishedFloorPlan = useCallback(async () => {
-    if (!currentOrg || !currentLibrary || !selectedFloor) return;
-    setLoadingMap(true);
-    try {
-      const data = await api.floorPlan.getPublishedFloorPlan(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        selectedFloor.floorId,
-      );
-      setFloorPlan(data);
-      // If no rack selected or previously selected rack not in this floor, pick first available fixture
-      if (data.fixtures && data.fixtures.length > 0) {
-        const firstRack = data.fixtures.find((f) => f.linkedRackCode);
-        if (firstRack && firstRack.linkedRackCode) {
-          setSelectedRackCode((prev) => prev || firstRack.linkedRackCode!);
-        }
-      }
-    } catch (err: any) {
-      // 404 means unpublished draft only or no version yet
-      setFloorPlan(null);
-    } finally {
-      setLoadingMap(false);
-    }
-  }, [currentOrg, currentLibrary, selectedFloor]);
-
-  // 2b. Fetch Circulation Heatmap Metrics
-  const fetchHeatmap = useCallback(async () => {
-    if (!currentOrg || !currentLibrary || !selectedFloor) return;
-    setLoadingHeatmap(true);
-    try {
-      const data = await api.floorPlan.getCirculationHeatmap(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        selectedFloor.floorId,
-        heatmapTimeRange,
-      );
-      setHeatmapData(data);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load circulation heatmap metrics', 'error');
-    } finally {
-      setLoadingHeatmap(false);
-    }
-  }, [currentOrg, currentLibrary, selectedFloor, heatmapTimeRange, showToast]);
-
+    if (data.floorsQuery.isError) showToast((data.floorsQuery.error as Error).message || 'Failed to load floors', 'error');
+  }, [data.floorsQuery.isError, data.floorsQuery.error, showToast]);
   useEffect(() => {
-    if (showHeatmap && selectedFloor && !isEditMode) {
-      fetchHeatmap();
+    if (data.heatmapQuery.isError) {
+      showToast((data.heatmapQuery.error as Error).message || 'Failed to load circulation heatmap metrics', 'error');
     }
-  }, [showHeatmap, selectedFloor, isEditMode, fetchHeatmap]);
-
+  }, [data.heatmapQuery.isError, data.heatmapQuery.error, showToast]);
   useEffect(() => {
-    if (!isEditMode && selectedFloor) {
-      fetchPublishedFloorPlan();
+    if (data.rackQuery.isError) {
+      showToast((data.rackQuery.error as Error).message || `Failed to load rack ${selectedRackCode}`, 'error');
     }
-  }, [isEditMode, selectedFloor, fetchPublishedFloorPlan]);
+    // Only when a rack load fails, not every time the selection changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.rackQuery.isError, data.rackQuery.error, showToast]);
+
+  // When a floor's plan loads, select its first rack if none is selected yet.
+  useEffect(() => {
+    const firstRack = floorPlan?.fixtures?.find((f) => f.linkedRackCode);
+    if (firstRack?.linkedRackCode) setSelectedRackCode((prev) => prev || firstRack.linkedRackCode!);
+  }, [floorPlan]);
 
   // If initialRackCode changes externally, select it
   useEffect(() => {
@@ -203,159 +117,29 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
     }
   }, [initialRackCode]);
 
-  // 3. Fetch Selected Rack Shelves
+  // When a rack's shelves load, open the first shelf that holds books.
   useEffect(() => {
-    if (!currentOrg || !currentLibrary || !selectedRackCode || isEditMode) return;
+    if (!rackDetails) return;
+    const shelfWithBooks = rackDetails.shelves.find((s) => s.totalCopies > 0);
+    setSelectedShelfNumber(shelfWithBooks ? shelfWithBooks.shelfNumber : 1);
+  }, [rackDetails]);
 
-    setLoadingRack(true);
-    api.floorPlan
-      .getRackShelves(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        selectedRackCode,
-      )
-      .then((data) => {
-        setRackDetails(data);
-        const shelfWithBooks = data.shelves.find((s) => s.totalCopies > 0);
-        setSelectedShelfNumber(shelfWithBooks ? shelfWithBooks.shelfNumber : 1);
-      })
-      .catch((err: any) => {
-        showToast(err.message || `Failed to load rack ${selectedRackCode}`, 'error');
-      })
-      .finally(() => {
-        setLoadingRack(false);
-      });
-  }, [currentOrg, currentLibrary, selectedRackCode, isEditMode, showToast]);
-
-  // 4. Create New Floor
-  const handleCreateFloor = async () => {
-    if (!currentOrg || !currentLibrary) return;
-    setIsCreatingFloor(true);
-    try {
-      const payload: CreateFloorRequest = {
-        floorNumber: newFloorNumber,
-        name: newFloorName,
-        canvasWidth: newCanvasWidth,
-        canvasHeight: newCanvasHeight,
-      };
-      const created = await api.floorPlan.createFloor(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        payload,
-      );
-      showToast(`Floor ${created.floorNumber} created successfully`, 'success');
-      setShowAddFloorDialog(false);
-      setFloors((prev) => [...prev, created]);
-      setSelectedFloorId(created.floorId);
-      setIsEditMode(true); // Open studio directly for the new floor
-    } catch (err: any) {
-      showToast(err.message || 'Failed to create floor', 'error');
-    } finally {
-      setIsCreatingFloor(false);
-    }
-  };
-
-  // ==========================================
-  // FLUID PAN & ZOOM CONTROLLER LOGIC
-  // ==========================================
-  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    // Only pan if clicking canvas background or pressing middle mouse / space
-    const target = e.target as HTMLElement;
-    if (target.closest('.rack-fixture-card') || target.closest('.floating-map-hud') || target.closest('.minimap-container')) {
-      return;
-    }
-    setIsDragging(true);
-    dragStartRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      panX: pan.x,
-      panY: pan.y,
-    };
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
-    const dx = e.clientX - dragStartRef.current.x;
-    const dy = e.clientY - dragStartRef.current.y;
-    setPan({
-      x: dragStartRef.current.panX + dx,
-      y: dragStartRef.current.panY + dy,
-    });
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
-
-  // Smooth Wheel Zoom (Centered on Cursor)
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (!viewportRef.current || !floorPlan) return;
-
-    const rect = viewportRef.current.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-
-    const zoomDelta = -e.deltaY * 0.0012;
-    const nextZoom = Math.min(2.5, Math.max(0.35, Number((zoomLevel + zoomDelta).toFixed(3))));
-
-    if (nextZoom === zoomLevel) return;
-
-    // Adjust pan so the point under cursor remains stable
-    const scaleFactor = nextZoom / zoomLevel;
-    const newPanX = mouseX - (mouseX - pan.x) * scaleFactor;
-    const newPanY = mouseY - (mouseY - pan.y) * scaleFactor;
-
-    setZoomLevel(nextZoom);
-    setPan({ x: newPanX, y: newPanY });
-  };
-
-  // Fit Entire Floor into View
-  const handleFitToView = () => {
-    if (!viewportRef.current || !floorPlan) return;
-    const containerWidth = viewportRef.current.clientWidth;
-    const containerHeight = viewportRef.current.clientHeight;
-
-    const padding = 48;
-    const availableW = Math.max(200, containerWidth - padding * 2);
-    const availableH = Math.max(200, containerHeight - padding * 2);
-
-    const scaleX = availableW / floorPlan.canvasWidth;
-    const scaleY = availableH / floorPlan.canvasHeight;
-    const fitZoom = Math.min(scaleX, scaleY, 1.2);
-
-    const centeredX = (containerWidth - floorPlan.canvasWidth * fitZoom) / 2;
-    const centeredY = (containerHeight - floorPlan.canvasHeight * fitZoom) / 2;
-
-    setZoomLevel(Number(fitZoom.toFixed(2)));
-    setPan({ x: centeredX, y: centeredY });
-  };
-
-  // Center on Specific Rack
-  const centerOnRack = (rackCode: string) => {
-    if (!floorPlan || !viewportRef.current) return;
-    const fixture = floorPlan.fixtures.find(
-      (f) => f.linkedRackCode && f.linkedRackCode.toUpperCase() === rackCode.toUpperCase(),
-    );
-    if (!fixture) return;
-
-    const containerWidth = viewportRef.current.clientWidth;
-    const containerHeight = viewportRef.current.clientHeight;
-
-    const rackCenterX = fixture.x + fixture.width / 2;
-    const rackCenterY = fixture.y + fixture.height / 2;
-
-    const targetPanX = containerWidth / 2 - rackCenterX * zoomLevel;
-    const targetPanY = containerHeight / 2 - rackCenterY * zoomLevel;
-
-    setPan({ x: targetPanX, y: targetPanY });
-  };
-
-  // Reset View to Standard 1.0x
-  const handleResetView = () => {
-    setZoomLevel(1.0);
-    setPan({ x: 40, y: 30 });
-  };
+  // Pan & zoom
+  const {
+    viewportRef,
+    zoomLevel,
+    setZoomLevel,
+    pan,
+    setPan,
+    isDragging,
+    handleMouseDown,
+    handleMouseMove,
+    handleMouseUp,
+    handleWheel,
+    handleFitToView,
+    centerOnRack,
+    handleResetView,
+  } = useCanvasNavigation(floorPlan);
 
   // Auto-fit when floor finishes loading
   useEffect(() => {
@@ -426,27 +210,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
     return Array.from(genres);
   }, [heatmapData]);
 
-  const activeShelf = rackDetails?.shelves.find((s) => s.shelfNumber === selectedShelfNumber);
 
-  // Filter shelf books
-  const filteredShelfCopies = React.useMemo(() => {
-    if (!activeShelf) return [];
-    if (!shelfBookSearch.trim()) return activeShelf.copies;
-    const q = shelfBookSearch.toLowerCase();
-    return activeShelf.copies.filter(
-      (c) =>
-        c.bookTitle.toLowerCase().includes(q) ||
-        (c.authorName && c.authorName.toLowerCase().includes(q)) ||
-        c.barcode.toLowerCase().includes(q),
-    );
-  }, [activeShelf, shelfBookSearch]);
-
-  const handleCopyBarcode = (barcode: string) => {
-    navigator.clipboard.writeText(barcode);
-    setCopiedBarcode(barcode);
-    showToast(`Barcode ${barcode} copied`, 'info');
-    setTimeout(() => setCopiedBarcode(null), 1800);
-  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -541,11 +305,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => {
-                setNewFloorNumber(floors.length + 1);
-                setNewFloorName(`Level ${floors.length + 1} - Stacks`);
-                setShowAddFloorDialog(true);
-              }}
+              onClick={() => setShowAddFloorDialog(true)}
               iconLeft={<Plus size={14} />}
             >
               Add Level
@@ -589,10 +349,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => {
-                fetchPublishedFloorPlan();
-                if (showHeatmap) fetchHeatmap();
-              }}
+              onClick={() => data.refreshPlan()}
               disabled={loadingMap || loadingHeatmap}
               iconLeft={<RefreshCw size={14} className={loadingMap || loadingHeatmap ? 'spin' : ''} />}
             >
@@ -608,10 +365,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
           orgId={currentOrg!.organization.organizationId}
           libraryId={currentLibrary!.libraryId}
           floor={selectedFloor}
-          onFloorUpdated={() => {
-            fetchFloors();
-            fetchPublishedFloorPlan();
-          }}
+          onFloorUpdated={() => data.refreshAll()}
           onClose={() => setIsEditMode(false)}
         />
       ) : loadingFloors ? (
@@ -655,7 +409,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                 }
               : {
                   label: 'Refresh Map',
-                  onClick: fetchPublishedFloorPlan,
+                  onClick: () => data.refreshPlan(),
                 }
           }
         />
@@ -1408,123 +1162,16 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
               </div>
 
               {/* 2E. MINI-MAP RADAR OVERVIEW INSET */}
-              {showMinimap && (
-                <div
-                  className="minimap-container"
-                  style={{
-                    position: 'absolute',
-                    bottom: '16px',
-                    right: '18px',
-                    width: '160px',
-                    height: '110px',
-                    zIndex: 20,
-                  }}
-                >
-                  {/* Minimap Header */}
-                  <div
-                    style={{
-                      padding: '4px 8px',
-                      background: 'color-mix(in srgb, var(--canvas) 85%, var(--surface))',
-                      borderBottom: '1px solid var(--border)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      fontSize: '10px',
-                      fontWeight: 750,
-                      color: 'var(--muted)',
-                    }}
-                  >
-                    <span>RADAR MAP</span>
-                    <button
-                      onClick={() => setShowMinimap(false)}
-                      style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 0 }}
-                      title="Hide Mini-map"
-                    >
-                      <X size={11} />
-                    </button>
-                  </div>
-
-                  {/* Scaled Mini-map Canvas */}
-                  <div
-                    onClick={(e) => {
-                      if (!floorPlan || !viewportRef.current) return;
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const clickX = e.clientX - rect.left;
-                      const clickY = e.clientY - rect.top;
-                      const normX = clickX / rect.width;
-                      const normY = clickY / rect.height;
-
-                      const targetCanvasX = normX * floorPlan.canvasWidth;
-                      const targetCanvasY = normY * floorPlan.canvasHeight;
-
-                      const containerW = viewportRef.current.clientWidth;
-                      const containerH = viewportRef.current.clientHeight;
-
-                      setPan({
-                        x: containerW / 2 - targetCanvasX * zoomLevel,
-                        y: containerH / 2 - targetCanvasY * zoomLevel,
-                      });
-                    }}
-                    style={{
-                      position: 'relative',
-                      width: '100%',
-                      height: '84px',
-                      background: 'var(--canvas)',
-                      cursor: 'crosshair',
-                    }}
-                  >
-                    <svg viewBox={`0 0 ${floorPlan.canvasWidth} ${floorPlan.canvasHeight}`} style={{ width: '100%', height: '100%' }}>
-                      {floorPlan.fixtures.map((f) => {
-                        const isSelected = f.linkedRackCode && f.linkedRackCode.toUpperCase() === selectedRackCode.toUpperCase();
-                        return (
-                          <rect
-                            key={`mini-${f.elementId}`}
-                            x={f.x}
-                            y={f.y}
-                            width={f.width}
-                            height={f.height}
-                            fill={isSelected ? 'var(--accent)' : f.elementType === 'WALL' ? '#334155' : 'var(--border)'}
-                            rx="4"
-                          />
-                        );
-                      })}
-                    </svg>
-
-                    {/* Viewport Frame Indicator on Mini-map */}
-                    {viewportRef.current && (
-                      <div
-                        className="minimap-viewport-rect"
-                        style={{
-                          position: 'absolute',
-                          left: `${Math.max(0, (-pan.x / (floorPlan.canvasWidth * zoomLevel)) * 100)}%`,
-                          top: `${Math.max(0, (-pan.y / (floorPlan.canvasHeight * zoomLevel)) * 100)}%`,
-                          width: `${Math.min(100, (viewportRef.current.clientWidth / (floorPlan.canvasWidth * zoomLevel)) * 100)}%`,
-                          height: `${Math.min(100, (viewportRef.current.clientHeight / (floorPlan.canvasHeight * zoomLevel)) * 100)}%`,
-                        }}
-                      />
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Minimap toggle restore pill if hidden */}
-              {!showMinimap && (
-                <button
-                  onClick={() => setShowMinimap(true)}
-                  className="floating-map-hud"
-                  style={{
-                    position: 'absolute',
-                    bottom: '16px',
-                    right: '18px',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    color: 'var(--muted)',
-                  }}
-                >
-                  <MapPin size={12} /> Show Radar
-                </button>
-              )}
+              <Minimap
+                floorPlan={floorPlan}
+                selectedRackCode={selectedRackCode}
+                viewportRef={viewportRef}
+                pan={pan}
+                zoomLevel={zoomLevel}
+                onPan={setPan}
+                visible={showMinimap}
+                onVisibleChange={setShowMinimap}
+              />
             </div>
 
             {/* 2E. BOTTOM QUICK RACK CAROUSEL */}
@@ -1578,326 +1225,31 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
 
           {/* RIGHT: Rack & Shelf Contents Inspector (in Split View or Slide-in Drawer) */}
           {(!isPanoramic || isInspectorOpenInPanoramic) && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                ...(isPanoramic
-                  ? {
-                      position: 'absolute',
-                      right: '24px',
-                      top: '16px',
-                      bottom: '24px',
-                      width: '420px',
-                      maxWidth: '90vw',
-                      zIndex: 30,
-                      boxShadow: '-8px 12px 40px rgba(0, 0, 0, 0.22)',
-                      borderRadius: '16px',
-                      overflow: 'hidden',
-                      animation: 'enterFadeSlide 0.25s ease-out',
-                    }
-                  : {}),
-              }}
-            >
-              <Card style={{ padding: '22px', height: isPanoramic ? '100%' : 'auto', overflowY: 'auto' }}>
-                {/* Header & Drawer Controls */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                  <div>
-                    <span style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', fontWeight: 800, letterSpacing: '0.04em' }}>
-                      Physical Location Record
-                    </span>
-                    <h2
-                      style={{
-                        fontFamily: 'var(--font-heading)',
-                        fontSize: '22px',
-                        fontWeight: 800,
-                        margin: '2px 0 0 0',
-                        color: 'var(--text)',
-                      }}
-                    >
-                      {rackDetails ? `${rackDetails.rackName}` : `Rack ${selectedRackCode}`}
-                    </h2>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Chip active>Rack #{selectedRackCode}</Chip>
-                    {isPanoramic && (
-                      <button
-                        onClick={() => setIsInspectorOpenInPanoramic(false)}
-                        className="icon-btn"
-                        style={{ width: '28px', height: '28px' }}
-                        title="Close Inspector Drawer"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {loadingRack ? (
-                  <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-                    <LoadingState message={`Inspecting Rack ${selectedRackCode}...`} />
-                  </div>
-                ) : !rackDetails ? (
-                  <p style={{ color: 'var(--muted)' }}>Select a rack on the map to inspect its shelf contents.</p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                    {/* Shelves List Tabs */}
-                    <div>
-                      <label style={{ fontSize: '11px', fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
-                        SELECT SHELF LEVEL (1 - {rackDetails.shelves.length}):
-                      </label>
-                      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(6, rackDetails.shelves.length || 1)}, 1fr)`, gap: '6px' }}>
-                        {rackDetails.shelves.map((shelf) => {
-                          const isCurrent = shelf.shelfNumber === selectedShelfNumber;
-                          const hasBooks = shelf.totalCopies > 0;
-
-                          return (
-                            <button
-                              key={shelf.shelfLocationId}
-                              onClick={() => setSelectedShelfNumber(shelf.shelfNumber)}
-                              style={{
-                                padding: '8px 4px',
-                                borderRadius: '8px',
-                                border: isCurrent ? '2px solid var(--accent)' : '1px solid var(--border)',
-                                background: isCurrent
-                                  ? 'var(--accent)'
-                                  : hasBooks
-                                  ? 'var(--surface)'
-                                  : 'var(--canvas)',
-                                color: isCurrent ? '#fff' : hasBooks ? 'var(--text)' : 'var(--muted)',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                gap: '2px',
-                                transition: 'all 0.15s ease',
-                              }}
-                            >
-                              <span style={{ fontSize: '13px', fontWeight: 800 }}>S{shelf.shelfNumber}</span>
-                              <span style={{ fontSize: '10px', opacity: 0.9 }}>
-                                {shelf.totalCopies} bks
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Active Shelf Contents */}
-                    {activeShelf && (
-                      <div
-                        style={{
-                          padding: '16px',
-                          background: 'var(--canvas)',
-                          borderRadius: '12px',
-                          border: '1px solid var(--border)',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '12px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <div>
-                            <strong style={{ fontSize: '15px', color: 'var(--text)' }}>
-                              Shelf {activeShelf.shelfNumber} ({activeShelf.shelfCode})
-                            </strong>
-                            <span style={{ display: 'block', fontSize: '12px', color: 'var(--muted)' }}>
-                              {activeShelf.uniqueTitlesCount} unique titles &bull; {activeShelf.totalCopies} physical copies
-                            </span>
-                          </div>
-                          <StatusBadge
-                            status={activeShelf.availableCopies > 0 ? 'AVAILABLE' : 'LOANED'}
-                          />
-                        </div>
-
-                        {/* Search Copies on Shelf */}
-                        {activeShelf.copies.length > 3 && (
-                          <div style={{ position: 'relative' }}>
-                            <Search size={13} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }} />
-                            <input
-                              type="text"
-                              placeholder="Filter books on this shelf..."
-                              value={shelfBookSearch}
-                              onChange={(e) => setShelfBookSearch(e.target.value)}
-                              style={{
-                                width: '100%',
-                                padding: '6px 10px 6px 28px',
-                                borderRadius: '6px',
-                                border: '1px solid var(--border)',
-                                background: 'var(--surface)',
-                                color: 'var(--text)',
-                                fontSize: '12px',
-                                outline: 'none',
-                              }}
-                            />
-                          </div>
-                        )}
-
-                        {filteredShelfCopies.length === 0 ? (
-                          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: '13px' }}>
-                            {shelfBookSearch ? 'No books matched your search on this shelf.' : `No books are currently placed on Shelf ${activeShelf.shelfNumber}.`}
-                          </div>
-                        ) : (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '360px', overflowY: 'auto' }}>
-                            {filteredShelfCopies.map((copy) => (
-                              <div
-                                key={copy.copyId}
-                                style={{
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  padding: '10px 12px',
-                                  background: 'var(--surface)',
-                                  border: '1px solid var(--border)',
-                                  borderRadius: '10px',
-                                  transition: 'border-color 0.16s ease',
-                                }}
-                              >
-                                <div style={{ flex: 1, minWidth: 0, marginRight: '10px' }}>
-                                  <strong
-                                    style={{
-                                      display: 'block',
-                                      fontSize: '13px',
-                                      color: 'var(--text)',
-                                      fontFamily: 'var(--font-heading)',
-                                      whiteSpace: 'nowrap',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis',
-                                    }}
-                                  >
-                                    {copy.bookTitle}
-                                  </strong>
-                                  <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                                    by {copy.authorName || 'Author'} &bull; {copy.format}
-                                  </span>
-                                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
-                                    <button
-                                      onClick={() => handleCopyBarcode(copy.barcode)}
-                                      style={{
-                                        background: 'transparent',
-                                        border: 'none',
-                                        padding: 0,
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '3px',
-                                        fontSize: '10px',
-                                        fontFamily: 'monospace',
-                                        color: 'var(--muted)',
-                                        cursor: 'pointer',
-                                      }}
-                                      title="Copy barcode"
-                                    >
-                                      {copiedBarcode === copy.barcode ? <Check size={11} color="#10b981" /> : <Copy size={11} />}
-                                      <span>{copy.barcode}</span>
-                                    </button>
-                                    <StatusBadge status={copy.status} />
-                                  </div>
-                                </div>
-
-                                {onSelectBook && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    iconLeft={<BookOpen size={13} />}
-                                    onClick={() => onSelectBook(copy.bookId)}
-                                  >
-                                    View
-                                  </Button>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </Card>
-            </div>
+            <RackInspector
+              isPanoramic={isPanoramic}
+              onClose={() => setIsInspectorOpenInPanoramic(false)}
+              selectedRackCode={selectedRackCode}
+              rackDetails={rackDetails}
+              loading={loadingRack}
+              selectedShelfNumber={selectedShelfNumber}
+              onSelectShelf={setSelectedShelfNumber}
+              onSelectBook={onSelectBook}
+            />
           )}
         </div>
       )}
 
       {/* Add Floor Dialog (Staff Only) */}
-      <Dialog
+      <AddFloorDialog
         isOpen={showAddFloorDialog}
         onClose={() => setShowAddFloorDialog(false)}
-        title="Add Floor Level"
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
-            Create a new floor level for <strong>{currentLibrary?.name}</strong>. You will be able to design its spatial layout in the Floor Plan Studio.
-          </p>
-
-          <FormField label="Floor Level Number">
-            <TextInput
-              type="number"
-              value={newFloorNumber}
-              onChange={(e) => setNewFloorNumber(parseInt(e.target.value, 10) || 1)}
-              min={1}
-            />
-          </FormField>
-
-          <FormField label="Floor Name / Zone Description">
-            <TextInput
-              value={newFloorName}
-              onChange={(e) => setNewFloorName(e.target.value)}
-              placeholder="e.g. Level 2 - Fiction & Media"
-            />
-          </FormField>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <FormField label="Canvas Width (px)">
-              <TextInput
-                type="number"
-                value={newCanvasWidth}
-                onChange={(e) => setNewCanvasWidth(parseInt(e.target.value, 10) || 1000)}
-                min={200}
-                max={4000}
-              />
-            </FormField>
-            <FormField label="Canvas Height (px)">
-              <TextInput
-                type="number"
-                value={newCanvasHeight}
-                onChange={(e) => setNewCanvasHeight(parseInt(e.target.value, 10) || 700)}
-                min={200}
-                max={4000}
-              />
-            </FormField>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
-            <Button variant="secondary" onClick={() => setShowAddFloorDialog(false)} disabled={isCreatingFloor}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleCreateFloor} disabled={isCreatingFloor}>
-              {isCreatingFloor ? 'Creating...' : 'Create Floor & Open Studio'}
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+        floorCount={floors.length}
+        libraryName={currentLibrary?.name}
+        onCreated={(floor) => {
+          setSelectedFloorId(floor.floorId);
+          setIsEditMode(true); // Open studio directly for the new floor
+        }}
+      />
     </div>
   );
 };
-
-// Simple Door Icon Component for Entrance fixtures
-const DoorIcon: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 14, style }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    style={style}
-  >
-    <path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14" />
-    <path d="M2 20h20" />
-    <path d="M14 12v.01" />
-  </svg>
-);

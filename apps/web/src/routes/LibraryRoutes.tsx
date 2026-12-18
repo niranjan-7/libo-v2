@@ -7,16 +7,19 @@ import { LibrarySection, paths, sectionRoles } from '../components/shell/navigat
 import { LoadingState } from '../components/ui/StateIndicators';
 import { useToast } from '../components/ui/Toast';
 import { CatalogScreen } from '../components/catalog/CatalogScreen';
-import { BookDetailsScreen } from '../components/catalog/BookDetailsScreen';
-import { FloorPlanScreen } from '../components/locations/FloorPlanScreen';
-import { InventoryScreen } from '../components/inventory/InventoryScreen';
-import { CirculationDeskScreen } from '../components/circulation/CirculationDeskScreen';
-import { ReaderCirculationScreen } from '../components/circulation/ReaderCirculationScreen';
-import { CommunityScreen } from '../components/community/CommunityScreen';
-import { MembersScreen } from '../components/admin/MembersScreen';
-import { BranchSettingsScreen } from '../components/admin/BranchSettingsScreen';
-import { AnalyticsScreen } from '../components/admin/AnalyticsScreen';
-import { LibraryCardScreen } from '../components/library-card/LibraryCardScreen';
+import { lazyScreen } from '../lib/lazyScreens';
+
+// The catalog is the landing page and ships with the app; every other screen loads when first opened.
+const BookDetailsScreen = lazyScreen(() => import('../components/catalog/BookDetailsScreen'), 'BookDetailsScreen');
+const FloorPlanScreen = lazyScreen(() => import('../components/locations/FloorPlanScreen'), 'FloorPlanScreen');
+const InventoryScreen = lazyScreen(() => import('../components/inventory/InventoryScreen'), 'InventoryScreen');
+const CirculationDeskScreen = lazyScreen(() => import('../components/circulation/CirculationDeskScreen'), 'CirculationDeskScreen');
+const ReaderCirculationScreen = lazyScreen(() => import('../components/circulation/ReaderCirculationScreen'), 'ReaderCirculationScreen');
+const CommunityScreen = lazyScreen(() => import('../components/community/CommunityScreen'), 'CommunityScreen');
+const MembersScreen = lazyScreen(() => import('../components/admin/MembersScreen'), 'MembersScreen');
+const BranchSettingsScreen = lazyScreen(() => import('../components/admin/BranchSettingsScreen'), 'BranchSettingsScreen');
+const AnalyticsScreen = lazyScreen(() => import('../components/admin/AnalyticsScreen'), 'AnalyticsScreen');
+const LibraryCardScreen = lazyScreen(() => import('../components/library-card/LibraryCardScreen'), 'LibraryCardScreen');
 
 /** The `:libraryId` of the current route. Only use under LibraryLayout. */
 export function useLibraryId(): string {
@@ -141,7 +144,7 @@ export const MembersPage: React.FC = () => {
   );
 };
 
-export const CirculationPage = CirculationDeskScreen;
-export const AnalyticsPage = AnalyticsScreen;
-export const SettingsPage = BranchSettingsScreen;
-export const LibraryCardPage = LibraryCardScreen;
+export const CirculationPage: React.FC = () => <CirculationDeskScreen />;
+export const AnalyticsPage: React.FC = () => <AnalyticsScreen />;
+export const SettingsPage: React.FC = () => <BranchSettingsScreen />;
+export const LibraryCardPage: React.FC = () => <LibraryCardScreen />;

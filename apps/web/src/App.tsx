@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { lazyScreen } from './lib/lazyScreens';
+import { PageSkeleton } from './components/ui/StateIndicators';
+
+const ComponentShowcase = lazyScreen(() => import('./components/showcase/ComponentShowcase'), 'ComponentShowcase');
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -9,7 +13,6 @@ import { queryClient } from './lib/queryClient';
 import { AppRoutes } from './routes/AppRoutes';
 import { ConnectivityBanner } from './components/ConnectivityBanner';
 import { ConnectionBanner } from './components/ConnectionBanner';
-import { ComponentShowcase } from './components/showcase/ComponentShowcase';
 import { BookOpen, ArrowLeft } from 'lucide-react';
 import { Button } from './components/ui/Button';
 
@@ -87,7 +90,9 @@ const MainApp: React.FC = () => {
             Return to Application
           </Button>
         </div>
-        <ComponentShowcase />
+        <Suspense fallback={<PageSkeleton />}>
+          <ComponentShowcase />
+        </Suspense>
       </div>
     );
   }

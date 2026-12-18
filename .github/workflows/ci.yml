@@ -77,3 +77,6 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Web bundle size budget
+        run: npm run size --workspace=@library/web

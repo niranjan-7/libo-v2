@@ -52,12 +52,38 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 export interface LoadingStateProps {
   message?: string;
   submessage?: string;
+  /** "rows" (default): placeholder lines shaped like the content. "spinner": a compact spinner. */
+  variant?: 'rows' | 'spinner';
+  rows?: number;
 }
 
+/**
+ * Loading placeholder. Grey outlines shaped like the content read as "almost there"
+ * on a slow connection, where a lone spinner reads as "stuck"; the message is still
+ * announced to screen readers.
+ */
 export const LoadingState: React.FC<LoadingStateProps> = ({
   message = 'Loading...',
   submessage,
+  variant = 'rows',
+  rows = 4,
 }) => {
+  if (variant === 'rows') {
+    return (
+      <div role="status" aria-label={message} className="loading-rows">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="loading-row" aria-hidden="true">
+            <span className="skeleton loading-row-avatar" />
+            <span className="loading-row-lines">
+              <span className="skeleton skeleton-line" style={{ width: `${72 - (i % 3) * 14}%` }} />
+              <span className="skeleton skeleton-line" style={{ width: `${44 - (i % 2) * 10}%` }} />
+            </span>
+          </div>
+        ))}
+        <small className="loading-rows-message">{message}</small>
+      </div>
+    );
+  }
   return (
     <div
       role="status"
@@ -84,6 +110,20 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
     </div>
   );
 };
+
+/** Stand-in for a whole page while its code downloads (shown by the route Suspense boundary). */
+export const PageSkeleton: React.FC = () => (
+  <div role="status" aria-label="Loading page" className="page-skeleton">
+    <span className="skeleton" style={{ width: '38%', height: 30 }} aria-hidden="true" />
+    <span className="skeleton skeleton-line" style={{ width: '60%' }} aria-hidden="true" />
+    <div className="page-skeleton-tiles" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className="skeleton" style={{ height: 96, borderRadius: 14 }} />
+      ))}
+    </div>
+    <LoadingState message="Loading page..." rows={3} />
+  </div>
+);
 
 export interface ErrorStateProps {
   title?: string;

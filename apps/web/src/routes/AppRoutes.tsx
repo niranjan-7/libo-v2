@@ -6,10 +6,11 @@ import { useShell } from '../components/shell/ShellContext';
 import { useLibraryModel } from '../components/shell/useLibraryModel';
 import { paths } from '../components/shell/navigation';
 import { LibraryDirectoryScreen } from '../components/catalog/LibraryDirectoryScreen';
-import { ComponentShowcase } from '../components/showcase/ComponentShowcase';
-import { ApiExplorerScreen } from '../components/api-docs/ApiExplorerScreen';
 import { MyLibrariesPage } from '../pages/MyLibrariesPage';
-import { OrganizationHubPage } from '../pages/OrganizationHubPage';
+import { lazyScreen } from '../lib/lazyScreens';
+const OrganizationHubPage = lazyScreen(() => import('../pages/OrganizationHubPage'), 'OrganizationHubPage');
+const ApiExplorerScreen = lazyScreen(() => import('../components/api-docs/ApiExplorerScreen'), 'ApiExplorerScreen');
+const ComponentShowcase = lazyScreen(() => import('../components/showcase/ComponentShowcase'), 'ComponentShowcase');
 import {
   AnalyticsPage,
   BookPage,

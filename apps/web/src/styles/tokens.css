@@ -56,7 +56,7 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--text);
-  font: var(--font-size)/1.45 Inter, Roboto, system-ui, -apple-system, sans-serif;
+  font: var(--font-size)/1.45 'Inter Variable', Inter, Roboto, system-ui, -apple-system, sans-serif;
   letter-spacing: -0.008em;
   -webkit-font-smoothing: antialiased;
 }
@@ -2040,4 +2040,58 @@ body.dark .blueprint-canvas-bg {
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* Row placeholders (LoadingState) and page placeholder (route loading). */
+.loading-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 4px;
+}
+.loading-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.loading-row-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.loading-row-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+.loading-rows-message {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  margin-top: 4px;
+}
+.page-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.page-skeleton-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+}
+
+/* Respect "reduce motion": no entrance animations, shimmer, smooth scrolling or long transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
