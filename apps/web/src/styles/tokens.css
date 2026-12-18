@@ -1933,3 +1933,24 @@ body.dark .blueprint-canvas-bg {
     break-after: auto;
   }
 }
+
+/* A review opened from a shared link. */
+.review-highlight {
+  border-radius: 14px;
+  animation: reviewHighlight 3s ease-out;
+}
+@keyframes reviewHighlight {
+  0%,
+  60% {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .review-highlight {
+    animation: none;
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+}

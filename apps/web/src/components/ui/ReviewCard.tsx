@@ -129,7 +129,8 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
     if (onShare) {
       onShare(review.id);
     } else {
-      const shareUrl = `${window.location.origin}?reviewId=${review.id}`;
+      // Reviews are shown on their book's page, which is the page this card is on.
+      const shareUrl = `${window.location.origin}${window.location.pathname}?reviewId=${encodeURIComponent(review.id)}`;
       navigator.clipboard.writeText(shareUrl).then(() => {
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
