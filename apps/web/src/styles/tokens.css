@@ -575,6 +575,67 @@ body.dark .book-card:hover {
   }
 }
 
+/* "Readers also borrowed" row on a book's page */
+.also-borrowed-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 16px;
+}
+
+.also-borrowed-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 12px;
+  padding: 6px;
+  margin: -6px;
+  transition: background 0.18s ease;
+}
+
+.also-borrowed-tile:hover {
+  background: var(--canvas-subtle);
+}
+
+.also-borrowed-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.also-borrowed-tile .cover-art {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 2 / 3;
+  border-radius: 10px;
+  padding: 10px;
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  box-shadow: inset 4px 0 0 rgba(255, 255, 255, 0.13), 3px 5px 10px rgba(25, 40, 28, 0.12);
+}
+
+.also-borrowed-tile .cover-art strong {
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.also-borrowed-title {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.also-borrowed-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .cover-art strong {
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 15px;
@@ -2034,6 +2095,9 @@ body.dark .blueprint-canvas-bg {
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
+  }
+}
+
 /* A review opened from a shared link. */
 .review-highlight {
   border-radius: 14px;

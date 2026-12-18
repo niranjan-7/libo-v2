@@ -20,6 +20,7 @@ import { LoadingState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { ReviewCard } from '../ui/ReviewCard';
 import { CoverImage } from '../ui/CoverImage';
+import { AlsoBorrowed } from './AlsoBorrowed';
 import {
   ArrowLeft,
   MapPin,
@@ -578,6 +579,8 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
           </div>
         )}
       </div>
+
+      {orgId && libraryId && <AlsoBorrowed orgId={orgId} libraryId={libraryId} bookId={bookId} />}
 
       {/* 4. Community Reviews & Ratings Section */}
       <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '16px' }}>

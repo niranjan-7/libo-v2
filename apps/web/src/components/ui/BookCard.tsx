@@ -17,6 +17,16 @@ export interface BookItem {
   coverUrl?: string;
 }
 
+/** The generated cover's colour scheme for a genre. */
+export const coverPalette = (tag: string): string => {
+  const lower = tag.toLowerCase();
+  if (lower.includes('nonfiction')) return 'nonfiction';
+  if (lower.includes('mystery')) return 'mystery';
+  if (lower.includes('thriller')) return 'thriller';
+  if (lower.includes('sci') || lower.includes('space')) return 'scifi';
+  return 'fiction';
+};
+
 export interface BookCardProps {
   book: BookItem;
   onExplore?: (book: BookItem) => void;
@@ -30,17 +40,7 @@ export const BookCard: React.FC<BookCardProps> = ({
   className = '',
   style,
 }) => {
-  // Map genre tag to gradient palette class
-  const getPaletteClass = (tag: string) => {
-    const lower = tag.toLowerCase();
-    if (lower.includes('nonfiction')) return 'nonfiction';
-    if (lower.includes('mystery')) return 'mystery';
-    if (lower.includes('thriller')) return 'thriller';
-    if (lower.includes('sci') || lower.includes('space')) return 'scifi';
-    return 'fiction';
-  };
-
-  const palette = getPaletteClass(book.tag);
+  const palette = coverPalette(book.tag);
 
   return (
     <article className={`book-card modern-book-card ${className}`} style={style}>

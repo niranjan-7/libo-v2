@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   ForbiddenException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -22,9 +23,11 @@ import {
   BookLookupResult,
   CatalogImportResponse,
   CoverRefreshResponse,
+  AlsoBorrowedBookDto,
 } from '@library/contracts';
 import { CatalogService } from './catalog.service';
 import { CatalogImportService } from './catalog-import.service';
+import { AlsoBorrowedService } from './also-borrowed.service';
 import { isDemoSeedEnabled } from '../../config/env.validation';
 import { BookLookupDto, CatalogImportDto, CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/catalog.dto';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -40,6 +43,7 @@ export class CatalogController {
   constructor(
     private readonly catalogService: CatalogService,
     private readonly catalogImportService: CatalogImportService,
+    private readonly alsoBorrowedService: AlsoBorrowedService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -103,6 +107,20 @@ export class CatalogController {
     @Param('bookId') bookId: string,
   ): Promise<BookWorkDto> {
     return this.catalogService.getBookDetails(orgId, libraryId, bookId);
+  }
+
+  /**
+   * "Readers also borrowed": up to 6 other books borrowed by the same readers in
+   * this library, leaving out books the viewer has borrowed. Open to every member.
+   */
+  @Get('catalog/:bookId/also-borrowed')
+  async getAlsoBorrowed(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @Param('bookId', new ParseUUIDPipe()) bookId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<{ items: AlsoBorrowedBookDto[] }> {
+    return { items: await this.alsoBorrowedService.getAlsoBorrowed(orgId, libraryId, bookId, user.userId) };
   }
 
   /**
