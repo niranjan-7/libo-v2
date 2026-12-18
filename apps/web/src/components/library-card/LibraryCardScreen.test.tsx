@@ -46,6 +46,12 @@ describe('LibraryCardScreen', () => {
     expect(api.libraryCard.getMine).toHaveBeenCalledWith('org-1', 'lib-1');
   });
 
+  it('also carries a Code 128 barcode of the card number, for handheld scanners', async () => {
+    renderScreen();
+    const barcode = await screen.findByRole('img', { name: 'Barcode 7K3QD-X9M2A' });
+    expect(barcode.querySelectorAll('rect').length).toBeGreaterThan(20);
+  });
+
   it('explains when the user has no card for this library', async () => {
     vi.spyOn(api.libraryCard, 'getMine').mockRejectedValue(
       new Error('You have no library card for this library (you are not a member of it).'),

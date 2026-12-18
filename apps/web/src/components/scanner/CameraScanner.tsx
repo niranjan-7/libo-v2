@@ -89,7 +89,7 @@ export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({ isOpen
     }
   }, [isOpen]);
 
-  const what = kind === 'card' ? 'the QR code on the library card' : "the book's barcode";
+  const what = kind === 'card' ? 'the QR code or barcode on the library card' : "the book's barcode";
 
   return (
     <Dialog

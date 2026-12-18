@@ -18,7 +18,7 @@ export async function createBarcodeReader(kind: ScanKind): Promise<BrowserMultiF
   ]);
   const formats =
     kind === 'card'
-      ? [BarcodeFormat.QR_CODE] // library cards carry a QR code
+      ? [BarcodeFormat.QR_CODE, BarcodeFormat.CODE_128] // library cards carry a QR code and a Code 128
       : [
           // book and copy labels: the usual library 1D symbologies, ISBN/EAN, plus QR labels
           BarcodeFormat.CODE_128,

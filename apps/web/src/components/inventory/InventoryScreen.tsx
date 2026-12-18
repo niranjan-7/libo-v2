@@ -15,13 +15,22 @@ import { Chip, StatusBadge } from '../ui/Pill';
 import { LoadingState, EmptyState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Dialog } from '../ui/Dialog';
+import { CopyLabelsDialog } from '../labels/CopyLabelsDialog';
+import { LabelData } from '../labels/labelTemplates';
 import {
   Barcode,
   Search,
   Plus,
   RefreshCw,
   MapPin,
+  Printer,
 } from 'lucide-react';
+
+const toLabel = (copy: BookCopyDto): LabelData => ({
+  barcode: copy.barcode,
+  title: copy.bookTitle,
+  location: copy.homeLocation?.code,
+});
 
 interface InventoryScreenProps {
   onSelectBook?: (bookId: string) => void;
@@ -58,6 +67,33 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
   const [newCondition, setNewCondition] = useState<CopyCondition>(CopyCondition.NEW);
   const [newStatus, setNewStatus] = useState<CopyStatus>(CopyStatus.AVAILABLE);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Copies picked for label printing. Kept by id so a pick survives changing the filters.
+  const [selected, setSelected] = useState<Map<string, BookCopyDto>>(new Map());
+  const [showLabels, setShowLabels] = useState(false);
+
+  const libraryId = currentLibrary?.libraryId;
+  useEffect(() => {
+    setSelected(new Map());
+  }, [libraryId]);
+
+  const toggleSelected = (copy: BookCopyDto) =>
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(copy.copyId)) next.delete(copy.copyId);
+      else next.set(copy.copyId, copy);
+      return next;
+    });
+  const allVisibleSelected = items.length > 0 && items.every((c) => selected.has(c.copyId));
+  const toggleAllVisible = () =>
+    setSelected((prev) => {
+      const next = new Map(prev);
+      for (const c of items) {
+        if (allVisibleSelected) next.delete(c.copyId);
+        else next.set(c.copyId, c);
+      }
+      return next;
+    });
 
   // Available Editions & Shelves for the modal
   const [catalogEditions, setCatalogEditions] = useState<{ editionId: string; label: string }[]>([]);
@@ -151,7 +187,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
 
     setIsSubmitting(true);
     try {
-      await api.inventory.createCopy(
+      const created = await api.inventory.createCopy(
         currentOrg.organization.organizationId,
         currentLibrary.libraryId,
         {
@@ -163,7 +199,9 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
         },
       );
 
-      showToast(`Copy '${newBarcode.toUpperCase()}' registered successfully!`, 'success');
+      // Pick the new copy for labels: a freshly registered copy usually needs one.
+      setSelected((prev) => new Map(prev).set(created.copyId, created));
+      showToast(`Copy '${newBarcode.toUpperCase()}' registered and selected for label printing`, 'success');
       setShowAddModal(false);
       setNewBarcode('');
       await fetchInventory();
@@ -206,6 +244,17 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
             iconLeft={<RefreshCw size={14} className={loading ? 'spin' : ''} />}
           >
             Refresh
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowLabels(true)}
+            disabled={selected.size === 0}
+            iconLeft={<Printer size={14} />}
+            title={selected.size === 0 ? 'Select copies in the table to print their labels' : undefined}
+          >
+            Print labels{selected.size > 0 ? ` (${selected.size})` : ''}
           </Button>
 
           {canManage && (
@@ -307,6 +356,14 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
           <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid var(--border)', background: 'var(--canvas)' }}>
+                <th style={{ padding: '14px 0 14px 16px', width: '1%' }}>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all copies shown for labels"
+                    checked={allVisibleSelected}
+                    onChange={toggleAllVisible}
+                  />
+                </th>
                 <th style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 600, color: 'var(--muted)' }}>Barcode</th>
                 <th style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 600, color: 'var(--muted)' }}>Work Title & Author</th>
                 <th style={{ padding: '14px 16px', fontSize: '12px', fontWeight: 600, color: 'var(--muted)' }}>Edition</th>
@@ -323,6 +380,14 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
 
                 return (
                   <tr key={copy.copyId} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '14px 0 14px 16px' }}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${copy.barcode} for labels`}
+                        checked={selected.has(copy.copyId)}
+                        onChange={() => toggleSelected(copy)}
+                      />
+                    </td>
                     <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontWeight: 700, color: 'var(--text)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Barcode size={16} style={{ color: 'var(--accent)' }} />
@@ -394,6 +459,13 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
           </table>
         </div>
       )}
+
+      <CopyLabelsDialog
+        isOpen={showLabels}
+        onClose={() => setShowLabels(false)}
+        labels={Array.from(selected.values(), toLabel)}
+        libraryName={currentLibrary?.name}
+      />
 
       {/* Register Physical Copy Modal */}
       <Dialog
