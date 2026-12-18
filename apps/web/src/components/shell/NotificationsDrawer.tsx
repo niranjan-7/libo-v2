@@ -1,46 +1,53 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NotificationDto } from '@library/contracts';
 import { ArrowRight, Bell, X } from 'lucide-react';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { paths } from './navigation';
 
-/** Polls the signed-in user's notifications for the current library. */
+type NotificationsResponse = { items: NotificationDto[]; total: number; unreadCount: number };
+
+/**
+ * The signed-in user's notifications for the current library, refreshed every 20 s
+ * while the tab is visible (polling pauses in background tabs and while offline).
+ */
 export function useNotifications() {
   const { currentOrg, currentLibrary } = useAuth();
   const { showToast } = useToast();
-  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const queryClient = useQueryClient();
   const orgId = currentOrg?.organization.organizationId;
   const libraryId = currentLibrary?.libraryId;
+  const queryKey = ['notifications', orgId, libraryId];
 
-  const refresh = useCallback(async () => {
-    if (!orgId || !libraryId) return;
-    try {
-      const res = await api.notifications.getMyNotifications(orgId, libraryId);
-      setNotifications(res.items);
-      setUnreadCount(res.unreadCount);
-    } catch {
-      // Background poll failure is silent
-    }
-  }, [orgId, libraryId]);
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => withSignal(signal, () => api.notifications.getMyNotifications(orgId!, libraryId!)),
+    enabled: !!orgId && !!libraryId,
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    // A background poll failing is not worth an error; the connection bar covers outages.
+    retry: false,
+  });
 
-  useEffect(() => {
-    refresh();
-    const interval = setInterval(refresh, 20000);
-    return () => clearInterval(interval);
-  }, [refresh]);
+  const notifications = query.data?.items ?? [];
+  const unreadCount = query.data?.unreadCount ?? 0;
+
+  const markRead = (ids: string[] | 'all') =>
+    queryClient.setQueryData<NotificationsResponse>(queryKey, (prev) => {
+      if (!prev) return prev;
+      const now = new Date().toISOString();
+      const items = prev.items.map((n) => (ids === 'all' || ids.includes(n.notificationId) ? { ...n, readAt: n.readAt ?? now } : n));
+      return { ...prev, items, unreadCount: items.filter((n) => !n.readAt).length };
+    });
 
   const markAsRead = async (id: string) => {
     if (!orgId || !libraryId) return;
     try {
       await api.notifications.markAsRead(orgId, libraryId, id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.notificationId === id ? { ...n, readAt: new Date().toISOString() } : n)),
-      );
-      setUnreadCount((prev) => Math.max(0, prev - 1));
+      markRead([id]);
     } catch (err: any) {
       showToast(err.message || 'Failed to mark notification as read', 'error');
     }
@@ -50,8 +57,7 @@ export function useNotifications() {
     if (!orgId || !libraryId) return;
     try {
       await api.notifications.markAllAsRead(orgId, libraryId);
-      setNotifications((prev) => prev.map((n) => ({ ...n, readAt: new Date().toISOString() })));
-      setUnreadCount(0);
+      markRead('all');
       showToast('All notifications marked as read', 'info');
     } catch (err: any) {
       showToast(err.message || 'Failed to mark all as read', 'error');

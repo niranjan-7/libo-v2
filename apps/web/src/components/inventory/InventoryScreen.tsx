@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import {
   BookCopyDto,
   InventoryStatsResponse,
@@ -13,7 +14,7 @@ import { Card, KpiCard } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { TextInput, Select, FormField } from '../ui/Input';
 import { Chip, StatusBadge } from '../ui/Pill';
-import { LoadingState, EmptyState } from '../ui/StateIndicators';
+import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Dialog } from '../ui/Dialog';
 import { CopyLabelsDialog } from '../labels/CopyLabelsDialog';
@@ -45,16 +46,6 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
   const { currentOrg, currentLibrary, currentRole } = useAuth();
   const { showToast } = useToast();
 
-  const [items, setItems] = useState<BookCopyDto[]>([]);
-  const [stats, setStats] = useState<InventoryStatsResponse>({
-    totalCopies: 0,
-    availableCopies: 0,
-    loanedCopies: 0,
-    exceptionsCount: 0,
-  });
-  const [, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -87,6 +78,36 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
       else next.set(copy.copyId, copy);
       return next;
     });
+
+  // Available Editions & Shelves for the modal
+  const [catalogEditions, setCatalogEditions] = useState<{ editionId: string; label: string }[]>([]);
+  const [shelfLocations, setShelfLocations] = useState<{ locationId: string; label: string }[]>([]);
+
+  const orgId = currentOrg?.organization.organizationId;
+  const queryClient = useQueryClient();
+  const filters = {
+    search: debouncedSearch || undefined,
+    status: statusFilter !== 'all' ? (statusFilter as CopyStatus) : undefined,
+    condition: conditionFilter !== 'all' ? (conditionFilter as CopyCondition) : undefined,
+    limit: 100,
+  };
+  const inventoryQuery = useQuery({
+    queryKey: ['inventory', orgId, libraryId, filters],
+    queryFn: ({ signal }) => withSignal(signal, () => api.inventory.getInventory(orgId!, libraryId!, filters)),
+    enabled: !!orgId && !!libraryId,
+    placeholderData: keepPreviousData,
+  });
+  const items = inventoryQuery.data?.items ?? [];
+  const stats: InventoryStatsResponse = inventoryQuery.data?.stats ?? {
+    totalCopies: 0,
+    availableCopies: 0,
+    loanedCopies: 0,
+    exceptionsCount: 0,
+  };
+  const loading = inventoryQuery.isPending;
+  const hasLoaded = inventoryQuery.data !== undefined;
+  const fetchInventory = () => queryClient.invalidateQueries({ queryKey: ['inventory', orgId, libraryId] });
+
   const allVisibleSelected = items.length > 0 && items.every((c) => selected.has(c.copyId));
   const toggleAllVisible = () =>
     setSelected((prev) => {
@@ -97,40 +118,6 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
       }
       return next;
     });
-
-  // Available Editions & Shelves for the modal
-  const [catalogEditions, setCatalogEditions] = useState<{ editionId: string; label: string }[]>([]);
-  const [shelfLocations, setShelfLocations] = useState<{ locationId: string; label: string }[]>([]);
-
-  const fetchInventory = useCallback(async () => {
-    if (!currentOrg || !currentLibrary) return;
-
-    setLoading(true);
-    try {
-      const res = await api.inventory.getInventory(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        {
-          search: debouncedSearch || undefined,
-          status: statusFilter !== 'all' ? (statusFilter as CopyStatus) : undefined,
-          condition: conditionFilter !== 'all' ? (conditionFilter as CopyCondition) : undefined,
-          limit: 100,
-        },
-      );
-      setItems(res.items);
-      setStats(res.stats);
-      setHasLoaded(true);
-      setTotal(res.total);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load copy inventory', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [currentOrg, currentLibrary, debouncedSearch, statusFilter, conditionFilter, showToast]);
-
-  useEffect(() => {
-    fetchInventory();
-  }, [fetchInventory]);
 
   // Load editions and shelves when opening Add Modal
   const openAddModal = async () => {
@@ -243,9 +230,9 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
           <Button
             variant="secondary"
             size="sm"
-            onClick={fetchInventory}
-            disabled={loading}
-            iconLeft={<RefreshCw size={14} className={loading ? 'spin' : ''} />}
+            onClick={() => fetchInventory()}
+            disabled={inventoryQuery.isFetching}
+            iconLeft={<RefreshCw size={14} className={inventoryQuery.isFetching ? 'spin' : ''} />}
           >
             Refresh
           </Button>
@@ -342,7 +329,13 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
       </Card>
 
       {/* Inventory Table */}
-      {loading ? (
+      {inventoryQuery.isError && !inventoryQuery.data ? (
+        <ErrorState
+          title="The inventory didn't load"
+          message={(inventoryQuery.error as Error).message}
+          onRetry={() => inventoryQuery.refetch()}
+        />
+      ) : loading ? (
         <div style={{ padding: '60px', display: 'flex', justifyContent: 'center' }}>
           <LoadingState message="Loading physical copy inventory..." />
         </div>

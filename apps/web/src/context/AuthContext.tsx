@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { queryClient } from '../lib/queryClient';
 import {
   UserDto,
   OrgRole,
@@ -175,6 +176,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setMyLibraries([]);
       setSelectedOrgId(null);
       setSelectedLibId(null);
+      // Nothing cached for this account may show to the next one.
+      queryClient.clear();
       setIsLoading(false);
     }
   };
