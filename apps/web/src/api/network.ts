@@ -4,6 +4,8 @@
  */
 
 export const REQUEST_TIMEOUT_MS = 15_000;
+/** Fired on window once the server is reachable again, so screens can reload what failed. */
+export const RECONNECTED_EVENT = 'libo:reconnected';
 /** Delay before the single retry of a GET that failed on the network. */
 export const RETRY_DELAY_MS = 800;
 
