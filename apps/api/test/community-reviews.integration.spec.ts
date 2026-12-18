@@ -16,7 +16,7 @@ import { TenantConnectionService } from '../src/modules/tenant-connection/tenant
 import { AuthService } from '../src/modules/auth/auth.service';
 import { OrganizationsService } from '../src/modules/organizations/organizations.service';
 import { CatalogService } from '../src/modules/catalog/catalog.service';
-import { CirculationService } from '../src/modules/circulation/circulation.service';
+import { CirculationServices, createCirculationServices } from './helpers/circulation';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { CommunityService } from '../src/modules/community/community.service';
 
@@ -29,7 +29,7 @@ describe('Community, Reviews, Voting, Collections & Badges Integration Tests', (
   let authService: AuthService;
   let orgsService: OrganizationsService;
   let catalogService: CatalogService;
-  let circulationService: CirculationService;
+  let circulationService: CirculationServices;
   let auditService: AuditService;
   let communityService: CommunityService;
   let configService: ConfigService;
@@ -102,7 +102,7 @@ describe('Community, Reviews, Voting, Collections & Badges Integration Tests', (
     );
     catalogService = new CatalogService(connectionService);
     auditService = new AuditService(connectionService);
-    circulationService = new CirculationService(connectionService, undefined, auditService);
+    circulationService = createCirculationServices(connectionService, undefined, auditService);
     communityService = new CommunityService(connectionService, auditService);
 
     // Setup Staff & Readers
@@ -246,7 +246,7 @@ describe('Community, Reviews, Voting, Collections & Badges Integration Tests', (
       ).rejects.toThrow(BadRequestException);
 
       // Reader A checks out a copy of the book
-      await circulationService.checkout(testOrgId, libraryId, staffUserId, {
+      await circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
         barcode: copyBarcode,
         readerUserId: readerAUserId,
       });

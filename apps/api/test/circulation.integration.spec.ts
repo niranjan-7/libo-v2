@@ -16,7 +16,7 @@ import { TenantConnectionService } from '../src/modules/tenant-connection/tenant
 import { AuthService } from '../src/modules/auth/auth.service';
 import { OrganizationsService } from '../src/modules/organizations/organizations.service';
 import { CatalogService } from '../src/modules/catalog/catalog.service';
-import { CirculationService } from '../src/modules/circulation/circulation.service';
+import { CirculationServices, createCirculationServices } from './helpers/circulation';
 import { LoanStatus, ReservationStatus, CopyStatus, CopyCondition } from '@library/contracts';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
@@ -28,7 +28,7 @@ describe('Circulation Engine Integration Tests', () => {
   let authService: AuthService;
   let orgsService: OrganizationsService;
   let catalogService: CatalogService;
-  let circulationService: CirculationService;
+  let circulationService: CirculationServices;
   let configService: ConfigService;
 
   let staffUserId: string;
@@ -95,7 +95,7 @@ describe('Circulation Engine Integration Tests', () => {
       connectionService,
     );
     catalogService = new CatalogService(connectionService);
-    circulationService = new CirculationService(connectionService);
+    circulationService = createCirculationServices(connectionService);
 
     // Setup Staff & Reader Users
     const staffReg = await authService.register({
@@ -180,7 +180,7 @@ describe('Circulation Engine Integration Tests', () => {
   describe('1. Walk-in Checkout & Concurrency Controls', () => {
     it('should perform walk-in checkout without a reservation and set status to LOANED', async () => {
       // Midnight Library copy CP-00142 is initially AVAILABLE
-      const loan = await circulationService.checkout(testOrgId, libraryId, staffUserId, {
+      const loan = await circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
         barcode: 'CP-00142',
         readerUserId: reader1UserId,
       });
@@ -209,7 +209,7 @@ describe('Circulation Engine Integration Tests', () => {
     it('should reject double submission / second checkout on already loaned copy', async () => {
       // Trying to check out CP-00142 again while it is LOANED must throw ConflictException
       await expect(
-        circulationService.checkout(testOrgId, libraryId, staffUserId, {
+        circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
           barcode: 'CP-00142',
           readerUserId: reader2UserId,
         }),
@@ -219,11 +219,11 @@ describe('Circulation Engine Integration Tests', () => {
     it('should prevent concurrent checkouts of the same copy using row-level locking', async () => {
       // CP-00143 is AVAILABLE
       const [res1, res2] = await Promise.allSettled([
-        circulationService.checkout(testOrgId, libraryId, staffUserId, {
+        circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
           barcode: 'CP-00143',
           readerUserId: reader1UserId,
         }),
-        circulationService.checkout(testOrgId, libraryId, staffUserId, {
+        circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
           barcode: 'CP-00143',
           readerUserId: reader2UserId,
         }),
@@ -243,7 +243,7 @@ describe('Circulation Engine Integration Tests', () => {
     let targetLoanId: string;
 
     it('should extend an active loan by 7 days increment', async () => {
-      const activeLoans = await circulationService.getLoans(testOrgId, libraryId, {
+      const activeLoans = await circulationService.loans.getLoans(testOrgId, libraryId, {
         readerUserId: reader1UserId,
         status: LoanStatus.ACTIVE,
       });
@@ -251,7 +251,7 @@ describe('Circulation Engine Integration Tests', () => {
       targetLoanId = loan.loanId;
 
       const initialDue = new Date(loan.dueAt).getTime();
-      const extended = await circulationService.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId);
+      const extended = await circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId);
 
       expect(extended.extensionCount).toBe(1);
       const extendedDue = new Date(extended.dueAt).getTime();
@@ -260,17 +260,17 @@ describe('Circulation Engine Integration Tests', () => {
     });
 
     it('should allow second extension up to max extensions limit (2)', async () => {
-      const extended = await circulationService.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId);
+      const extended = await circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId);
       expect(extended.extensionCount).toBe(2);
 
       // Third extension attempt must throw BadRequestException (max 2 extensions exceeded)
       await expect(
-        circulationService.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId),
+        circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('should prohibit extending an overdue loan', async () => {
-      const activeLoans = await circulationService.getLoans(testOrgId, libraryId, {
+      const activeLoans = await circulationService.loans.getLoans(testOrgId, libraryId, {
         readerUserId: reader1UserId,
         status: LoanStatus.ACTIVE,
       });
@@ -284,7 +284,7 @@ describe('Circulation Engine Integration Tests', () => {
       );
 
       await expect(
-        circulationService.extendLoan(testOrgId, libraryId, reader1UserId, loan.loanId),
+        circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, loan.loanId),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -301,18 +301,18 @@ describe('Circulation Engine Integration Tests', () => {
       );
 
       // Past due but not yet swept: counted as active and overdue.
-      const before = await circulationService.getCirculationStats(testOrgId, libraryId);
+      const before = await circulationService.overview.getCirculationStats(testOrgId, libraryId);
       expect(before.overdueLoansCount).toBeGreaterThanOrEqual(1);
 
       // What the daily sweep does to a late loan.
       await tenantDs.query(`UPDATE "loans" SET "status" = 'OVERDUE' WHERE "loan_id" = $1`, [loan.loan_id]);
       try {
-        const after = await circulationService.getCirculationStats(testOrgId, libraryId);
+        const after = await circulationService.overview.getCirculationStats(testOrgId, libraryId);
         expect(after.activeLoansCount).toBe(before.activeLoansCount);
         expect(after.overdueLoansCount).toBe(before.overdueLoansCount);
 
         const listed = async (status: LoanStatus) =>
-          (await circulationService.getLoans(testOrgId, libraryId, { readerUserId: reader1UserId, status })).items.find(
+          (await circulationService.loans.getLoans(testOrgId, libraryId, { readerUserId: reader1UserId, status })).items.find(
             (l) => l.loanId === loan.loan_id,
           );
         const asActive = await listed(LoanStatus.ACTIVE);
@@ -322,7 +322,7 @@ describe('Circulation Engine Integration Tests', () => {
         expect(await listed(LoanStatus.OVERDUE)).toBeDefined();
         expect(await listed(LoanStatus.RETURNED)).toBeUndefined();
 
-        const mine = await circulationService.getReaderCirculation(testOrgId, libraryId, reader1UserId);
+        const mine = await circulationService.overview.getReaderCirculation(testOrgId, libraryId, reader1UserId);
         expect(mine.activeLoans.map((l) => l.loanId)).toContain(loan.loan_id);
       } finally {
         await tenantDs.query(`UPDATE "loans" SET "status" = 'ACTIVE' WHERE "loan_id" = $1`, [loan.loan_id]);
@@ -345,13 +345,13 @@ describe('Circulation Engine Integration Tests', () => {
 
     it('should place Reader 2 on waitlist for Project Hail Mary (CP-00201 is on loan)', async () => {
       // First checkout CP-00201 to reader 1
-      await circulationService.checkout(testOrgId, libraryId, staffUserId, {
+      await circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
         barcode: 'CP-00201',
         readerUserId: reader1UserId,
       });
 
       // Reader 2 places reservation; since 0 copies are available, gets placed on WAITLISTED
-      const res = await circulationService.createReservation(testOrgId, libraryId, reader2UserId, {
+      const res = await circulationService.reservations.createReservation(testOrgId, libraryId, reader2UserId, {
         editionId: duneEditionId,
       });
 
@@ -361,7 +361,7 @@ describe('Circulation Engine Integration Tests', () => {
     });
 
     it('should place Reader 3 second in the FIFO waitlist queue', async () => {
-      const res3 = await circulationService.createReservation(testOrgId, libraryId, reader3UserId, {
+      const res3 = await circulationService.reservations.createReservation(testOrgId, libraryId, reader3UserId, {
         editionId: duneEditionId,
       });
 
@@ -372,7 +372,7 @@ describe('Circulation Engine Integration Tests', () => {
 
     it('should atomically assign returned copy to Reader 2 (first in FIFO queue) and place copy ON_HOLD', async () => {
       // Return CP-00201
-      const returnResult = await circulationService.returnCopy(testOrgId, libraryId, staffUserId, {
+      const returnResult = await circulationService.loans.returnCopy(testOrgId, libraryId, staffUserId, {
         barcode: 'CP-00201',
         condition: CopyCondition.GOOD,
       });
@@ -404,19 +404,19 @@ describe('Circulation Engine Integration Tests', () => {
       const educatedEdId = edRows[0].edition_id;
 
       // Checkout to reader 1
-      const loan = await circulationService.checkout(testOrgId, libraryId, staffUserId, {
+      const loan = await circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
         barcode: 'CP-00121',
         readerUserId: reader1UserId,
       });
 
       // Reader 3 waitlists Educated
-      await circulationService.createReservation(testOrgId, libraryId, reader3UserId, {
+      await circulationService.reservations.createReservation(testOrgId, libraryId, reader3UserId, {
         editionId: educatedEdId,
       });
 
       // Reader 1 attempts to extend: must fail with ConflictException because reader 3 is waiting!
       await expect(
-        circulationService.extendLoan(testOrgId, libraryId, reader1UserId, loan.loanId),
+        circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, loan.loanId),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -426,7 +426,7 @@ describe('Circulation Engine Integration Tests', () => {
 
     beforeAll(async () => {
       // Get Reader 2's ALLOCATED reservation for Project Hail Mary
-      const reservations = await circulationService.getReservations(testOrgId, libraryId, {
+      const reservations = await circulationService.reservations.getReservations(testOrgId, libraryId, {
         readerUserId: reader2UserId,
         status: ReservationStatus.ALLOCATED,
       });
@@ -434,7 +434,7 @@ describe('Circulation Engine Integration Tests', () => {
     });
 
     it('should start the 72-hour default pickup countdown only after confirmed ready for pickup', async () => {
-      const readyRes = await circulationService.markReadyForPickup(
+      const readyRes = await circulationService.reservations.markReadyForPickup(
         testOrgId,
         libraryId,
         staffUserId,
@@ -453,7 +453,7 @@ describe('Circulation Engine Integration Tests', () => {
     });
 
     it('should fulfill the reservation and checkout the copy to the holding reader', async () => {
-      const loan = await circulationService.checkout(testOrgId, libraryId, staffUserId, {
+      const loan = await circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
         barcode: 'CP-00201',
         readerUserId: reader2UserId,
         reservationId: allocatedReservationId,
@@ -474,19 +474,19 @@ describe('Circulation Engine Integration Tests', () => {
 
     it('should safely and idempotently expire a past-deadline hold and reassign copy to next in queue', async () => {
       // 1. Reader 2 returns CP-00201
-      await circulationService.returnCopy(testOrgId, libraryId, staffUserId, {
+      await circulationService.loans.returnCopy(testOrgId, libraryId, staffUserId, {
         barcode: 'CP-00201',
       });
 
       // Reader 3 was next in queue, so Reader 3 gets it ALLOCATED!
-      const r3Res = await circulationService.getReservations(testOrgId, libraryId, {
+      const r3Res = await circulationService.reservations.getReservations(testOrgId, libraryId, {
         readerUserId: reader3UserId,
         status: ReservationStatus.ALLOCATED,
       });
       const res3 = r3Res.items[0];
 
       // Mark ready for pickup
-      await circulationService.markReadyForPickup(testOrgId, libraryId, staffUserId, res3.reservationId, {});
+      await circulationService.reservations.markReadyForPickup(testOrgId, libraryId, staffUserId, res3.reservationId, {});
 
       // Artificially make pickup_deadline_at expired in database
       const tenantDs = await connectionService.getTenantConnection(testOrgId);
@@ -496,7 +496,7 @@ describe('Circulation Engine Integration Tests', () => {
       );
 
       // Run expiry processor
-      const sweep = await circulationService.processExpiries(testOrgId, libraryId);
+      const sweep = await circulationService.reservations.processExpiries(testOrgId, libraryId);
       expect(sweep.expiredCount).toBe(1);
 
       // Verify reservation is marked EXPIRED
@@ -514,7 +514,7 @@ describe('Circulation Engine Integration Tests', () => {
       expect(copyRows[0].status).toBe(CopyStatus.AVAILABLE);
 
       // Running expiry processor again must be completely idempotent (0 expired)
-      const sweep2 = await circulationService.processExpiries(testOrgId, libraryId);
+      const sweep2 = await circulationService.reservations.processExpiries(testOrgId, libraryId);
       expect(sweep2.expiredCount).toBe(0);
     });
   });
@@ -522,7 +522,7 @@ describe('Circulation Engine Integration Tests', () => {
   describe('5. Limit Enforcement & Branch Policy Configuration', () => {
     it('should enforce active loan limit (5 loans per reader) and reject additional checkout', async () => {
       // Check reader 1's active loans
-      const active = await circulationService.getLoans(testOrgId, libraryId, {
+      const active = await circulationService.loans.getLoans(testOrgId, libraryId, {
         readerUserId: reader1UserId,
         status: LoanStatus.ACTIVE,
       });
@@ -545,7 +545,7 @@ describe('Circulation Engine Integration Tests', () => {
           homeLocationId: (await tenantDs.query(`SELECT location_id FROM "locations" WHERE location_type = 'SHELF' LIMIT 1`))[0].location_id,
         });
 
-        await circulationService.checkout(testOrgId, libraryId, staffUserId, {
+        await circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
           barcode,
           readerUserId: reader1UserId,
         });
@@ -563,7 +563,7 @@ describe('Circulation Engine Integration Tests', () => {
       });
 
       await expect(
-        circulationService.checkout(testOrgId, libraryId, staffUserId, {
+        circulationService.loans.checkout(testOrgId, libraryId, staffUserId, {
           barcode: extraBarcode,
           readerUserId: reader1UserId,
         }),
@@ -581,18 +581,18 @@ describe('Circulation Engine Integration Tests', () => {
       );
 
       // Create 3 reservations for different editions
-      await circulationService.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[0].edition_id });
-      await circulationService.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[1].edition_id });
-      await circulationService.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[2].edition_id });
+      await circulationService.reservations.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[0].edition_id });
+      await circulationService.reservations.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[1].edition_id });
+      await circulationService.reservations.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[2].edition_id });
 
       // 4th reservation must throw BadRequestException (limit 3 reached)
       await expect(
-        circulationService.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[3].edition_id }),
+        circulationService.reservations.createReservation(testOrgId, libraryId, reader3UserId, { editionId: edRows[3].edition_id }),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('should update circulation policy dynamically without hardcoding currency or fine rate', async () => {
-      const updatedPolicy = await circulationService.updateCirculationPolicy(
+      const updatedPolicy = await circulationService.policy.updateCirculationPolicy(
         testOrgId,
         libraryId,
         staffUserId,
@@ -613,7 +613,7 @@ describe('Circulation Engine Integration Tests', () => {
       expect(updatedPolicy.dailyOverdueFineRate).toBe(25.0);
       expect(updatedPolicy.currencyCode).toBe('INR');
 
-      const fetched = await circulationService.getCirculationPolicy(testOrgId, libraryId);
+      const fetched = await circulationService.policy.getCirculationPolicy(testOrgId, libraryId);
       expect(fetched.loanPeriodDays).toBe(28);
       expect(fetched.dailyOverdueFineRate).toBe(25.0);
     });

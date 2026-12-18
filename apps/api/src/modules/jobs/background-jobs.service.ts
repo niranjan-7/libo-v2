@@ -4,7 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { FinesService } from '../fines/fines.service';
-import { CirculationService } from '../circulation/circulation.service';
+import { ReservationsService } from '../circulation/reservations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -30,7 +30,7 @@ export class BackgroundJobsService {
 
   constructor(
     private readonly finesService: FinesService,
-    private readonly circulationService: CirculationService,
+    private readonly reservationsService: ReservationsService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
     private readonly tenantConnectionService: TenantConnectionService,
@@ -133,7 +133,7 @@ export class BackgroundJobsService {
     return this.withJobLock(organizationId, jobName, libraryId, () =>
       this.timed(jobName, async () => {
         const start = Date.now();
-        const result = await this.circulationService.processExpiries(organizationId, libraryId);
+        const result = await this.reservationsService.processExpiries(organizationId, libraryId);
         await this.auditService.log(organizationId, {
           libraryId,
           actorUserId,

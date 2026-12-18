@@ -17,7 +17,7 @@ import { AuthService } from '../src/modules/auth/auth.service';
 import { OrganizationsService } from '../src/modules/organizations/organizations.service';
 import { CatalogService } from '../src/modules/catalog/catalog.service';
 import { AuditService } from '../src/modules/audit/audit.service';
-import { CirculationService } from '../src/modules/circulation/circulation.service';
+import { CirculationServices, createCirculationServices } from './helpers/circulation';
 import { WalletService } from '../src/modules/wallet/wallet.service';
 import { FinesService } from '../src/modules/fines/fines.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
@@ -35,7 +35,7 @@ describe('Cross-Tenant Isolation, Concurrent Limits & Resource Boundary Integrat
   let orgsService: OrganizationsService;
   let catalogService: CatalogService;
   let auditService: AuditService;
-  let circulationService: CirculationService;
+  let circulationService: CirculationServices;
   let walletService: WalletService;
   let finesService: FinesService;
   let notificationsService: NotificationsService;
@@ -119,7 +119,7 @@ describe('Cross-Tenant Isolation, Concurrent Limits & Resource Boundary Integrat
     notificationsService = new NotificationsService(connectionService);
     walletService = new WalletService(connectionService, notificationsService, auditService);
     finesService = new FinesService(connectionService, notificationsService, auditService, walletService);
-    circulationService = new CirculationService(connectionService, notificationsService, auditService);
+    circulationService = createCirculationServices(connectionService, notificationsService, auditService);
     communityService = new CommunityService(connectionService, auditService);
     floorPlanService = new FloorPlanService(connectionService, auditService);
 
@@ -321,7 +321,7 @@ describe('Cross-Tenant Isolation, Concurrent Limits & Resource Boundary Integrat
   it('5. should deny cross-tenant checkout of copies belonging to another organization', async () => {
     // Attempting to checkout Alpha copy using Beta context must fail with NotFoundException
     await expect(
-      circulationService.checkout(orgBetaId, libBetaId, userBetaId, {
+      circulationService.loans.checkout(orgBetaId, libBetaId, userBetaId, {
         barcode: alphaCopyBarcode,
         readerUserId: userBetaId,
       }),
@@ -334,7 +334,7 @@ describe('Cross-Tenant Isolation, Concurrent Limits & Resource Boundary Integrat
   it('6. should deny cross-tenant reservations of editions in another organization', async () => {
     // Attempting to hold Alpha edition using Beta context must fail with NotFoundException
     await expect(
-      circulationService.createReservation(orgBetaId, libBetaId, userBetaId, {
+      circulationService.reservations.createReservation(orgBetaId, libBetaId, userBetaId, {
         editionId: alphaEditionId,
       }),
     ).rejects.toThrow(NotFoundException);
