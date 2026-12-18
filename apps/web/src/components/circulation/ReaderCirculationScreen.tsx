@@ -1,6 +1,7 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import {
   LoanDto,
   ReservationDto,
@@ -45,22 +46,6 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
   const { currentOrg, currentLibrary, user } = useAuth();
   const { showToast } = useToast();
 
-  const [loading, setLoading] = useState(true);
-  const [activeLoans, setActiveLoans] = useState<LoanDto[]>([]);
-  const [reservations, setReservations] = useState<ReservationDto[]>([]);
-  const [stats, setStats] = useState({
-    activeLoansCount: 0,
-    maxActiveLoans: 5,
-    pendingReservationsCount: 0,
-    maxPendingReservations: 3,
-  });
-
-  // Wallet & Fines
-  const [wallet, setWallet] = useState<WalletDto | null>(null);
-  const [transactions, setTransactions] = useState<WalletTransactionDto[]>([]);
-  const [fines, setFines] = useState<FineDto[]>([]);
-  const [totalOutstandingFines, setTotalOutstandingFines] = useState(0);
-
   // Top-Up Modal
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [topUpAmount, setTopUpAmount] = useState('250');
@@ -70,50 +55,68 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
   const orgId = currentOrg?.organization.organizationId;
   const libraryId = currentLibrary?.libraryId;
 
-  const loadData = useCallback(async () => {
-    if (!orgId || !libraryId) return;
-    setLoading(true);
+  const queryClient = useQueryClient();
+  const ready = !!orgId && !!libraryId;
+  const mine = ['myCirculation', orgId, libraryId] as const;
 
-    try {
-      // Loans still show if the wallet or fines fail to load, but the reader is told:
-      // swallowing these errors silently is what hid broken wallet URLs before.
-      const unavailable: string[] = [];
-      const orElse = <T,>(promise: Promise<T>, fallback: T, what: string) =>
-        promise.catch(() => {
-          unavailable.push(what);
-          return fallback;
-        });
-      const [circRes, walletRes, txRes, finesRes] = await Promise.all([
-        api.circulation.getMyCirculation(orgId, libraryId),
-        orElse(api.wallet.getMyWallet(orgId, libraryId), null, 'wallet balance'),
-        orElse(api.wallet.getMyTransactions(orgId, libraryId), { items: [], total: 0, balance: 0 }, 'wallet history'),
-        orElse(
-          api.fines.getFines(orgId, libraryId, { readerUserId: user?.userId }),
-          { items: [], total: 0, totalOutstanding: 0 },
-          'fines',
-        ),
-      ]);
-      if (unavailable.length > 0) {
-        showToast(`Couldn't load your ${unavailable.join(', ')}. Showing what's available.`, 'error');
-      }
+  // Loans and holds are the page; wallet, history and fines load (and can fail) separately.
+  const circQuery = useQuery({
+    queryKey: [...mine, 'loans'],
+    queryFn: ({ signal }) => withSignal(signal, () => api.circulation.getMyCirculation(orgId!, libraryId!)),
+    enabled: ready,
+  });
+  const walletQuery = useQuery({
+    queryKey: [...mine, 'wallet'],
+    queryFn: ({ signal }) => withSignal(signal, () => api.wallet.getMyWallet(orgId!, libraryId!)),
+    enabled: ready,
+  });
+  const txQuery = useQuery({
+    queryKey: [...mine, 'transactions'],
+    queryFn: ({ signal }) => withSignal(signal, () => api.wallet.getMyTransactions(orgId!, libraryId!)),
+    enabled: ready,
+  });
+  const finesQuery = useQuery({
+    queryKey: [...mine, 'fines', user?.userId],
+    queryFn: ({ signal }) =>
+      withSignal(signal, () => api.fines.getFines(orgId!, libraryId!, { readerUserId: user?.userId })),
+    enabled: ready,
+  });
 
-      setActiveLoans(circRes.activeLoans);
-      setReservations(circRes.reservations);
-      setStats(circRes.stats);
-      if (walletRes) setWallet(walletRes);
-      setTransactions(txRes.items);
-      setFines(finesRes.items);
-      setTotalOutstandingFines(finesRes.totalOutstanding);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load borrowing and financial history', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, libraryId, user?.userId, showToast]);
+  const loading = circQuery.isPending;
+  const activeLoans: LoanDto[] = circQuery.data?.activeLoans ?? [];
+  const reservations: ReservationDto[] = circQuery.data?.reservations ?? [];
+  const stats = circQuery.data?.stats ?? {
+    activeLoansCount: 0,
+    maxActiveLoans: 5,
+    pendingReservationsCount: 0,
+    maxPendingReservations: 3,
+  };
+  const wallet: WalletDto | null = walletQuery.data ?? null;
+  const transactions: WalletTransactionDto[] = txQuery.data?.items ?? [];
+  const fines: FineDto[] = finesQuery.data?.items ?? [];
+  const totalOutstandingFines = finesQuery.data?.totalOutstanding ?? 0;
 
+  // Tell the reader what's missing rather than silently showing an empty wallet
+  // (silence is what hid broken wallet URLs before).
+  const circFailed = circQuery.isError && !circQuery.data;
+  const unavailable = [
+    walletQuery.isError && !walletQuery.data && 'wallet balance',
+    txQuery.isError && !txQuery.data && 'wallet history',
+    finesQuery.isError && !finesQuery.data && 'fines',
+  ].filter(Boolean) as string[];
+  const unavailableKey = unavailable.join(', ');
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (circFailed) {
+      showToast(circQuery.error?.message || 'Failed to load borrowing and financial history', 'error');
+    } else if (unavailableKey) {
+      showToast(`Couldn't load your ${unavailableKey}. Showing what's available.`, 'error');
+    }
+    // Once per new failure, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [circFailed, unavailableKey]);
+
+  /** After a loan, hold, top-up or payment: reload everything on this page. */
+  const loadData = () => queryClient.invalidateQueries({ queryKey: mine });
 
   const handleExtendLoan = async (loanId: string, _title: string) => {
     if (!orgId || !libraryId) return;
@@ -152,7 +155,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
         amount: num,
         notes: `Simulated Wallet Top-Up (${wallet?.currencyCode || 'INR'} ${num.toFixed(2)})`,
       });
-      setWallet(res.wallet);
+      queryClient.setQueryData([...mine, 'wallet'], res.wallet);
       showToast(
         `Wallet credited with ${res.wallet.currencyCode} ${num.toFixed(2)}! New balance: ${res.wallet.currencyCode} ${res.wallet.balance.toFixed(2)}`,
         'success',

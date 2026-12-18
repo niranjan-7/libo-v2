@@ -1,8 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryState } from '../../lib/useQueryState';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../shell/navigation';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import {
   BookWorkDto,
   ReviewDto,
@@ -44,15 +46,36 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
 }) => {
   const { currentOrg, currentLibrary, currentRole, user } = useAuth();
   const { showToast } = useToast();
-  const [book, setBook] = useState<BookWorkDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const orgId = currentOrg?.organization.organizationId;
+  const libraryId = currentLibrary?.libraryId;
+  const queryClient = useQueryClient();
+
+  // Cached: reopening a book shows it at once and refreshes in the background.
+  const bookQuery = useQuery({
+    queryKey: ['book', orgId, libraryId, bookId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.catalog.getBookDetails(orgId!, libraryId!, bookId)),
+    enabled: !!orgId && !!libraryId && !!bookId,
+  });
+  const book: BookWorkDto | null = bookQuery.data ?? null;
+  const loading = bookQuery.isPending;
+  const error = bookQuery.isError && !bookQuery.data ? bookQuery.error.message || 'Failed to load book details' : null;
   const [reservingEditionId, setReservingEditionId] = useState<string | null>(null);
 
   // Reviews & Community state
-  const [reviews, setReviews] = useState<ReviewDto[]>([]);
-  const [loadingReviews, setLoadingReviews] = useState<boolean>(true);
-  const [eligibility, setEligibility] = useState<ReviewEligibilityDto | null>(null);
+  const { data: reviews, setData: setReviews, query: reviewsQuery } = useQueryState<ReviewDto[]>({
+    queryKey: ['reviews', orgId, bookId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.community.getReviewsForBook(orgId!, bookId)),
+    enabled: !!orgId && !!bookId,
+    fallback: [],
+  });
+  const loadingReviews = reviewsQuery.isPending;
+  const eligibilityQuery = useQuery({
+    queryKey: ['reviewEligibility', orgId, libraryId, bookId],
+    queryFn: ({ signal }) =>
+      withSignal(signal, () => api.community.checkEligibility(orgId!, bookId, libraryId!)),
+    enabled: !!orgId && !!libraryId && !!bookId,
+  });
+  const eligibility: ReviewEligibilityDto | null = eligibilityQuery.data ?? null;
   const [showWriteModal, setShowWriteModal] = useState<boolean>(false);
   const [newRating, setNewRating] = useState<number>(5);
   const [newTitle, setNewTitle] = useState<string>('');
@@ -88,30 +111,11 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
     }
   };
 
-  const fetchReviewsAndEligibility = useCallback(async () => {
-    if (!currentOrg || !currentLibrary || !bookId) return;
-    setLoadingReviews(true);
-    try {
-      const [reviewList, elig] = await Promise.all([
-        api.community.getReviewsForBook(currentOrg.organization.organizationId, bookId),
-        api.community.checkEligibility(
-          currentOrg.organization.organizationId,
-          bookId,
-          currentLibrary.libraryId,
-        ),
-      ]);
-      setReviews(reviewList);
-      setEligibility(elig);
-    } catch {
-      // Non-blocking error
-    } finally {
-      setLoadingReviews(false);
-    }
-  }, [currentOrg, currentLibrary, bookId]);
-
-  useEffect(() => {
-    fetchReviewsAndEligibility();
-  }, [fetchReviewsAndEligibility]);
+  const fetchReviewsAndEligibility = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['reviews', orgId, bookId] }),
+      queryClient.invalidateQueries({ queryKey: ['reviewEligibility', orgId, libraryId, bookId] }),
+    ]);
 
   // A shared review link (?reviewId=…): scroll to that review and highlight it.
   const [searchParams, setSearchParams] = useSearchParams();
@@ -276,29 +280,6 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (!currentOrg || !currentLibrary || !bookId) return;
-
-    let isMounted = true;
-    setLoading(true);
-    setError(null);
-
-    api.catalog
-      .getBookDetails(currentOrg.organization.organizationId, currentLibrary.libraryId, bookId)
-      .then((data) => {
-        if (isMounted) setBook(data);
-      })
-      .catch((err) => {
-        if (isMounted) setError(err.message || 'Failed to load book details');
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [currentOrg, currentLibrary, bookId]);
 
   if (loading) {
     return (
@@ -318,7 +299,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
           <ErrorState
             title="Book Not Found"
             message={error || 'Unable to retrieve conceptual work or edition details.'}
-            onRetry={() => window.location.reload()}
+            onRetry={() => bookQuery.refetch()}
           />
         </div>
       </div>

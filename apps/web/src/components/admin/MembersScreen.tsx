@@ -1,6 +1,18 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useQueryState } from '../../lib/useQueryState';
+
+interface Invitation {
+  invitationId: string;
+  email: string;
+  proposedRole: string;
+  targetLibraryId?: string | null;
+  expiresAt: string;
+  acceptedAt?: string | null;
+  createdAt: string;
+}
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
+import { api, withSignal } from '../../api/client';
 import { OrgRole, ReaderAccessRequestDto, OrganizationMemberDto } from '@library/contracts';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -42,49 +54,54 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
     }
   }, [initialTab, navigationNonce]);
 
-  const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [members, setMembers] = useState<OrganizationMemberDto[]>([]);
   const [selectedMemberForEdit, setSelectedMemberForEdit] = useState<OrganizationMemberDto | null>(null);
   const [editRole, setEditRole] = useState<'ADMIN' | 'LIBRARIAN' | 'READER'>('READER');
   const [editStatus, setEditStatus] = useState<'ACTIVE' | 'SUSPENDED'>('ACTIVE');
   const [isSavingAccess, setIsSavingAccess] = useState(false);
-  const [invitations, setInvitations] = useState<
-    Array<{
-      invitationId: string;
-      email: string;
-      proposedRole: string;
-      targetLibraryId?: string | null;
-      expiresAt: string;
-      acceptedAt?: string | null;
-      createdAt: string;
-    }>
-  >([]);
-  const [accessRequests, setAccessRequests] = useState<ReaderAccessRequestDto[]>([]);
 
   const orgId = currentOrg?.organization.organizationId || activeLibrary?.organizationId;
   const libraryId = currentLibrary?.libraryId || activeLibrary?.libraryId;
   const isStaff = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
 
-  const loadData = useCallback(async () => {
-    if (!orgId) return;
-    setLoading(true);
-    try {
-      const [membersList, invitesList, requestsList] = await Promise.all([
-        // The member directory is owner/admin only; librarians just see access requests.
-        isStaff ? api.organizations.getMembers(orgId) : Promise.resolve([]),
-        isStaff ? api.organizations.getInvitations(orgId) : Promise.resolve([]),
-        libraryId ? api.libraries.getAccessRequests(orgId, libraryId) : Promise.resolve([]),
-      ]);
-      setMembers(membersList);
-      setInvitations(invitesList);
-      setAccessRequests(requestsList);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load organization members or access requests', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, libraryId, isStaff, showToast]);
+  const queryClient = useQueryClient();
+  // The member directory and invitations are owner/admin only; librarians just see access requests.
+  const { data: members, setData: setMembers, query: membersQuery } = useQueryState<OrganizationMemberDto[]>({
+    queryKey: ['members', orgId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.organizations.getMembers(orgId!)),
+    enabled: !!orgId && isStaff,
+    fallback: [],
+  });
+  const { data: invitations, query: invitationsQuery } = useQueryState<Invitation[]>({
+    queryKey: ['invitations', orgId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.organizations.getInvitations(orgId!)),
+    enabled: !!orgId && isStaff,
+    fallback: [],
+  });
+  const {
+    data: accessRequests,
+    setData: setAccessRequests,
+    query: requestsQuery,
+  } = useQueryState<ReaderAccessRequestDto[]>({
+    queryKey: ['accessRequests', orgId, libraryId],
+    queryFn: ({ signal }) => withSignal(signal, () => api.libraries.getAccessRequests(orgId!, libraryId!)),
+    enabled: !!orgId && !!libraryId,
+    fallback: [],
+  });
+  const queries = [membersQuery, invitationsQuery, requestsQuery];
+  const loading = queries.some((q) => q.isPending && q.fetchStatus !== 'idle');
+  const refreshing = queries.some((q) => q.isFetching);
+  const loadError = queries.find((q) => q.isError && !q.data)?.error;
+  useEffect(() => {
+    if (loadError) showToast(loadError.message || 'Failed to load organization members or access requests', 'error');
+  }, [loadError, showToast]);
+
+  const loadData = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['members', orgId] }),
+      queryClient.invalidateQueries({ queryKey: ['invitations', orgId] }),
+      queryClient.invalidateQueries({ queryKey: ['accessRequests', orgId, libraryId] }),
+    ]);
 
   const handleApprove = async (requestId: string) => {
     if (!orgId || !libraryId) return;
@@ -190,9 +207,13 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
     }
   };
 
+  // Following another notification link: reload the requests it points at.
+  const firstNonce = React.useRef(navigationNonce);
   useEffect(() => {
-    loadData();
-  }, [loadData, navigationNonce]);
+    if (navigationNonce === firstNonce.current) return;
+    queryClient.invalidateQueries({ queryKey: ['accessRequests', orgId, libraryId] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigationNonce]);
 
   useEffect(() => {
     if (highlightRequestId && activeTab === 'requests' && accessRequests.length > 0) {
@@ -220,9 +241,9 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
           <Button
             variant="secondary"
             size="sm"
-            onClick={loadData}
-            disabled={loading}
-            iconLeft={<RefreshCw size={14} className={loading ? 'spin' : ''} />}
+            onClick={() => loadData()}
+            disabled={refreshing}
+            iconLeft={<RefreshCw size={14} className={refreshing ? 'spin' : ''} />}
           >
             Refresh
           </Button>
