@@ -76,4 +76,22 @@ describe('CirculationDeskScreen', () => {
     // The stats tiles were never disturbed.
     expect(screen.getByText('1')).toBeTruthy();
   });
+
+  it('names the borrower and still offers Return once the sweep marks a loan OVERDUE', async () => {
+    vi.spyOn(api.circulation, 'getStats').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(api.circulation, 'getLoans').mockResolvedValue({
+      items: [
+        { ...loan, readerName: 'Aarav Sharma', status: LoanStatus.OVERDUE, isOverdue: true },
+        { ...loan, loanId: 'loan-2', bookTitle: 'Emma', barcode: 'CP-00122' },
+      ],
+      total: 2,
+    } as never);
+    render(withProviders(<CirculationDeskScreen />));
+
+    expect(await screen.findByText('Aarav Sharma')).toBeTruthy();
+    // No profile name: fall back to a short form of the ID.
+    expect(screen.getByText('reader-1…')).toBeTruthy();
+    expect(screen.getByText('Overdue')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Return' })).toHaveLength(2);
+  });
 });

@@ -287,6 +287,47 @@ describe('Circulation Engine Integration Tests', () => {
         circulationService.extendLoan(testOrgId, libraryId, reader1UserId, loan.loanId),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it('should keep counting and listing a loan after the daily sweep marks it OVERDUE', async () => {
+      const tenantDs = await connectionService.getTenantConnection(testOrgId);
+      const [loan] = await tenantDs.query(
+        `SELECT l.loan_id FROM "loans" l JOIN "book_copies" c ON c.copy_id = l.copy_id
+         WHERE c.barcode = 'CP-00143' AND l.status = 'ACTIVE'`,
+      );
+      await tenantDs.query(
+        `INSERT INTO "reader_profiles" ("user_id", "display_name") VALUES ($1, 'Reader Alice')
+         ON CONFLICT ("user_id") DO UPDATE SET "display_name" = EXCLUDED."display_name"`,
+        [reader1UserId],
+      );
+
+      // Past due but not yet swept: counted as active and overdue.
+      const before = await circulationService.getCirculationStats(testOrgId, libraryId);
+      expect(before.overdueLoansCount).toBeGreaterThanOrEqual(1);
+
+      // What the daily sweep does to a late loan.
+      await tenantDs.query(`UPDATE "loans" SET "status" = 'OVERDUE' WHERE "loan_id" = $1`, [loan.loan_id]);
+      try {
+        const after = await circulationService.getCirculationStats(testOrgId, libraryId);
+        expect(after.activeLoansCount).toBe(before.activeLoansCount);
+        expect(after.overdueLoansCount).toBe(before.overdueLoansCount);
+
+        const listed = async (status: LoanStatus) =>
+          (await circulationService.getLoans(testOrgId, libraryId, { readerUserId: reader1UserId, status })).items.find(
+            (l) => l.loanId === loan.loan_id,
+          );
+        const asActive = await listed(LoanStatus.ACTIVE);
+        expect(asActive).toBeDefined();
+        expect(asActive!.isOverdue).toBe(true);
+        expect(asActive!.readerName).toBe('Reader Alice');
+        expect(await listed(LoanStatus.OVERDUE)).toBeDefined();
+        expect(await listed(LoanStatus.RETURNED)).toBeUndefined();
+
+        const mine = await circulationService.getReaderCirculation(testOrgId, libraryId, reader1UserId);
+        expect(mine.activeLoans.map((l) => l.loanId)).toContain(loan.loan_id);
+      } finally {
+        await tenantDs.query(`UPDATE "loans" SET "status" = 'ACTIVE' WHERE "loan_id" = $1`, [loan.loan_id]);
+      }
+    });
   });
 
   describe('3. Returns & Automatic Reservation Allocation', () => {

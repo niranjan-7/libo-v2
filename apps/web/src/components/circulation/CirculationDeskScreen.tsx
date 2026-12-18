@@ -28,6 +28,7 @@ import { CheckoutDialog, CheckoutPrefill } from './desk/CheckoutDialog';
 import { ReturnDialog } from './desk/ReturnDialog';
 import { AssessFineDialog, WaiveFineDialog } from './desk/FineDialogs';
 import { PolicyDialog } from './desk/PolicyDialog';
+import { readerLabel } from './desk/readerLabel';
 
 type DeskTab = 'loans' | 'reservations' | 'fines' | 'audit';
 
@@ -248,7 +249,7 @@ export const CirculationDeskScreen: React.FC = () => {
             openCheckout({
               barcode: res.assignedBarcode ?? '',
               readerId: res.readerUserId,
-              readerLabel: `Reader on this hold (${res.readerUserId.slice(0, 8)}…)`,
+              readerLabel: `Reader on this hold (${readerLabel(res)})`,
               reservationId: res.reservationId,
             })
           }

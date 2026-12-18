@@ -7,6 +7,7 @@ import { Dialog } from '../../ui/Dialog';
 import { FormField, Select, TextInput } from '../../ui/Input';
 import { useToast } from '../../ui/Toast';
 import { useDeskIds, useRefreshDesk } from './queries';
+import { readerLabel } from './readerLabel';
 
 const formStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '16px' };
 const actionsStyle: React.CSSProperties = { display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' };
@@ -152,7 +153,7 @@ export const WaiveFineDialog: React.FC<{ fine: FineDto | null; currency: string;
               <strong>Outstanding Amount:</strong> {currency} {fine.outstandingAmount.toFixed(2)}
             </div>
             <div>
-              <strong>Reader:</strong> {fine.readerUserId}
+              <strong>Reader:</strong> {readerLabel(fine)}
             </div>
           </div>
         )}

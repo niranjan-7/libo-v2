@@ -6,6 +6,7 @@ import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
 import { FineFilter, useFines } from './queries';
+import { readerLabel } from './readerLabel';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -70,7 +71,9 @@ export const FinesTab: React.FC<{
                   <tbody>
                     {items.map((f) => (
                       <tr key={f.fineId} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ ...td, fontFamily: 'monospace', fontSize: '12px' }}>{f.readerUserId.slice(0, 8)}...</td>
+                        <td style={{ ...td, fontWeight: 600 }} title={f.readerUserId}>
+                          {readerLabel(f)}
+                        </td>
                         <td style={td}>
                           <div style={{ fontWeight: 600 }}>{f.fineType.replace(/_/g, ' ')}</div>
                           {f.bookTitle && (

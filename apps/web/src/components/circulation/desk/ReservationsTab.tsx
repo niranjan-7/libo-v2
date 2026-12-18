@@ -10,6 +10,7 @@ import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
 import { useToast } from '../../ui/Toast';
 import { ReservationFilter, useDeskIds, useRefreshDesk, useReservations } from './queries';
+import { readerLabel } from './readerLabel';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -106,7 +107,9 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
                             <div style={{ color: 'var(--muted)', fontSize: '12px' }}>{res.editionLabel}</div>
                           </td>
                           <td style={td}>
-                            <div style={{ fontFamily: 'monospace', fontSize: '12px' }}>{res.readerUserId.slice(0, 8)}...</div>
+                            <div style={{ fontWeight: 600 }} title={res.readerUserId}>
+                              {readerLabel(res)}
+                            </div>
                           </td>
                           <td style={td}>
                             {isReady && (
