@@ -10,11 +10,11 @@ import { AppRoutes } from './routes/AppRoutes';
 import { ConnectivityBanner } from './components/ConnectivityBanner';
 import { ConnectionBanner } from './components/ConnectionBanner';
 import { ComponentShowcase } from './components/showcase/ComponentShowcase';
-import { BookOpen, ArrowLeft } from 'lucide-react';
+import { BookOpen, ArrowLeft, CloudOff } from 'lucide-react';
 import { Button } from './components/ui/Button';
 
 const MainApp: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, connectionError, retryConnection } = useAuth();
   const [showStandaloneShowcase, setShowStandaloneShowcase] = useState(false);
 
   if (isLoading) {
@@ -51,6 +51,38 @@ const MainApp: React.FC = () => {
           </div>
         </div>
       </div>
+    );
+  }
+
+  // The session couldn't be checked because the server is unreachable: don't show the sign-in
+  // form (the user is probably still signed in); wait for the connection instead.
+  if (connectionError && !isAuthenticated) {
+    return (
+      <>
+        <ConnectionBanner />
+        <div
+          role="alert"
+          style={{
+            minHeight: '80vh',
+            display: 'grid',
+            placeItems: 'center',
+            background: 'var(--canvas)',
+            color: 'var(--text)',
+            padding: '24px',
+          }}
+        >
+          <div style={{ textAlign: 'center', maxWidth: '420px' }}>
+            <CloudOff size={36} color="var(--muted)" style={{ marginBottom: '12px' }} />
+            <div style={{ fontSize: '16px', fontWeight: 700 }}>Can't reach the Library Platform right now</div>
+            <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '8px 0 16px' }}>
+              {connectionError} You're still signed in; this page will carry on as soon as the server answers.
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => void retryConnection()}>
+              Try again now
+            </Button>
+          </div>
+        </div>
+      </>
     );
   }
 

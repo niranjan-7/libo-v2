@@ -11,12 +11,19 @@ import {
   UserLibraryMembershipDto,
 } from '@library/contracts';
 import { api } from '../api/client';
+import { ApiError, RECONNECTED_EVENT } from '../api/network';
 
 interface AuthContextType {
   user: UserDto | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  /**
+   * Set when the session couldn't be checked because the server was unreachable or failing
+   * (not because the user is signed out). The session is kept and checked again on reconnect.
+   */
+  connectionError: string | null;
+  retryConnection: () => Promise<void>;
   organizations: OrganizationDetailsResponse[];
   currentOrg: OrganizationDetailsResponse | null;
   currentLibrary: LibraryDto | null;
@@ -44,6 +51,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<UserDto | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const [organizations, setOrganizations] = useState<OrganizationDetailsResponse[]>([]);
   const [myLibraries, setMyLibraries] = useState<UserLibraryMembershipDto[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(() => localStorage.getItem('active_org_id'));
@@ -55,6 +63,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const meResponse = await api.auth.getMe();
       setUser(meResponse.user);
+      setConnectionError(null);
 
       const orgsList = await api.organizations.getAll();
       setOrganizations(orgsList);
@@ -96,7 +105,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem('active_org_id');
         localStorage.removeItem('active_lib_id');
       }
-    } catch {
+    } catch (err) {
+      // An outage or server error is not a sign-out: keep everything and try again on reconnect.
+      const signedOut = !(err instanceof ApiError) || (err.kind === 'http' && (err.status ?? 0) < 500);
+      if (!signedOut) {
+        setConnectionError((err as Error).message);
+        return;
+      }
+      setConnectionError(null);
       // User is not authenticated or session expired
       setUser(null);
       setOrganizations([]);
@@ -113,6 +129,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     refreshData();
   }, []);
+
+  // If the first session check failed on the connection, finish signing in once the server is back.
+  useEffect(() => {
+    if (!connectionError) return;
+    const onReconnected = () => void refreshData();
+    window.addEventListener(RECONNECTED_EVENT, onReconnected);
+    return () => window.removeEventListener(RECONNECTED_EVENT, onReconnected);
+  }, [connectionError, refreshData]);
 
   const login = async (email: string, password: string) => {
     setError(null);
@@ -308,6 +332,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!user,
         isLoading,
         error,
+        connectionError,
+        retryConnection: refreshData,
         organizations,
         currentOrg,
         currentLibrary,
