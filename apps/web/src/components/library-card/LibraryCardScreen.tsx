@@ -4,6 +4,7 @@ import { LibraryCardDto } from '@library/contracts';
 import { BookOpen, Printer, RefreshCw } from 'lucide-react';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { BarcodeSvg } from '../labels/BarcodeSvg';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../ui/StateIndicators';
@@ -47,6 +48,11 @@ export const LibraryCardFace: React.FC<{ card: LibraryCardDto; qrSrc: string | n
         </div>
         {card.status !== 'ACTIVE' && <div className="library-card-status">Membership {card.status.toLowerCase()}</div>}
       </div>
+    </div>
+
+    {/* Code 128 for the USB/handheld scanners most desks have, which can't read QR. */}
+    <div className="library-card-barcode">
+      <BarcodeSvg value={card.cardNumber} height="40px" />
     </div>
   </div>
 );
@@ -117,7 +123,7 @@ export const LibraryCardScreen: React.FC = () => {
       <div className="page-head">
         <div style={{ flex: 1 }}>
           <h1>My Library Card</h1>
-          <p>Show this at the circulation desk. Staff scan the QR code (or type the number) to find your account.</p>
+          <p>Show this at the circulation desk. Staff scan the QR code or barcode (or type the number) to find your account.</p>
         </div>
         {state === 'ready' && (
           <div className="head-actions">

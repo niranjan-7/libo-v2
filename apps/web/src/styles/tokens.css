@@ -1694,6 +1694,12 @@ body.dark .blueprint-canvas-bg {
   letter-spacing: 0.12em;
   margin-top: 12px;
 }
+.library-card-barcode {
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px 8px;
+  line-height: 0;
+}
 .library-card-status {
   display: inline-block;
   margin-top: 8px;
@@ -1732,9 +1738,31 @@ body.dark .blueprint-canvas-bg {
     top: 0;
     width: 86mm;
     max-width: none;
+    padding: 4mm;
+    gap: 2.5mm;
     box-shadow: none;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .print-library-card .library-card-qr img,
+  .print-library-card .library-card-qr-placeholder {
+    width: 19mm;
+    height: 19mm;
+  }
+  .print-library-card .library-card-qr {
+    padding: 1mm;
+    border-radius: 1.5mm;
+  }
+  .print-library-card .library-card-number {
+    font-size: 4.6mm;
+    margin-top: 2mm;
+  }
+  .print-library-card .library-card-barcode {
+    padding: 1mm 1.5mm;
+    border-radius: 1.5mm;
+  }
+  .print-library-card .library-card-barcode svg {
+    height: 8mm !important;
   }
 }
 
