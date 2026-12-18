@@ -720,6 +720,20 @@ export interface AlsoBorrowedBookDto {
   totalCopies: number;
 }
 
+/** The signed-in user's notification choices (organization-wide). */
+export interface NotificationPreferencesDto {
+  /** Reminders 2 days before a loan is due and while it's overdue. */
+  dueDateReminders: boolean;
+}
+
+/** What one due-date reminder run sent. */
+export interface DueDateReminderResult {
+  dueSoonSent: number;
+  overdueSent: number;
+  /** True when the run was skipped because it's outside 9:00-21:00 library time. */
+  quietHours: boolean;
+}
+
 export interface NotificationDto {
   notificationId: string;
   userId: string;

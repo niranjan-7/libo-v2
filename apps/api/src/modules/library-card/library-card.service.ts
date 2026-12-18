@@ -9,7 +9,8 @@ import {
 } from '@library/contracts';
 import { UserEntity } from '../../database/control-plane/entities/user.entity';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
-import { CirculationService } from '../circulation/circulation.service';
+import { LoansService } from '../circulation/loans.service';
+import { ReservationsService } from '../circulation/reservations.service';
 import { WalletService } from '../wallet/wallet.service';
 import { FinesService } from '../fines/fines.service';
 import { AuditService } from '../audit/audit.service';
@@ -43,7 +44,8 @@ const ACTIVE_HOLD = new Set<string>([
 export class LibraryCardService {
   constructor(
     private readonly tenantConnectionService: TenantConnectionService,
-    private readonly circulationService: CirculationService,
+    private readonly loansService: LoansService,
+    private readonly reservationsService: ReservationsService,
     private readonly walletService: WalletService,
     private readonly finesService: FinesService,
     private readonly auditService: AuditService,
@@ -127,8 +129,8 @@ export class LibraryCardService {
     const userId: string = row.user_id;
     const [user, loans, holds, wallet, fines] = await Promise.all([
       this.userRepo.findOne({ where: { user_id: userId } }),
-      this.circulationService.getLoans(organizationId, libraryId, { readerUserId: userId, limit: 100, offset: 0 }),
-      this.circulationService.getReservations(organizationId, libraryId, { readerUserId: userId, limit: 100, offset: 0 }),
+      this.loansService.getLoans(organizationId, libraryId, { readerUserId: userId, limit: 100, offset: 0 }),
+      this.reservationsService.getReservations(organizationId, libraryId, { readerUserId: userId, limit: 100, offset: 0 }),
       this.walletService.getWallet(organizationId, libraryId, userId),
       this.finesService.getFines(organizationId, libraryId, { readerUserId: userId, limit: 1, offset: 0 }),
     ]);

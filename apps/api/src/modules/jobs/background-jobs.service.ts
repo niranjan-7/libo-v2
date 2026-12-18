@@ -4,7 +4,8 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { FinesService } from '../fines/fines.service';
-import { CirculationService } from '../circulation/circulation.service';
+import { ReservationsService } from '../circulation/reservations.service';
+import { LoanRemindersService } from '../circulation/loan-reminders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -12,7 +13,11 @@ import { JobRunResultDto, NotificationChannel } from '@library/contracts';
 
 import { SYSTEM_ACTOR_ID } from '../../common/system-actor';
 
-export type JobName = 'OVERDUE_FINE_SWEEP' | 'HOLD_EXPIRY_SWEEP' | 'NOTIFICATION_DELIVERY_SWEEP';
+export type JobName =
+  | 'OVERDUE_FINE_SWEEP'
+  | 'HOLD_EXPIRY_SWEEP'
+  | 'DUE_DATE_REMINDER_SWEEP'
+  | 'NOTIFICATION_DELIVERY_SWEEP';
 
 /**
  * Runs the circulation background jobs. Each run holds a PostgreSQL advisory
@@ -30,10 +35,11 @@ export class BackgroundJobsService {
 
   constructor(
     private readonly finesService: FinesService,
-    private readonly circulationService: CirculationService,
+    private readonly reservationsService: ReservationsService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
     private readonly tenantConnectionService: TenantConnectionService,
+    private readonly loanRemindersService: LoanRemindersService,
   ) {}
 
   /** Lock key inside the tenant database (one database per organization). */
@@ -133,7 +139,7 @@ export class BackgroundJobsService {
     return this.withJobLock(organizationId, jobName, libraryId, () =>
       this.timed(jobName, async () => {
         const start = Date.now();
-        const result = await this.circulationService.processExpiries(organizationId, libraryId);
+        const result = await this.reservationsService.processExpiries(organizationId, libraryId);
         await this.auditService.log(organizationId, {
           libraryId,
           actorUserId,
@@ -143,6 +149,38 @@ export class BackgroundJobsService {
           newValue: { ...result, durationMs: Date.now() - start },
         });
         return result;
+      }),
+    );
+  }
+
+  /**
+   * Sends due-soon and overdue reminders that haven't gone out yet. Scheduled
+   * runs stay quiet outside 9:00-21:00 library time; staff-started runs don't.
+   */
+  async runDueDateReminderSweep(
+    organizationId: string,
+    libraryId: string,
+    actorUserId = SYSTEM_ACTOR_ID,
+    respectQuietHours = true,
+  ): Promise<JobRunResultDto> {
+    const jobName: JobName = 'DUE_DATE_REMINDER_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => {
+        const result = await this.loanRemindersService.sendDueDateReminders(organizationId, libraryId, {
+          respectQuietHours,
+        });
+        // Hourly runs mostly send nothing; only runs that did something are worth an audit entry.
+        if (result.dueSoonSent + result.overdueSent > 0 || actorUserId !== SYSTEM_ACTOR_ID) {
+          await this.auditService.log(organizationId, {
+            libraryId,
+            actorUserId,
+            action: 'BACKGROUND_JOB_DUE_DATE_REMINDERS',
+            entityType: 'JOB',
+            entityId: SYSTEM_ACTOR_ID,
+            newValue: { ...result },
+          });
+        }
+        return { ...result };
       }),
     );
   }

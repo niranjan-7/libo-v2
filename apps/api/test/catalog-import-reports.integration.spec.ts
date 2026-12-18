@@ -19,7 +19,7 @@ import { CatalogService } from '../src/modules/catalog/catalog.service';
 import { CatalogImportService } from '../src/modules/catalog/catalog-import.service';
 import { BookLookupService } from '../src/modules/catalog/book-lookup.service';
 import { AuditService } from '../src/modules/audit/audit.service';
-import { CirculationService } from '../src/modules/circulation/circulation.service';
+import { CirculationServices, createCirculationServices } from './helpers/circulation';
 import { ReportsService } from '../src/modules/reports/reports.service';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
@@ -34,7 +34,7 @@ describe('Catalog import, covers and CSV reports (integration)', () => {
   let importService: CatalogImportService;
   let lookup: BookLookupService;
   let reports: ReportsService;
-  let circulation: CirculationService;
+  let circulation: CirculationServices;
 
   let staffUserId: string;
   let readerUserId: string;
@@ -101,7 +101,7 @@ describe('Catalog import, covers and CSV reports (integration)', () => {
     lookup = new BookLookupService(configService);
     importService = new CatalogImportService(connectionService, lookup, new AuditService(connectionService));
     reports = new ReportsService(connectionService);
-    circulation = new CirculationService(connectionService);
+    circulation = createCirculationServices(connectionService);
 
     staffUserId = (
       await authService.register({ email: `import-staff-${stamp}@library.test`, password: 'SecurePassword123!', displayName: 'Import Staff' })
@@ -265,7 +265,7 @@ describe('Catalog import, covers and CSV reports (integration)', () => {
 
   describe('reports', () => {
     beforeAll(async () => {
-      await circulation.checkout(orgId, libraryId, staffUserId, { barcode: 'CP-00121', readerUserId });
+      await circulation.loans.checkout(orgId, libraryId, staffUserId, { barcode: 'CP-00121', readerUserId });
     });
 
     it('exports loan history with borrower, card number and a safe name', async () => {

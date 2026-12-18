@@ -16,7 +16,7 @@ import { TenantConnectionService } from '../src/modules/tenant-connection/tenant
 import { AuthService } from '../src/modules/auth/auth.service';
 import { OrganizationsService } from '../src/modules/organizations/organizations.service';
 import { CatalogService } from '../src/modules/catalog/catalog.service';
-import { CirculationService } from '../src/modules/circulation/circulation.service';
+import { CirculationServices, createCirculationServices } from './helpers/circulation';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { WalletService } from '../src/modules/wallet/wallet.service';
@@ -37,7 +37,7 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
   let notificationsService: NotificationsService;
   let walletService: WalletService;
   let finesService: FinesService;
-  let circulationService: CirculationService;
+  let circulationService: CirculationServices;
   let jobsService: BackgroundJobsService;
   let configService: ConfigService;
 
@@ -107,13 +107,14 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
     notificationsService = new NotificationsService(connectionService);
     walletService = new WalletService(connectionService, notificationsService, auditService);
     finesService = new FinesService(connectionService, notificationsService, auditService, walletService);
-    circulationService = new CirculationService(connectionService, notificationsService, auditService);
+    circulationService = createCirculationServices(connectionService, notificationsService, auditService);
     jobsService = new BackgroundJobsService(
       finesService,
-      circulationService,
+      circulationService.reservations,
       notificationsService,
       auditService,
       connectionService,
+      circulationService.reminders,
     );
 
     // Setup Staff & Reader Users

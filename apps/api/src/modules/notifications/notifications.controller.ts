@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  Put,
+  Body,
   Param,
   Query,
   UseGuards,
@@ -9,8 +11,8 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
-import { NotificationDto } from '@library/contracts';
-import { NotificationsQueryDto } from './dto/notifications.dto';
+import { NotificationDto, NotificationPreferencesDto } from '@library/contracts';
+import { NotificationsQueryDto, UpdateNotificationPreferencesDto } from './dto/notifications.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
@@ -31,6 +33,27 @@ export class NotificationsController {
     @Query() query: NotificationsQueryDto,
   ): Promise<{ items: NotificationDto[]; total: number; unreadCount: number }> {
     return this.notificationsService.getUserNotifications(orgId, user.userId, query);
+  }
+
+  /**
+   * The current user's notification choices. They apply across the organization;
+   * :libraryId only scopes access (LibraryAccessGuard).
+   */
+  @Get('preferences')
+  async getPreferences(
+    @Param('orgId') orgId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<NotificationPreferencesDto> {
+    return this.notificationsService.getPreferences(orgId, user.userId);
+  }
+
+  @Put('preferences')
+  async updatePreferences(
+    @Param('orgId') orgId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateNotificationPreferencesDto,
+  ): Promise<NotificationPreferencesDto> {
+    return this.notificationsService.updatePreferences(orgId, user.userId, dto);
   }
 
   /**

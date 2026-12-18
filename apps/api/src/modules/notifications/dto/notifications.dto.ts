@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsObject, IsNumber, Min } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsObject, IsNumber, Min, IsBoolean } from 'class-validator';
 import { Type } from 'class-transformer';
 import { NotificationChannel } from '@library/contracts';
 
@@ -50,4 +50,10 @@ export class NotificationsQueryDto {
 
   @IsOptional()
   unreadOnly?: boolean;
+}
+
+export class UpdateNotificationPreferencesDto {
+  @IsBoolean()
+  @IsOptional()
+  dueDateReminders?: boolean;
 }
