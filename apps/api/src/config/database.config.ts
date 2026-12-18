@@ -1,4 +1,5 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { poolOptions, poolSize } from '../database/pool-options';
 import { ConfigService } from '@nestjs/config';
 import { UserEntity } from '../database/control-plane/entities/user.entity';
 import { OrganizationEntity } from '../database/control-plane/entities/organization.entity';
@@ -36,9 +37,6 @@ export function getControlPlaneTypeOrmConfig(configService: ConfigService): Type
     migrationsRun: false,
     synchronize: false, // Strict requirement: do not use synchronize in production
     logging: configService.get<string>('NODE_ENV') === 'development' ? ['error', 'warn'] : false,
-    extra: {
-      max: 15,
-      idleTimeoutMillis: 30000,
-    },
+    extra: poolOptions(configService, poolSize(configService, 'CONTROL_PLANE_DB_POOL_MAX', 15)),
   };
 }
