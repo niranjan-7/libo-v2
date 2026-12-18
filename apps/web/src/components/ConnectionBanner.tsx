@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CloudOff, RefreshCw, Wifi } from 'lucide-react';
 import {
+  RECONNECTED_EVENT,
   ConnectionStatus,
   getConnectionStatus,
   resilientFetch,
@@ -8,8 +9,7 @@ import {
   subscribeConnectionStatus,
 } from '../api/network';
 
-/** Fired once the server is reachable again, so screens can reload what failed. */
-export const RECONNECTED_EVENT = 'libo:reconnected';
+export { RECONNECTED_EVENT };
 
 const PROBE_DELAYS_MS = [2000, 4000, 8000, 15000, 30000];
 

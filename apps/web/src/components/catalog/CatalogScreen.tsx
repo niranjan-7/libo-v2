@@ -1,14 +1,15 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
-import { api } from '../../api/client';
-import { BookWorkDto, OrgRole } from '@library/contracts';
+import { api, withSignal } from '../../api/client';
+import { OrgRole } from '@library/contracts';
 import { BookCard } from '../ui/BookCard';
 import { TextInput, Select } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Pill';
 import { Card } from '../ui/Card';
-import { LoadingState, EmptyState } from '../ui/StateIndicators';
+import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Search, Sparkles, RefreshCw } from 'lucide-react';
 
@@ -32,9 +33,6 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
   const canSeedDemo = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
   const { showToast } = useToast();
 
-  const [books, setBooks] = useState<BookWorkDto[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
 
   // Filters
@@ -44,34 +42,27 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
   const [statusFilter, setStatusFilter] = useState<'all' | 'available'>('all');
   const [sortOption, setSortOption] = useState<'relevance' | 'title' | 'year'>('relevance');
 
-  const fetchCatalog = useCallback(async () => {
-    if (!currentOrg || !currentLibrary) return;
-
-    setLoading(true);
-    try {
-      const res = await api.catalog.search(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        {
-          search: debouncedSearch || undefined,
-          category: selectedCategory !== 'All' ? selectedCategory : undefined,
-          status: statusFilter !== 'all' ? statusFilter : undefined,
-          sort: sortOption,
-          limit: 50,
-        },
-      );
-      setBooks(res.items);
-      setTotal(res.total);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to load catalog', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [currentOrg, currentLibrary, debouncedSearch, selectedCategory, statusFilter, sortOption, showToast]);
-
-  useEffect(() => {
-    fetchCatalog();
-  }, [fetchCatalog]);
+  const orgId = currentOrg?.organization.organizationId;
+  const libraryId = currentLibrary?.libraryId;
+  const queryClient = useQueryClient();
+  const filters = {
+    search: debouncedSearch || undefined,
+    category: selectedCategory !== 'All' ? selectedCategory : undefined,
+    status: statusFilter !== 'all' ? statusFilter : undefined,
+    sort: sortOption,
+    limit: 50,
+  };
+  // Each filter combination is cached separately, so a late answer to an old search can't overwrite a newer one.
+  const catalogQuery = useQuery({
+    queryKey: ['catalog', orgId, libraryId, filters],
+    queryFn: ({ signal }) => withSignal(signal, () => api.catalog.search(orgId!, libraryId!, filters)),
+    enabled: !!orgId && !!libraryId,
+    placeholderData: keepPreviousData,
+  });
+  const books = catalogQuery.data?.items ?? [];
+  const total = catalogQuery.data?.total ?? 0;
+  const loading = catalogQuery.isPending;
+  const fetchCatalog = () => queryClient.invalidateQueries({ queryKey: ['catalog', orgId, libraryId] });
 
   const handleSeedDemo = async () => {
     if (!currentOrg || !currentLibrary) return;
@@ -115,9 +106,9 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           <Button
             variant="secondary"
             size="sm"
-            onClick={fetchCatalog}
-            disabled={loading}
-            iconLeft={<RefreshCw size={14} className={loading ? 'spin' : ''} />}
+            onClick={() => fetchCatalog()}
+            disabled={catalogQuery.isFetching}
+            iconLeft={<RefreshCw size={14} className={catalogQuery.isFetching ? 'spin' : ''} />}
           >
             Refresh
           </Button>
@@ -187,7 +178,13 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
       </Card>
 
       {/* Catalog Results Grid */}
-      {loading ? (
+      {catalogQuery.isError && !catalogQuery.data ? (
+        <ErrorState
+          title="The catalog didn't load"
+          message={(catalogQuery.error as Error).message}
+          onRetry={() => catalogQuery.refetch()}
+        />
+      ) : loading ? (
         <div style={{ padding: '60px', display: 'flex', justifyContent: 'center' }}>
           <LoadingState message="Searching library catalog..." />
         </div>

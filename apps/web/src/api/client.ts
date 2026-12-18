@@ -83,7 +83,29 @@ export const API_REQUEST_HEADERS: Record<string, string> = { 'X-Requested-With':
 // Older builds kept the JWT in localStorage; remove any leftover copy.
 localStorage.removeItem('auth_token');
 
+/**
+ * The AbortSignal for the API call being started right now (see withSignal). Read
+ * synchronously at the start of request(), before anything awaits.
+ */
+let pendingSignal: AbortSignal | undefined;
+
+/**
+ * Runs one `api.*` call with an AbortSignal, so a query that is no longer needed
+ * (the user moved on, or typed more) cancels its request:
+ * `queryFn: ({ signal }) => withSignal(signal, () => api.inventory.getInventory(...))`
+ */
+export function withSignal<T>(signal: AbortSignal | undefined, call: () => Promise<T>): Promise<T> {
+  pendingSignal = signal;
+  try {
+    return call();
+  } finally {
+    pendingSignal = undefined;
+  }
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const signal = options.signal ?? pendingSignal;
+  pendingSignal = undefined;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...API_REQUEST_HEADERS,
@@ -92,6 +114,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const response = await resilientFetch(`${API_BASE}${endpoint}`, {
     ...options,
+    signal,
     headers,
     credentials: 'include',
   });
