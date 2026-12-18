@@ -77,6 +77,10 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # The job runs with NODE_ENV=test for the integration tests; a build under
+          # that bundles React's development code (~70 KB gzip more than production).
+          NODE_ENV: production
 
       - name: Web bundle size budget
         run: npm run size --workspace=@library/web
