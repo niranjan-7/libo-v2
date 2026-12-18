@@ -61,6 +61,14 @@ if (typeof window !== 'undefined') {
 const isGatewayError = (s: number) => s === 502 || s === 503 || s === 504;
 
 /**
+ * Our API always answers errors in JSON. A 5xx without a JSON body came from something
+ * in front of it (the dev proxy, nginx, a load balancer) saying the API didn't answer:
+ * treat it like a network failure, not like an error the API reported.
+ */
+const isProxyFailure = (res: Response) =>
+  res.status >= 500 && !(res.headers.get('content-type') ?? '').includes('application/json');
+
+/**
  * fetch() that times out, retries a GET/HEAD once after a network failure or
  * gateway error, and reports reachability. Throws ApiError for network,
  * timeout and abort failures; HTTP error responses are returned to the caller.
@@ -89,7 +97,10 @@ export async function resilientFetch(
 
     try {
       const res = await fetch(url, { ...init, signal: controller.signal });
-      if (canRetry && attempt < attempts && isGatewayError(res.status)) {
+      if (isProxyFailure(res)) {
+        setConnectionStatus(navigator.onLine === false ? 'offline' : 'unreachable');
+        lastError = new ApiError(MESSAGES.network, 'network', res.status);
+      } else if (canRetry && attempt < attempts && isGatewayError(res.status)) {
         lastError = new ApiError(MESSAGES.serverDown(res.status), 'http', res.status);
       } else {
         setConnectionStatus('online');
