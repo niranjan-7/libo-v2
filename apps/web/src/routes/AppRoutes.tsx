@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { api } from '../api/client';
+import { LoadingState } from '../components/ui/StateIndicators';
 import { useAuth } from '../context/AuthContext';
 import { AppShell } from '../components/shell/AppShell';
 import { useShell } from '../components/shell/ShellContext';
@@ -31,7 +33,7 @@ localStorage.removeItem('is_inside_library');
 
 /**
  * `/` picks a landing page, and keeps old share links working:
- * `/?bookId=…` and `/?collectionId=…` (generated before library ids were in the URL).
+ * `/?bookId=…`, `/?collectionId=…` and `/?reviewId=…` (generated before library ids were in the URL).
  */
 const Landing: React.FC = () => {
   const { search } = useLocation();
@@ -43,6 +45,8 @@ const Landing: React.FC = () => {
   const library =
     accessibleLibraries.find((l) => l.libraryId === activeLibrary?.libraryId) ?? accessibleLibraries[0];
 
+  const reviewId = params.get('reviewId');
+  if (reviewId) return <LegacyReviewRedirect reviewId={reviewId} libraryId={library.libraryId} />;
   const bookId = params.get('bookId');
   if (bookId) return <Navigate to={paths.book(library.libraryId, bookId)} replace />;
   const collectionId = params.get('collectionId');
@@ -56,6 +60,27 @@ const Landing: React.FC = () => {
   }
   if (params.get('invite')) return null; // AppShell opens the invite dialog
   return <Navigate to={paths.library(library.libraryId)} replace />;
+};
+
+/** Old review links named only the review; find its book, then open it there. */
+const LegacyReviewRedirect: React.FC<{ reviewId: string; libraryId: string }> = ({ reviewId, libraryId }) => {
+  const { currentOrg } = useAuth();
+  const orgId = currentOrg?.organization.organizationId;
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => {
+    if (!orgId) return;
+    let cancelled = false;
+    api.community
+      .getDeepLinkReview(orgId, reviewId)
+      .then(({ review }) => {
+        if (!cancelled) setTarget(`${paths.book(libraryId, review.bookId)}?reviewId=${encodeURIComponent(reviewId)}`);
+      })
+      .catch(() => !cancelled && setTarget(paths.library(libraryId)));
+    return () => {
+      cancelled = true;
+    };
+  }, [orgId, reviewId, libraryId]);
+  return target ? <Navigate to={target} replace /> : <LoadingState message="Opening shared review..." />;
 };
 
 const ExplorePage: React.FC = () => {
