@@ -68,7 +68,10 @@ import {
   LibraryCardLookupDto,
 } from '@library/contracts';
 
+import { ApiError, MESSAGES, resilientFetch } from './network';
+
 const API_BASE = '/api/v1';
+export { ApiError } from './network';
 
 /**
  * The session lives only in the API's HttpOnly `auth_token` cookie, which page
@@ -87,7 +90,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     ...(options.headers as Record<string, string>),
   };
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
+  const response = await resilientFetch(`${API_BASE}${endpoint}`, {
     ...options,
     headers,
     credentials: 'include',
@@ -95,14 +98,14 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const contentType = response.headers.get('content-type');
   const isJson = contentType && contentType.includes('application/json');
-  const data = isJson ? await response.json() : null;
+  const data = isJson ? await response.json().catch(() => null) : null;
 
   if (!response.ok) {
-    const errorMessage =
-      data?.message ||
-      (Array.isArray(data?.message) ? data.message.join(', ') : null) ||
-      `Request failed with status ${response.status}`;
-    throw new Error(errorMessage);
+    const message = Array.isArray(data?.message) ? data.message.join(', ') : data?.message;
+    // A proxy's HTML error page (or no body) means the API itself didn't answer.
+    const fallback =
+      response.status >= 500 ? MESSAGES.serverDown(response.status) : `Request failed with status ${response.status}`;
+    throw new ApiError(message || fallback, 'http', response.status);
   }
 
   return data as T;

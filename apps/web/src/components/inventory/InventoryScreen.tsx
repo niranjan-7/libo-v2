@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../api/client';
 import {
@@ -53,9 +54,11 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
   });
   const [, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm.trim());
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [conditionFilter, setConditionFilter] = useState<string>('all');
 
@@ -108,7 +111,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
         currentOrg.organization.organizationId,
         currentLibrary.libraryId,
         {
-          search: searchTerm || undefined,
+          search: debouncedSearch || undefined,
           status: statusFilter !== 'all' ? (statusFilter as CopyStatus) : undefined,
           condition: conditionFilter !== 'all' ? (conditionFilter as CopyCondition) : undefined,
           limit: 100,
@@ -116,13 +119,14 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
       );
       setItems(res.items);
       setStats(res.stats);
+      setHasLoaded(true);
       setTotal(res.total);
     } catch (err: any) {
       showToast(err.message || 'Failed to load copy inventory', 'error');
     } finally {
       setLoading(false);
     }
-  }, [currentOrg, currentLibrary, searchTerm, statusFilter, conditionFilter, showToast]);
+  }, [currentOrg, currentLibrary, debouncedSearch, statusFilter, conditionFilter, showToast]);
 
   useEffect(() => {
     fetchInventory();
@@ -273,21 +277,25 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
       {/* KPI Cards Row */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
         <KpiCard
+          loading={!hasLoaded}
           label="Total Physical Copies"
           value={stats.totalCopies}
           caption="Tracked barcodes in branch"
         />
         <KpiCard
+          loading={!hasLoaded}
           label="Available On Shelf"
           value={stats.availableCopies}
           caption="Ready for loan or browsing"
         />
         <KpiCard
+          loading={!hasLoaded}
           label="Active Loans"
           value={stats.loanedCopies}
           caption="Checked out to readers"
         />
         <KpiCard
+          loading={!hasLoaded}
           label="Exceptions & Wear"
           value={stats.exceptionsCount}
           caption="Damaged, lost, or withdrawn"

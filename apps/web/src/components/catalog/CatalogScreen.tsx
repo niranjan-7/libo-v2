@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../api/client';
 import { BookWorkDto, OrgRole } from '@library/contracts';
@@ -38,6 +39,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm.trim());
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [statusFilter, setStatusFilter] = useState<'all' | 'available'>('all');
   const [sortOption, setSortOption] = useState<'relevance' | 'title' | 'year'>('relevance');
@@ -51,7 +53,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
         currentOrg.organization.organizationId,
         currentLibrary.libraryId,
         {
-          search: searchTerm || undefined,
+          search: debouncedSearch || undefined,
           category: selectedCategory !== 'All' ? selectedCategory : undefined,
           status: statusFilter !== 'all' ? statusFilter : undefined,
           sort: sortOption,
@@ -65,7 +67,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
     } finally {
       setLoading(false);
     }
-  }, [currentOrg, currentLibrary, searchTerm, selectedCategory, statusFilter, sortOption, showToast]);
+  }, [currentOrg, currentLibrary, debouncedSearch, selectedCategory, statusFilter, sortOption, showToast]);
 
   useEffect(() => {
     fetchCatalog();
