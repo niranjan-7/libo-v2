@@ -19,10 +19,15 @@ import {
   RackDetailResponse,
   InventoryStatsResponse,
   OrgRole,
+  BookLookupResult,
+  CatalogImportResponse,
+  CoverRefreshResponse,
 } from '@library/contracts';
 import { CatalogService } from './catalog.service';
+import { CatalogImportService } from './catalog-import.service';
 import { isDemoSeedEnabled } from '../../config/env.validation';
-import { CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/catalog.dto';
+import { BookLookupDto, CatalogImportDto, CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/catalog.dto';
+import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
@@ -34,8 +39,47 @@ import { RequireLibraryStaff } from '../../common/decorators/require-library-sta
 export class CatalogController {
   constructor(
     private readonly catalogService: CatalogService,
+    private readonly catalogImportService: CatalogImportService,
     private readonly configService: ConfigService,
   ) {}
+
+  /**
+   * Book details for up to 50 ISBNs from Open Library, to fill in an import before it is saved.
+   * Declared before catalog/:bookId so "lookup" is not read as a book id.
+   */
+  @Post('catalog/lookup')
+  @HttpCode(HttpStatus.OK)
+  @RequireLibraryStaff()
+  async lookupIsbns(@Param('orgId') orgId: string, @Body() dto: BookLookupDto): Promise<BookLookupResult[]> {
+    return this.catalogImportService.lookupIsbns(orgId, dto.isbns);
+  }
+
+  /**
+   * Adds up to 500 books with their copies. Each row succeeds or fails on its own;
+   * a row whose ISBN is already in the catalog only adds copies.
+   */
+  @Post('catalog/import')
+  @HttpCode(HttpStatus.OK)
+  @RequireLibraryStaff()
+  async importBooks(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CatalogImportDto,
+  ): Promise<CatalogImportResponse> {
+    return this.catalogImportService.importBooks(orgId, libraryId, user.userId, dto);
+  }
+
+  /** Looks for covers of up to 20 of this library's books that have none yet. */
+  @Post('catalog/covers/refresh')
+  @HttpCode(HttpStatus.OK)
+  @RequireLibraryStaff()
+  async refreshCovers(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+  ): Promise<CoverRefreshResponse> {
+    return this.catalogImportService.refreshCovers(orgId, libraryId);
+  }
 
   /**
    * Search and filter the library catalog

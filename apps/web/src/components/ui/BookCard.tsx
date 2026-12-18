@@ -2,6 +2,7 @@ import React from 'react';
 import { StatusBadge } from './Pill';
 import { Button } from './Button';
 import { ArrowUpRight } from 'lucide-react';
+import { CoverImage } from './CoverImage';
 
 export interface BookItem {
   id?: string | number;
@@ -13,6 +14,7 @@ export interface BookItem {
   copies: number;
   rating: string | number;
   isbn?: string;
+  coverUrl?: string;
 }
 
 export interface BookCardProps {
@@ -48,6 +50,7 @@ export const BookCard: React.FC<BookCardProps> = ({
         <strong>{book.title}</strong>
         <span className="cover-author">{book.author}</span>
         <i className="cover-orbit" aria-hidden="true" />
+        <CoverImage src={book.coverUrl} title={book.title} />
       </div>
 
       {/* Book Information */}

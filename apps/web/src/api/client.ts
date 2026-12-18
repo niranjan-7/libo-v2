@@ -66,6 +66,10 @@ import {
   UpdateMemberAccessRequest,
   LibraryCardDto,
   LibraryCardLookupDto,
+  BookLookupResult,
+  CatalogImportRequest,
+  CatalogImportResponse,
+  CoverRefreshResponse,
 } from '@library/contracts';
 
 import { ApiError, MESSAGES, resilientFetch } from './network';
@@ -103,7 +107,10 @@ export function withSignal<T>(signal: AbortSignal | undefined, call: () => Promi
   }
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+/** Calls that do slow work on the server (Open Library lookups, imports, reports) get longer than the usual 15 s. */
+const SLOW_CALL_TIMEOUT_MS = 120_000;
+
+async function request<T>(endpoint: string, options: RequestInit = {}, timing: { timeoutMs?: number } = {}): Promise<T> {
   const signal = options.signal ?? pendingSignal;
   pendingSignal = undefined;
   const headers: Record<string, string> = {
@@ -112,12 +119,16 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     ...(options.headers as Record<string, string>),
   };
 
-  const response = await resilientFetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    signal,
-    headers,
-    credentials: 'include',
-  });
+  const response = await resilientFetch(
+    `${API_BASE}${endpoint}`,
+    {
+      ...options,
+      signal,
+      headers,
+      credentials: 'include',
+    },
+    timing.timeoutMs ? { timeoutMs: timing.timeoutMs } : undefined,
+  );
 
   const contentType = response.headers.get('content-type');
   const isJson = contentType && contentType.includes('application/json');
@@ -249,6 +260,67 @@ export const api = {
       return request(`/organizations/${orgId}/libraries/${libraryId}/catalog/seed`, {
         method: 'POST',
       });
+    },
+    /** Book details from Open Library for up to 50 ISBNs (staff only). */
+    lookupIsbns: async (orgId: string, libraryId: string, isbns: string[]): Promise<BookLookupResult[]> => {
+      return request(
+        `/organizations/${orgId}/libraries/${libraryId}/catalog/lookup`,
+        { method: 'POST', body: JSON.stringify({ isbns }) },
+        { timeoutMs: SLOW_CALL_TIMEOUT_MS },
+      );
+    },
+    importBooks: async (orgId: string, libraryId: string, body: CatalogImportRequest): Promise<CatalogImportResponse> => {
+      return request(
+        `/organizations/${orgId}/libraries/${libraryId}/catalog/import`,
+        { method: 'POST', body: JSON.stringify(body) },
+        { timeoutMs: SLOW_CALL_TIMEOUT_MS },
+      );
+    },
+    refreshCovers: async (orgId: string, libraryId: string): Promise<CoverRefreshResponse> => {
+      return request(
+        `/organizations/${orgId}/libraries/${libraryId}/catalog/covers/refresh`,
+        { method: 'POST' },
+        { timeoutMs: SLOW_CALL_TIMEOUT_MS },
+      );
+    },
+  },
+  reports: {
+    /** Downloads a CSV report and saves it with the name the API gives it. */
+    download: async (
+      orgId: string,
+      libraryId: string,
+      kind: 'loans' | 'fines' | 'inventory' | 'members',
+      range: { from?: string; to?: string } = {},
+    ): Promise<string> => {
+      const q = new URLSearchParams();
+      if (range.from) q.set('from', range.from);
+      if (range.to) q.set('to', range.to);
+      const qs = q.toString() ? `?${q}` : '';
+      const response = await resilientFetch(
+        `${API_BASE}/organizations/${orgId}/libraries/${libraryId}/reports/${kind}.csv${qs}`,
+        { headers: API_REQUEST_HEADERS, credentials: 'include' },
+        { timeoutMs: SLOW_CALL_TIMEOUT_MS },
+      );
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        const message = Array.isArray(data?.message) ? data.message.join(', ') : data?.message;
+        const fallback =
+          response.status >= 500
+            ? MESSAGES.serverDown(response.status)
+            : `The report couldn't be downloaded (${response.status}).`;
+        throw new ApiError(message || fallback, 'http', response.status);
+      }
+      const filename =
+        response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? `${kind}.csv`;
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return filename;
     },
   },
   inventory: {
