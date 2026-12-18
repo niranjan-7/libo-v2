@@ -9,6 +9,7 @@ import { StatusBadge } from '../../ui/Pill';
 import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
 import { LoanFilter, useLoans } from './queries';
+import { readerLabel } from './readerLabel';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -77,7 +78,8 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
           {loans.map((loan) => {
             const dueDate = new Date(loan.dueAt);
             const isOverdue = loan.isOverdue || dueDate.getTime() < Date.now();
-            const isActive = loan.status === LoanStatus.ACTIVE;
+            // Still out: the daily sweep marks late loans OVERDUE, and those still need a Return button.
+            const isActive = loan.status === LoanStatus.ACTIVE || loan.status === LoanStatus.OVERDUE;
             return (
               <tr key={loan.loanId} style={{ borderBottom: '1px solid var(--border)' }}>
                 <td style={td}>
@@ -87,7 +89,9 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
                 <td style={td}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <User size={14} color="var(--muted)" />
-                    <span style={{ fontFamily: 'monospace', fontSize: '12px' }}>{loan.readerUserId.slice(0, 8)}...</span>
+                    <span style={{ fontWeight: 600 }} title={loan.readerUserId}>
+                      {readerLabel(loan)}
+                    </span>
                   </div>
                 </td>
                 <td style={td}>

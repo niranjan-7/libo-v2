@@ -927,7 +927,7 @@ export class FloorPlanService {
         r.code as "rackCode",
         r.name as "rackName",
         COALESCE(SUM(CASE WHEN ln.loan_id IS NOT NULL THEN 1 ELSE 0 END), 0)::int as "totalLoans",
-        COALESCE(SUM(CASE WHEN ln.status = 'ACTIVE' THEN 1 ELSE 0 END), 0)::int as "activeLoans",
+        COALESCE(SUM(CASE WHEN ln.status IN ('ACTIVE', 'OVERDUE') THEN 1 ELSE 0 END), 0)::int as "activeLoans",
         COUNT(DISTINCT bc.copy_id)::int as "totalCopies"
       FROM "locations" r
       LEFT JOIN "locations" shelf ON shelf.parent_location_id = r.location_id AND shelf.location_type = 'SHELF'

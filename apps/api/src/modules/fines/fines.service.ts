@@ -113,6 +113,7 @@ export class FinesService {
       LEFT JOIN "book_copies" c ON c.copy_id = l.copy_id
       LEFT JOIN "book_editions" e ON e.edition_id = c.edition_id
       LEFT JOIN "books" b ON b.book_id = e.book_id
+      LEFT JOIN "reader_profiles" rp ON rp.user_id = f.reader_user_id
       WHERE ${where.join(' AND ')}
     `;
 
@@ -132,7 +133,8 @@ export class FinesService {
         f.*,
         b.title as "bookTitle",
         c.barcode,
-        e.edition_label as "editionLabel"
+        e.edition_label as "editionLabel",
+        rp.display_name as "readerName"
       ${baseSql}
       ORDER BY (f.status = 'UNPAID') DESC, f.created_at DESC
       LIMIT $${pIdx} OFFSET $${pIdx + 1}
@@ -144,6 +146,7 @@ export class FinesService {
       fineId: r.fine_id,
       libraryId: r.library_id,
       readerUserId: r.reader_user_id,
+      readerName: r.readerName || undefined,
       loanId: r.loan_id,
       bookTitle: r.bookTitle || undefined,
       barcode: r.barcode || undefined,
@@ -606,12 +609,14 @@ export class FinesService {
       `SELECT
         f.*,
         b.title as "bookTitle",
-        c.barcode
+        c.barcode,
+        rp.display_name as "readerName"
        FROM "fines" f
        LEFT JOIN "loans" l ON l.loan_id = f.loan_id
        LEFT JOIN "book_copies" c ON c.copy_id = l.copy_id
        LEFT JOIN "book_editions" e ON e.edition_id = c.edition_id
        LEFT JOIN "books" b ON b.book_id = e.book_id
+       LEFT JOIN "reader_profiles" rp ON rp.user_id = f.reader_user_id
        WHERE f.fine_id = $1 AND f.library_id = $2`,
       [fineId, libraryId],
     );
@@ -625,6 +630,7 @@ export class FinesService {
       fineId: r.fine_id,
       libraryId: r.library_id,
       readerUserId: r.reader_user_id,
+      readerName: r.readerName || undefined,
       loanId: r.loan_id,
       bookTitle: r.bookTitle || undefined,
       barcode: r.barcode || undefined,

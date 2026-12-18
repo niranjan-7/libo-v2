@@ -1278,7 +1278,14 @@ export class CirculationService {
       pIdx++;
     }
 
-    if (status) {
+    // The daily sweep moves late loans from ACTIVE to OVERDUE, so the filters follow what the desk means:
+    // ACTIVE is every loan still out (overdue included) and OVERDUE is every loan past its due date,
+    // whether or not the sweep has run yet. These match getCirculationStats.
+    if (status === LoanStatus.ACTIVE) {
+      where.push(`l.status IN ('ACTIVE', 'OVERDUE')`);
+    } else if (status === LoanStatus.OVERDUE) {
+      where.push(`(l.status = 'OVERDUE' OR (l.status = 'ACTIVE' AND l.due_at < NOW()))`);
+    } else if (status) {
       params.push(status);
       where.push(`l.status = $${pIdx}`);
       pIdx++;
@@ -1298,6 +1305,7 @@ export class CirculationService {
       JOIN "book_copies" c ON c.copy_id = l.copy_id
       JOIN "book_editions" e ON e.edition_id = c.edition_id
       JOIN "books" b ON b.book_id = e.book_id
+      LEFT JOIN "reader_profiles" rp ON rp.user_id = l.reader_user_id
       WHERE ${where.join(' AND ')}
     `;
 
@@ -1311,6 +1319,7 @@ export class CirculationService {
         e.edition_label as "editionLabel",
         e.format,
         b.title as "bookTitle",
+        rp.display_name as "readerName",
         (
           SELECT a.name FROM "authors" a
           JOIN "book_authors" ba ON ba.author_id = a.author_id
@@ -1318,7 +1327,7 @@ export class CirculationService {
           LIMIT 1
         ) as "authorName"
       ${baseSql}
-      ORDER BY (l.status = 'ACTIVE') DESC, l.due_at ASC
+      ORDER BY (l.status IN ('ACTIVE', 'OVERDUE')) DESC, l.due_at ASC
       LIMIT $${pIdx} OFFSET $${pIdx + 1}
     `;
 
@@ -1342,7 +1351,9 @@ export class CirculationService {
       returnedAt: r.returned_at ? new Date(r.returned_at).toISOString() : null,
       status: r.status as LoanStatus,
       extensionCount: r.extension_count,
-      isOverdue: r.status === LoanStatus.ACTIVE && new Date(r.due_at).getTime() < now,
+      readerName: r.readerName || undefined,
+      isOverdue:
+        r.status === LoanStatus.OVERDUE || (r.status === LoanStatus.ACTIVE && new Date(r.due_at).getTime() < now),
     }));
 
     return { items, total };
@@ -1386,6 +1397,7 @@ export class CirculationService {
       JOIN "book_editions" e ON e.edition_id = r.edition_id
       JOIN "books" b ON b.book_id = e.book_id
       LEFT JOIN "book_copies" c ON c.copy_id = r.assigned_copy_id
+      LEFT JOIN "reader_profiles" rp ON rp.user_id = r.reader_user_id
       WHERE ${where.join(' AND ')}
     `;
 
@@ -1398,6 +1410,7 @@ export class CirculationService {
         e.edition_label as "editionLabel",
         b.title as "bookTitle",
         c.barcode as "assignedBarcode",
+        rp.display_name as "readerName",
         (
           SELECT a.name FROM "authors" a
           JOIN "book_authors" ba ON ba.author_id = a.author_id
@@ -1416,6 +1429,7 @@ export class CirculationService {
       reservationId: r.reservation_id,
       libraryId: r.library_id,
       readerUserId: r.reader_user_id,
+      readerName: r.readerName || undefined,
       editionId: r.edition_id,
       bookTitle: r.bookTitle,
       authorName: r.authorName,
@@ -1445,8 +1459,10 @@ export class CirculationService {
 
     const loansRes = await tenantDs.query(
       `SELECT
-        COUNT(*) FILTER (WHERE status = 'ACTIVE') as "activeLoansCount",
-        COUNT(*) FILTER (WHERE status = 'ACTIVE' AND due_at < NOW()) as "overdueLoansCount"
+        COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'OVERDUE')) as "activeLoansCount",
+        COUNT(*) FILTER (
+          WHERE status = 'OVERDUE' OR (status = 'ACTIVE' AND due_at < NOW())
+        ) as "overdueLoansCount"
        FROM "loans"
        WHERE library_id = $1`,
       [libraryId],
@@ -1487,6 +1503,7 @@ export class CirculationService {
     };
   }> {
     const policy = await this.getCirculationPolicy(organizationId, libraryId);
+    // ACTIVE covers loans the daily sweep has already marked OVERDUE (see getLoans).
     const { items: activeLoans } = await this.getLoans(organizationId, libraryId, {
       readerUserId,
       status: LoanStatus.ACTIVE,

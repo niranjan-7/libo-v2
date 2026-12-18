@@ -1,0 +1,4 @@
+/** What the desk shows for a reader: their name, or a short form of their ID when the API has no profile name. */
+export function readerLabel(item: { readerUserId: string; readerName?: string }): string {
+  return item.readerName?.trim() || `${item.readerUserId.slice(0, 8)}…`;
+}
