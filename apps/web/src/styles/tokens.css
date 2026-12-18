@@ -1794,3 +1794,114 @@ body.dark .blueprint-canvas-bg {
   0%, 100% { border-color: rgba(255, 255, 255, 0.9); }
   50% { border-color: color-mix(in srgb, var(--accent) 70%, #fff); }
 }
+
+/* ============================================================
+   Copy barcode labels
+   ============================================================ */
+.label-print-options {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .label-print-options {
+    grid-template-columns: 1fr;
+  }
+}
+.label-print-hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+.label-preview {
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+.label-sheet {
+  box-sizing: border-box;
+  overflow: hidden;
+  display: grid;
+  align-content: start;
+  background: #fff;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.label-preview .copy-label:not(.empty) {
+  outline: 0.4mm dashed #cbd5e1;
+}
+.label-preview .copy-label.empty {
+  outline: 0.4mm dashed #eef2f7;
+}
+.copy-label {
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 2mm 4mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1mm;
+}
+.copy-label-meta,
+.copy-label-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2mm;
+  min-width: 0;
+}
+.copy-label-title {
+  font-size: 2.8mm;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.copy-label-library,
+.copy-label-location {
+  font-size: 2.3mm;
+  color: #333;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.copy-label-code {
+  font-family: 'Courier New', monospace;
+  font-size: 3.2mm;
+  font-weight: 700;
+  letter-spacing: 0.3mm;
+}
+.barcode-unsupported {
+  font-size: 2.6mm;
+  color: #b91c1c;
+}
+.label-print-root {
+  display: none;
+}
+
+/* While labels print, only the label sheets show, one sheet per page. */
+@media print {
+  body.printing-labels > *:not(.label-print-root) {
+    display: none !important;
+  }
+  body.printing-labels .label-print-root {
+    display: block;
+  }
+  body.printing-labels .label-print-root,
+  body.printing-labels .label-print-root * {
+    visibility: visible;
+  }
+  body.printing-labels .label-sheet {
+    /* Content height only, so rounding never spills a sheet onto an extra page. */
+    height: auto !important;
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body.printing-labels .label-sheet:last-child {
+    break-after: auto;
+  }
+}
