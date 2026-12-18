@@ -18,7 +18,10 @@ import {
   CirculationDeskStatsResponse,
   OrgRole,
 } from '@library/contracts';
-import { CirculationService } from './circulation.service';
+import { CirculationPolicyService } from './circulation-policy.service';
+import { LoansService } from './loans.service';
+import { ReservationsService } from './reservations.service';
+import { CirculationOverviewService } from './circulation-overview.service';
 import {
   CheckoutDto,
   ReturnDto,
@@ -39,7 +42,12 @@ import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-
 @Controller('organizations/:orgId/libraries/:libraryId/circulation')
 @UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class CirculationController {
-  constructor(private readonly circulationService: CirculationService) {}
+  constructor(
+    private readonly policyService: CirculationPolicyService,
+    private readonly loansService: LoansService,
+    private readonly reservationsService: ReservationsService,
+    private readonly overviewService: CirculationOverviewService,
+  ) {}
 
   /**
    * Walk-in or reservation checkout
@@ -52,7 +60,7 @@ export class CirculationController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CheckoutDto,
   ): Promise<LoanDto> {
-    return this.circulationService.checkout(orgId, libraryId, user.userId, dto);
+    return this.loansService.checkout(orgId, libraryId, user.userId, dto);
   }
 
   /**
@@ -66,7 +74,7 @@ export class CirculationController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ReturnDto,
   ) {
-    return this.circulationService.returnCopy(orgId, libraryId, user.userId, dto);
+    return this.loansService.returnCopy(orgId, libraryId, user.userId, dto);
   }
 
   /**
@@ -84,7 +92,7 @@ export class CirculationController {
     if (dto.readerUserId && dto.readerUserId !== user.userId && !access.isStaff) {
       throw new ForbiddenException('Access denied: You can only place holds for yourself');
     }
-    return this.circulationService.createReservation(orgId, libraryId, user.userId, dto);
+    return this.reservationsService.createReservation(orgId, libraryId, user.userId, dto);
   }
 
   /**
@@ -99,7 +107,7 @@ export class CirculationController {
     @Param('reservationId') reservationId: string,
     @Body() dto: ReadyForPickupDto,
   ): Promise<ReservationDto> {
-    return this.circulationService.markReadyForPickup(
+    return this.reservationsService.markReadyForPickup(
       orgId,
       libraryId,
       user.userId,
@@ -119,7 +127,7 @@ export class CirculationController {
     @Param('reservationId') reservationId: string,
     @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<ReservationDto> {
-    return this.circulationService.cancelReservation(
+    return this.reservationsService.cancelReservation(
       orgId,
       libraryId,
       user.userId,
@@ -138,7 +146,7 @@ export class CirculationController {
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
   ): Promise<{ expiredCount: number; reassignedCount: number }> {
-    return this.circulationService.processExpiries(orgId, libraryId);
+    return this.reservationsService.processExpiries(orgId, libraryId);
   }
 
   /**
@@ -152,7 +160,7 @@ export class CirculationController {
     @Param('loanId') loanId: string,
     @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<LoanDto> {
-    return this.circulationService.extendLoan(
+    return this.loansService.extendLoan(
       orgId,
       libraryId,
       user.userId,
@@ -174,7 +182,7 @@ export class CirculationController {
   ): Promise<{ items: LoanDto[]; total: number }> {
     // Readers only ever see their own loans; staff may query any reader.
     const effectiveQuery = access.isStaff ? query : { ...query, readerUserId: user.userId };
-    return this.circulationService.getLoans(orgId, libraryId, effectiveQuery);
+    return this.loansService.getLoans(orgId, libraryId, effectiveQuery);
   }
 
   /**
@@ -190,7 +198,7 @@ export class CirculationController {
   ): Promise<{ items: ReservationDto[]; total: number }> {
     // Readers only ever see their own reservations; staff may query any reader.
     const effectiveQuery = access.isStaff ? query : { ...query, readerUserId: user.userId };
-    return this.circulationService.getReservations(orgId, libraryId, effectiveQuery);
+    return this.reservationsService.getReservations(orgId, libraryId, effectiveQuery);
   }
 
   /**
@@ -201,7 +209,7 @@ export class CirculationController {
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
   ): Promise<CirculationPolicyDto> {
-    return this.circulationService.getCirculationPolicy(orgId, libraryId);
+    return this.policyService.getCirculationPolicy(orgId, libraryId);
   }
 
   /**
@@ -215,7 +223,7 @@ export class CirculationController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: UpdateCirculationPolicyDto,
   ): Promise<CirculationPolicyDto> {
-    return this.circulationService.updateCirculationPolicy(orgId, libraryId, user.userId, dto);
+    return this.policyService.updateCirculationPolicy(orgId, libraryId, user.userId, dto);
   }
 
   /**
@@ -227,7 +235,7 @@ export class CirculationController {
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
   ): Promise<CirculationDeskStatsResponse> {
-    return this.circulationService.getCirculationStats(orgId, libraryId);
+    return this.overviewService.getCirculationStats(orgId, libraryId);
   }
 
   /**
@@ -239,6 +247,6 @@ export class CirculationController {
     @Param('libraryId') libraryId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.circulationService.getReaderCirculation(orgId, libraryId, user.userId);
+    return this.overviewService.getReaderCirculation(orgId, libraryId, user.userId);
   }
 }

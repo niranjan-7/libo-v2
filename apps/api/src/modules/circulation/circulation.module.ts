@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { OrgMembershipEntity } from '../../database/control-plane/entities/org-membership.entity';
 import { CirculationController } from './circulation.controller';
-import { CirculationService } from './circulation.service';
+import { CirculationPolicyService } from './circulation-policy.service';
+import { LoansService } from './loans.service';
+import { ReservationsService } from './reservations.service';
+import { CirculationOverviewService } from './circulation-overview.service';
 import { TenantConnectionModule } from '../tenant-connection/tenant-connection.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AuditModule } from '../audit/audit.module';
@@ -16,7 +19,18 @@ import { OrgRoleGuard } from '../../common/guards/org-role.guard';
     AuditModule,
   ],
   controllers: [CirculationController],
-  providers: [CirculationService, OrgRoleGuard],
-  exports: [CirculationService],
+  providers: [
+    CirculationPolicyService,
+    LoansService,
+    ReservationsService,
+    CirculationOverviewService,
+    OrgRoleGuard,
+  ],
+  exports: [
+    CirculationPolicyService,
+    LoansService,
+    ReservationsService,
+    CirculationOverviewService,
+  ],
 })
 export class CirculationModule {}
