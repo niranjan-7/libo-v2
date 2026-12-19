@@ -72,6 +72,8 @@ import {
   CatalogImportRequest,
   CatalogImportResponse,
   CoverRefreshResponse,
+  ErrorEventSummaryDto,
+  ErrorEventDetailDto,
 } from '@library/contracts';
 
 import { ApiError, MESSAGES, resilientFetch } from './network';
@@ -169,6 +171,21 @@ export const api = {
     },
     getMe: async (): Promise<AuthResponse> => {
       return request<AuthResponse>('/auth/me');
+    },
+  },
+  errors: {
+    list: async (orgId: string, status: 'open' | 'resolved' | 'all' = 'open'): Promise<{ items: ErrorEventSummaryDto[] }> => {
+      return request(`/organizations/${orgId}/errors?status=${status}`);
+    },
+    get: async (orgId: string, errorId: string): Promise<ErrorEventDetailDto> => {
+      return request(`/organizations/${orgId}/errors/${errorId}`);
+    },
+    resolve: async (orgId: string, errorId: string): Promise<ErrorEventDetailDto> => {
+      return request(`/organizations/${orgId}/errors/${errorId}/resolve`, { method: 'POST' });
+    },
+    /** Makes the API fail on purpose (answers 500), to check that monitoring works. */
+    sendTestError: async (orgId: string): Promise<void> => {
+      await request(`/organizations/${orgId}/errors/test`, { method: 'POST' }).catch(() => undefined);
     },
   },
   organizations: {

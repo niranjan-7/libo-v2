@@ -1003,3 +1003,44 @@ export interface LibraryCardLookupDto {
   wallet: { balance: number; currencyCode: string };
   outstandingFines: number;
 }
+
+// ==========================================
+// Error monitoring
+// ==========================================
+
+export type ErrorSource = 'API' | 'WEB';
+
+/** One group of identical errors, as listed on the admin page. */
+export interface ErrorEventSummaryDto {
+  errorId: string;
+  source: ErrorSource;
+  name: string;
+  message: string;
+  /** API: route pattern with method ("GET /organizations/:orgId/..."); web: page path with ids replaced. */
+  route: string | null;
+  libraryId: string | null;
+  release: string | null;
+  count: number;
+  firstSeen: string;
+  lastSeen: string;
+  resolvedAt: string | null;
+}
+
+export interface ErrorEventDetailDto extends ErrorEventSummaryDto {
+  stack: string | null;
+  statusCode: number | null;
+  resolvedByUserId: string | null;
+}
+
+/** What the web app sends when it catches a crash. */
+export interface ClientErrorReport {
+  kind: 'error' | 'unhandledrejection' | 'react';
+  name?: string;
+  message: string;
+  stack?: string;
+  /** The page path, e.g. /l/<id>/catalog. */
+  path?: string;
+  release?: string;
+  organizationId?: string;
+  libraryId?: string;
+}

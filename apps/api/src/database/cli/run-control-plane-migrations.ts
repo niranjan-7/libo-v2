@@ -11,6 +11,7 @@ import { LibraryDirectoryEntity } from '../control-plane/entities/library-direct
 import { InitialControlPlane1700000000000 } from '../control-plane/migrations/1700000000000-InitialControlPlane';
 import { AddUserDisplayName1700000000002 } from '../control-plane/migrations/1700000000002-AddUserDisplayName';
 import { CreateLibrariesDirectory1700000000003 } from '../control-plane/migrations/1700000000003-CreateLibrariesDirectory';
+import { CreateErrorEvents1700000000004 } from '../control-plane/migrations/1700000000004-CreateErrorEvents';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../../../.env') });
 
@@ -36,6 +37,7 @@ async function run() {
       InitialControlPlane1700000000000,
       AddUserDisplayName1700000000002,
       CreateLibrariesDirectory1700000000003,
+      CreateErrorEvents1700000000004,
     ],
     synchronize: false,
     logging: true,
