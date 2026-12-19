@@ -22,6 +22,7 @@ import { FloorPlanModule } from './modules/floor-plan/floor-plan.module';
 import { LibrariesModule } from './modules/libraries/libraries.module';
 import { LibraryCardModule } from './modules/library-card/library-card.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { ErrorEventsModule } from './modules/error-events/error-events.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -55,6 +56,7 @@ import { AppController } from './app.controller';
     FloorPlanModule,
     LibraryCardModule,
     ReportsModule,
+    ErrorEventsModule,
     HealthModule,
   ],
   controllers: [AppController],

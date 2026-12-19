@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { PageSkeleton } from '../ui/StateIndicators';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { preloadScreens } from '../../lib/lazyScreens';
 import { Outlet, matchPath, useLocation, useSearchParams } from 'react-router-dom';
 import { CreateOrgModal } from '../CreateOrgModal';
@@ -79,9 +80,11 @@ export const AppShell: React.FC = () => {
             {/* Re-keyed per path so the enter animation plays on every navigation. */}
             <div className="tab-content-enter" key={location.pathname}>
               {/* Each screen's code downloads when first opened; show the page outline meanwhile. */}
-              <Suspense fallback={<PageSkeleton />}>
-                <Outlet />
-              </Suspense>
+              <ErrorBoundary key={location.pathname}>
+                <Suspense fallback={<PageSkeleton />}>
+                  <Outlet />
+                </Suspense>
+              </ErrorBoundary>
             </div>
           </main>
         </div>

@@ -12,6 +12,7 @@ import {
 } from '@library/contracts';
 import { api } from '../api/client';
 import { ApiError, RECONNECTED_EVENT } from '../api/network';
+import { setErrorContext } from '../lib/errorReporter';
 
 interface AuthContextType {
   user: UserDto | null;
@@ -295,6 +296,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     currentOrg?.libraries.find((l) => l.libraryId === selectedLibId) ||
     currentOrg?.libraries[0] ||
     null;
+  // Crash reports say which organization and library were open.
+  setErrorContext({
+    organizationId: currentOrg?.organization.organizationId,
+    libraryId: currentLibrary?.libraryId,
+  });
 
   const currentRole = currentOrg?.role || null;
 

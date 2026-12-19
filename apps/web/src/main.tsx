@@ -4,6 +4,10 @@ import { App } from './App';
 // Inter is bundled with the app (no request to Google Fonts before text can render).
 import '@fontsource-variable/inter';
 import './styles/tokens.css';
+import { installErrorReporter } from './lib/errorReporter';
+
+// Browser crashes go to error monitoring (see the Organization Hub).
+installErrorReporter();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

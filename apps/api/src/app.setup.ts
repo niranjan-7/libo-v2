@@ -4,7 +4,8 @@ import { HttpAdapterHost } from '@nestjs/core';
 import helmet from 'helmet';
 import compression = require('compression');
 import cookieParser = require('cookie-parser');
-import { DatabaseUnavailableFilter } from './common/filters/database-unavailable.filter';
+import { ErrorReportingFilter } from './common/filters/error-reporting.filter';
+import { ErrorEventsService } from './modules/error-events/error-events.service';
 import { slowRequestLogger } from './common/slow-request.logger';
 
 export const SWAGGER_PATH = 'api/docs';
@@ -50,8 +51,15 @@ export function configureApp(app: INestApplication): void {
     credentials: true,
   });
 
-  // A slow or unreachable database answers 503 with a plain message instead of a generic 500.
-  app.useGlobalFilters(new DatabaseUnavailableFilter(app.get(HttpAdapterHost).httpAdapter));
+  // Every 5xx is recorded in error monitoring; a slow or unreachable database still
+  // answers 503 with a plain message instead of a generic 500.
+  let errorEvents: ErrorEventsService | undefined;
+  try {
+    errorEvents = app.get(ErrorEventsService, { strict: false });
+  } catch {
+    errorEvents = undefined; // apps built without the module (some tests) just don't record
+  }
+  app.useGlobalFilters(new ErrorReportingFilter(app.get(HttpAdapterHost).httpAdapter, errorEvents));
 
   app.useGlobalPipes(
     new ValidationPipe({
