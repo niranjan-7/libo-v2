@@ -11,6 +11,8 @@ import { HubSidebar, LibrarySidebar } from './Sidebars';
 import { TopBar } from './TopBar';
 import { NotificationsDrawer, useNotifications } from './NotificationsDrawer';
 import { ShellActions, ShellProvider } from './ShellContext';
+import { titleForPath } from './navigation';
+import { useAuth } from '../../context/AuthContext';
 
 /** Signed-in layout: sidebar (library or hub), top bar, page outlet, shared dialogs. */
 export const AppShell: React.FC = () => {
@@ -36,6 +38,13 @@ export const AppShell: React.FC = () => {
     next.delete('invite');
     setSearchParams(next, { replace: true });
   }, [inviteToken, searchParams, setSearchParams]);
+
+  // The browser tab names the page and, inside a library, the library.
+  const { currentLibrary } = useAuth();
+  const libraryName = libraryId && currentLibrary?.libraryId === libraryId ? currentLibrary.name : null;
+  useEffect(() => {
+    document.title = [titleForPath(location.pathname), libraryName ?? 'Library Platform'].join(' · ');
+  }, [location.pathname, libraryName]);
 
   // Close the mobile menu whenever the page changes.
   useEffect(() => setIsMobileOpen(false), [location.pathname]);

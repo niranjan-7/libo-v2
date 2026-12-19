@@ -4,6 +4,8 @@ import { DataSource } from 'typeorm';
 import { TenantDatabaseRegistryService } from '../control-plane/tenant-database-registry.service';
 import { TENANT_MIGRATIONS } from '../../database/tenant/migrations';
 import { poolOptions, poolSize } from '../../database/pool-options';
+// DATE columns arrive as 'YYYY-MM-DD' text, never shifted by the server's time zone.
+import '../../database/pg-date-parser';
 
 @Injectable()
 export class TenantConnectionService implements OnApplicationShutdown {

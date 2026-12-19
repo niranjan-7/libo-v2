@@ -39,6 +39,7 @@ import {
   X,
   Compass,
 } from 'lucide-react';
+import { formatDate } from '../../lib/dates';
 
 interface FloorPlanEditorProps {
   orgId: string;
@@ -1197,7 +1198,7 @@ export const FloorPlanEditor: React.FC<FloorPlanEditorProps> = ({
                         {isCurrentDraft && <Chip active>Active Draft</Chip>}
                       </div>
                       <span style={{ display: 'block', fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
-                        Created: {new Date(ver.createdAt).toLocaleDateString()} &bull; {elCount} elements
+                        Created: {formatDate(ver.createdAt)} &bull; {elCount} elements
                       </span>
                     </div>
 

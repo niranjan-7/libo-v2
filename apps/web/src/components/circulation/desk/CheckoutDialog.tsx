@@ -8,6 +8,7 @@ import { useToast } from '../../ui/Toast';
 import { CameraScanButton } from '../../scanner/CameraScanner';
 import { CardScanForm, useCardLookup } from '../CardLookupPanel';
 import { useDeskIds, useRefreshDesk } from './queries';
+import { formatDate } from '../../../lib/dates';
 
 /** What the checkout dialog opens with (e.g. from a card scan or a ready hold). */
 export interface CheckoutPrefill {
@@ -46,7 +47,7 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
         reservationId: reservationId.trim() || undefined,
       }),
     onSuccess: (loan) => {
-      showToast(`Book "${loan.bookTitle}" checked out! Due on ${new Date(loan.dueAt).toLocaleDateString()}`, 'success');
+      showToast(`Book "${loan.bookTitle}" checked out! Due on ${formatDate(loan.dueAt)}`, 'success');
       onClose();
       refresh();
     },

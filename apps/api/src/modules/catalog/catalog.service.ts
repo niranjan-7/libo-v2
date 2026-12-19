@@ -280,7 +280,7 @@ export class CatalogService {
       editionLabel: e.editionLabel,
       format: e.format,
       language: e.language,
-      publicationDate: e.publicationDate ? new Date(e.publicationDate).toISOString().slice(0, 10) : undefined,
+      publicationDate: e.publicationDate ?? undefined, // 'YYYY-MM-DD' (see pg-date-parser)
       replacementCost: parseFloat(e.replacementCost),
       copies: copiesByEdition[e.editionId] || [],
     }));

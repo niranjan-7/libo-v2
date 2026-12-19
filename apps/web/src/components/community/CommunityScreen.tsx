@@ -34,6 +34,7 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
+import { formatDate } from '../../lib/dates';
 
 interface CommunityScreenProps {
   onSelectBook?: (bookId: string) => void;
@@ -649,7 +650,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
                       {b.description}
                     </span>
                     <span style={{ fontSize: '10px', color: 'var(--accent)', fontWeight: 650, marginTop: '2px', display: 'block' }}>
-                      Earned {new Date(b.earnedAt).toLocaleDateString()}
+                      Earned {formatDate(b.earnedAt)}
                     </span>
                   </div>
                 </Card>

@@ -11,6 +11,7 @@ import { SectionStatus } from '../../ui/SectionStatus';
 import { useToast } from '../../ui/Toast';
 import { ReservationFilter, useDeskIds, useRefreshDesk, useReservations } from './queries';
 import { readerLabel } from './readerLabel';
+import { formatDate } from '../../../lib/dates';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -151,7 +152,7 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
                               </div>
                             )}
                             <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                              Requested {new Date(res.createdAt).toLocaleDateString()}
+                              Requested {formatDate(res.createdAt)}
                             </div>
                           </td>
                           <td style={{ ...td, textAlign: 'right' }}>

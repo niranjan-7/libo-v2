@@ -12,6 +12,7 @@ import {
   Check,
 } from 'lucide-react';
 import { ReviewStatus } from '@library/contracts';
+import { formatDate, formatTime } from '../../lib/dates';
 
 export interface ReviewItem {
   id: string;
@@ -180,7 +181,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           </h3>
           <div style={{ color: 'var(--muted)', fontSize: '11px' }}>
             By <strong style={{ color: 'var(--text-secondary)' }}>{review.author}</strong>
-            {review.createdAt && ` \u2022 ${new Date(review.createdAt).toLocaleDateString()}`}
+            {review.createdAt && ` \u2022 ${formatDate(review.createdAt)}`}
           </div>
         </div>
 
@@ -398,7 +399,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                     <strong style={{ fontSize: '11px', color: 'var(--text)' }}>{c.authorName}</strong>
                     <span style={{ fontSize: '10px', color: 'var(--muted)' }}>
-                      {new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatTime(c.createdAt)}
                     </span>
                   </div>
                   <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
