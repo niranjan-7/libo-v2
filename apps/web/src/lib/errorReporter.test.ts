@@ -51,18 +51,26 @@ describe('errorReporter', () => {
   });
 
   it('picks up uncaught errors and unhandled rejections until uninstalled', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
     const uninstall = installErrorReporter();
     window.dispatchEvent(new ErrorEvent('error', { error: new Error('uncaught'), message: 'uncaught' }));
     const rejection = new Event('unhandledrejection') as PromiseRejectionEvent;
     Object.assign(rejection, { reason: new Error('rejected') });
     window.dispatchEvent(rejection);
     uninstall();
-    window.dispatchEvent(new ErrorEvent('error', { error: new Error('after'), message: 'after' }));
 
     expect(sentBodies().map((b) => [b.kind, b.message])).toEqual([
       ['error', 'uncaught'],
       ['unhandledrejection', 'rejected'],
     ]);
+    // Every listener it added is removed again. (Firing a real error after uninstalling
+    // would reach the test runner's own handler and fail the run.)
+    const added = add.mock.calls.filter(([type]) => type === 'error' || type === 'unhandledrejection');
+    expect(added).toHaveLength(2);
+    for (const [type, listener] of added) expect(remove).toHaveBeenCalledWith(type, listener);
+    add.mockRestore();
+    remove.mockRestore();
   });
 
   it('never throws, even if sending fails', () => {
