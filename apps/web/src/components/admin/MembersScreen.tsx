@@ -29,6 +29,7 @@ import {
   UserX,
   UserCog,
 } from 'lucide-react';
+import { formatDate } from '../../lib/dates';
 
 interface MembersScreenProps {
   onOpenInviteModal?: () => void;
@@ -384,7 +385,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                           </span>
                         </td>
                         <td style={{ padding: '14px 16px', color: 'var(--muted)' }}>
-                          {new Date(req.createdAt).toLocaleDateString()}
+                          {formatDate(req.createdAt)}
                         </td>
                         <td style={{ padding: '14px 16px', textAlign: 'right' }}>
                           {isPending ? (
@@ -535,7 +536,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                           <StatusBadge status={m.status as any} />
                         </td>
                         <td style={{ padding: '14px 16px', color: 'var(--muted)' }}>
-                          {new Date(m.joinedAt).toLocaleDateString()}
+                          {formatDate(m.joinedAt)}
                         </td>
                         {(currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN) && (
                           <td style={{ padding: '14px 16px', textAlign: 'right' }}>
@@ -626,10 +627,10 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                           </span>
                         </td>
                         <td style={{ padding: '14px 16px', color: 'var(--muted)' }}>
-                          {new Date(inv.expiresAt).toLocaleDateString()}
+                          {formatDate(inv.expiresAt)}
                         </td>
                         <td style={{ padding: '14px 16px', color: 'var(--muted)' }}>
-                          {new Date(inv.createdAt).toLocaleDateString()}
+                          {formatDate(inv.createdAt)}
                         </td>
                       </tr>
                     );

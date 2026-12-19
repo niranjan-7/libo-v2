@@ -3,6 +3,7 @@ import { Card } from '../../ui/Card';
 import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
 import { useAuditLogs } from './queries';
+import { formatDate, formatTime } from '../../../lib/dates';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px', fontSize: '12px' };
@@ -34,8 +35,8 @@ export const AuditTab: React.FC = () => {
                   {items.map((log) => (
                     <tr key={log.auditId} style={{ borderBottom: '1px solid var(--border)' }}>
                       <td style={{ ...td, color: 'var(--muted)' }}>
-                        {new Date(log.createdAt).toLocaleDateString()}{' '}
-                        {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatDate(log.createdAt)}{' '}
+                        {formatTime(log.createdAt)}
                       </td>
                       <td style={{ padding: '12px 16px' }}>
                         <span

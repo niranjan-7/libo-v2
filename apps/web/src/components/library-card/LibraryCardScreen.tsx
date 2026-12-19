@@ -10,15 +10,13 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
+import { formatDate } from '../../lib/dates';
 
 /** SVG data URL of a QR code for the card number (SVG keeps it sharp when printed). */
 export async function cardQrDataUrl(cardNumber: string): Promise<string> {
   const svg = await QRCode.toString(cardNumber, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
-
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
 /** The visual card. Also what gets printed. */
 export const LibraryCardFace: React.FC<{ card: LibraryCardDto; qrSrc: string | null }> = ({ card, qrSrc }) => (

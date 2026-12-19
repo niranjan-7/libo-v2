@@ -218,6 +218,12 @@ describe('Catalog & Physical Location Integration Tests', () => {
       const edition = details.editions![0];
       expect(edition.copies?.length).toBe(3);
 
+      // A DATE comes back as the stored calendar day, whatever the server's time zone.
+      const [stored] = await (
+        await connectionService.getTenantConnection(testOrgId)
+      ).query(`SELECT "publication_date"::text AS d FROM "book_editions" WHERE "edition_id" = $1`, [edition.editionId]);
+      expect(edition.publicationDate ?? null).toBe(stored.d);
+
       const barcodes = edition.copies!.map((c) => c.barcode);
       expect(barcodes).toContain('CP-00142');
       expect(barcodes).toContain('CP-00143');

@@ -12,6 +12,7 @@ import {
 } from '@library/contracts';
 import { api } from '../api/client';
 import { ApiError, RECONNECTED_EVENT } from '../api/network';
+import { setDisplayTimeZone } from '../lib/dates';
 
 interface AuthContextType {
   user: UserDto | null;
@@ -295,6 +296,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     currentOrg?.libraries.find((l) => l.libraryId === selectedLibId) ||
     currentOrg?.libraries[0] ||
     null;
+  // Dates on every screen follow the open library's time zone. Set during render
+  // so the library's pages already format with it on their first render.
+  setDisplayTimeZone(currentLibrary?.timezone);
 
   const currentRole = currentOrg?.role || null;
 

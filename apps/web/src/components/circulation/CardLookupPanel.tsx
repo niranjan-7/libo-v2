@@ -7,6 +7,7 @@ import { Card } from '../ui/Card';
 import { StatusBadge } from '../ui/Pill';
 import { NoticeBox } from '../ui/Notice';
 import { CameraScanButton } from '../scanner/CameraScanner';
+import { formatShortDate } from '../../lib/dates';
 
 const money = (amount: number, currency: string) => {
   try {
@@ -15,7 +16,7 @@ const money = (amount: number, currency: string) => {
     return `${currency} ${amount.toFixed(2)}`;
   }
 };
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const shortDate = (iso: string) => formatShortDate(iso);
 
 /** Looks up a library card for this library. Shared by the desk panel and the checkout dialog. */
 export function useCardLookup(orgId?: string, libraryId?: string) {
