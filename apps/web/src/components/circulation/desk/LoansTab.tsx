@@ -10,6 +10,7 @@ import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
 import { LoanFilter, useLoans } from './queries';
 import { readerLabel } from './readerLabel';
+import { formatDate } from '../../../lib/dates';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -101,10 +102,10 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
                       color: isOverdue && isActive ? 'var(--status-danger-text)' : undefined,
                     }}
                   >
-                    {dueDate.toLocaleDateString()}
+                    {formatDate(dueDate)}
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--muted)' }}>
-                    Checked out {new Date(loan.checkedOutAt).toLocaleDateString()}
+                    Checked out {formatDate(loan.checkedOutAt)}
                   </div>
                 </td>
                 <td style={td}>

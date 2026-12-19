@@ -7,6 +7,7 @@ import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
 import { FineFilter, useFines } from './queries';
 import { readerLabel } from './readerLabel';
+import { formatDate } from '../../../lib/dates';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -110,7 +111,7 @@ export const FinesTab: React.FC<{
                           </span>
                         </td>
                         <td style={{ ...td, color: 'var(--muted)', fontSize: '12px' }}>
-                          {f.fineDate || new Date(f.createdAt).toLocaleDateString()}
+                          {formatDate(f.fineDate || f.createdAt)}
                         </td>
                         <td style={{ ...td, textAlign: 'right' }}>
                           {f.status === FineStatus.UNPAID && (

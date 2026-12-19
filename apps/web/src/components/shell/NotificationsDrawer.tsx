@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { paths } from './navigation';
 import { ReminderPreference } from './ReminderPreference';
+import { formatDate, formatTime } from '../../lib/dates';
 
 type NotificationsResponse = { items: NotificationDto[]; total: number; unreadCount: number };
 
@@ -243,8 +244,8 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ isOpen
                     }}
                   >
                     <span>
-                      {new Date(n.createdAt).toLocaleDateString()}{' '}
-                      {new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatDate(n.createdAt)}{' '}
+                      {formatTime(n.createdAt)}
                     </span>
                     <span style={{ fontFamily: 'monospace', textTransform: 'uppercase', opacity: 0.8 }}>{n.eventType}</span>
                   </div>

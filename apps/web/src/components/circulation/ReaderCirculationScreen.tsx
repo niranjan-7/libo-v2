@@ -35,6 +35,7 @@ import {
   Plus,
   ShieldAlert,
 } from 'lucide-react';
+import { formatDate, formatTime } from '../../lib/dates';
 
 interface ReaderCirculationScreenProps {
   onBrowseCatalog?: () => void;
@@ -122,7 +123,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
     if (!orgId || !libraryId) return;
     try {
       const updated = await api.circulation.extendLoan(orgId, libraryId, loanId);
-      showToast(`Loan extended! New due date: ${new Date(updated.dueAt).toLocaleDateString()}`, 'success');
+      showToast(`Loan extended! New due date: ${formatDate(updated.dueAt)}`, 'success');
       loadData();
     } catch (err: any) {
       showToast(err.message || 'Could not extend loan', 'error');
@@ -350,11 +351,11 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ color: 'var(--muted)' }}>Checked Out:</span>
-                          <span>{new Date(loan.checkedOutAt).toLocaleDateString()}</span>
+                          <span>{formatDate(loan.checkedOutAt)}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: isOverdue ? 700 : 500, color: isOverdue ? 'var(--status-danger-text)' : undefined }}>
                           <span>Due Date:</span>
-                          <span>{dueDate.toLocaleDateString()}</span>
+                          <span>{formatDate(dueDate)}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ color: 'var(--muted)' }}>Renewals Used:</span>
@@ -455,7 +456,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ color: 'var(--muted)' }}>Reserved Date:</span>
-                          <span>{new Date(res.createdAt).toLocaleDateString()}</span>
+                          <span>{formatDate(res.createdAt)}</span>
                         </div>
 
                         {isReady && hoursLeft !== null && (
@@ -542,7 +543,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                             {fine.bookTitle && <span style={{ color: 'var(--muted)', fontWeight: 500 }}> — {fine.bookTitle}</span>}
                           </div>
                           <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '2px' }}>
-                            Assessed on {fine.fineDate || new Date(fine.createdAt).toLocaleDateString()} • Original amount: {currency} {fine.amount.toFixed(2)}
+                            Assessed on {formatDate(fine.fineDate || fine.createdAt)} • Original amount: {currency} {fine.amount.toFixed(2)}
                           </div>
                         </div>
                       </div>
@@ -607,7 +608,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                           style={{ borderBottom: '1px solid var(--border)' }}
                         >
                           <td style={{ padding: '12px 16px', color: 'var(--muted)', fontSize: '12px' }}>
-                            {new Date(tx.createdAt).toLocaleDateString()} {new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {formatDate(tx.createdAt)} {formatTime(tx.createdAt)}
                           </td>
                           <td style={{ padding: '12px 16px' }}>
                             <span

@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Activity,
 } from 'lucide-react';
+import { formatTime } from '../../lib/dates';
 
 export const AnalyticsScreen: React.FC = () => {
   const { currentOrg, currentLibrary } = useAuth();
@@ -270,7 +271,7 @@ export const AnalyticsScreen: React.FC = () => {
                       {log.action}
                     </span>
                     <span style={{ color: 'var(--muted)', fontSize: '11px' }}>
-                      {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatTime(log.createdAt)}
                     </span>
                   </div>
                   <div style={{ color: 'var(--muted)', fontSize: '11px' }}>

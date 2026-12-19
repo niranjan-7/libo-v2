@@ -34,6 +34,7 @@ import {
   X,
   Loader2,
 } from 'lucide-react';
+import { formatDate } from '../../lib/dates';
 
 interface BookDetailsScreenProps {
   bookId: string;
@@ -478,7 +479,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
                 {ed.publicationDate && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Calendar size={14} style={{ color: 'var(--muted)' }} />
-                    <span>Publication Date: <strong>{new Date(ed.publicationDate).toLocaleDateString()}</strong></span>
+                    <span>Publication Date: <strong>{formatDate(ed.publicationDate)}</strong></span>
                   </div>
                 )}
               </div>
