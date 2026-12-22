@@ -53,6 +53,7 @@ import {
   AcceptInviteRequest,
   OrganizationDetailsResponse,
   LibraryDto,
+  CatalogQueryParams,
   CatalogSearchResponse,
   BookWorkDto,
   AlsoBorrowedBookDto,
@@ -396,17 +397,10 @@ export const api = {
     search: async (
       orgId: string,
       libraryId: string,
-      params?: { search?: string; category?: string; author?: string; status?: string; sort?: string; addedWithinDays?: number; limit?: number; offset?: number },
+      params?: Omit<CatalogQueryParams, 'sort'> & { sort?: string },
     ): Promise<CatalogSearchResponse> => {
       const q = new URLSearchParams();
-      if (params?.search) q.set('search', params.search);
-      if (params?.category) q.set('category', params.category);
-      if (params?.author) q.set('author', params.author);
-      if (params?.status) q.set('status', params.status);
-      if (params?.sort) q.set('sort', params.sort);
-      if (params?.addedWithinDays) q.set('addedWithinDays', String(params.addedWithinDays));
-      if (params?.limit) q.set('limit', String(params.limit));
-      if (params?.offset) q.set('offset', String(params.offset));
+      for (const [name, value] of Object.entries(params ?? {})) if (value) q.set(name, String(value));
       const qs = q.toString() ? `?${q.toString()}` : '';
       return request<CatalogSearchResponse>(`/organizations/${orgId}/libraries/${libraryId}/catalog${qs}`);
     },

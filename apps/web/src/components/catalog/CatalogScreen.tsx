@@ -8,18 +8,23 @@ import { useAuth } from '../../context/AuthContext';
 import { api, withSignal } from '../../api/client';
 import { OrgRole } from '@library/contracts';
 import { BookCard } from '../ui/BookCard';
-import { TextInput, Select } from '../ui/Input';
+import { Select } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Pill';
 import { Card } from '../ui/Card';
 import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
-import { Bell, Search, Sparkles, RefreshCw, Upload, ImageDown, X } from 'lucide-react';
+import { Bell, SlidersHorizontal, Sparkles, RefreshCw, Upload, ImageDown, X } from 'lucide-react';
 import { lazyScreen } from '../../lib/lazyScreens';
-import { ImportBooksDialog } from './ImportBooksDialog';
+import { discoveryApi } from '../../api/discovery';
+import { SearchBox } from './SearchBox';
+import type { EditionFilter } from './EditionFilters';
 import { WishlistButton } from '../reading/WishlistButton';
 import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 
+const ImportBooksDialog = lazyScreen(() => import('./ImportBooksDialog'), 'ImportBooksDialog');
+const EditionFilters = lazyScreen(() => import('./EditionFilters'), 'EditionFilters');
+const NewArrivals = lazyScreen(() => import('./NewArrivals'), 'NewArrivals');
 const SavedSearchesDialog = lazyScreen(() => import('./SavedSearchesDialog'), 'SavedSearchesDialog');
 
 interface CatalogScreenProps {
@@ -27,14 +32,13 @@ interface CatalogScreenProps {
   onLocateRack?: (rackCode: string) => void;
 }
 
-const CATEGORIES = [
-  'All',
-  'Fiction',
-  'Nonfiction',
-  'Science Fiction',
-  'Thriller',
-  'Mystery',
-];
+/** Genres shown as chips; the rest are in a list beside them. */
+const GENRE_CHIPS = 6;
+const PAGE = 48;
+const NO_EDITION: EditionFilter = { language: '', format: '', yearFrom: '', yearTo: '' };
+
+/** Undefined while someone is still typing a year. */
+const yearOf = (typed: string) => (/^\d{4}$/.test(typed) ? Number(typed) : undefined);
 
 export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) => {
   const { currentOrg, currentLibrary, currentRole } = useAuth();
@@ -57,6 +61,10 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
 
   const [authorFilter, setAuthorFilter] = useState('');
   const [savedOpen, setSavedOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [edition, setEdition] = useState<EditionFilter>(NO_EDITION);
+  const debouncedEdition = useDebouncedValue(edition);
+  const [limit, setLimit] = useState(PAGE);
 
   // Alerts link here with filters. They're taken over once, then dropped from the address,
   // so changing a filter on the page doesn't leave the address saying something else.
@@ -85,16 +93,40 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
     author: authorFilter || undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
     sort: sortOption,
-    limit: 50,
+    language: debouncedEdition.language || undefined,
+    format: debouncedEdition.format || undefined,
+    yearFrom: yearOf(debouncedEdition.yearFrom),
+    yearTo: yearOf(debouncedEdition.yearTo),
   };
+  // Other filters start at the top again.
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => setLimit(PAGE), [filterKey]);
   // Each filter combination is cached separately, so a late answer to an old search can't overwrite a newer one.
   const catalogQuery = useQuery({
-    queryKey: ['catalog', orgId, libraryId, filters],
-    queryFn: ({ signal }) => withSignal(signal, () => api.catalog.search(orgId!, libraryId!, filters)),
+    queryKey: ['catalog', orgId, libraryId, { ...filters, limit }],
+    queryFn: ({ signal }) => withSignal(signal, () => api.catalog.search(orgId!, libraryId!, { ...filters, limit })),
     enabled: !!orgId && !!libraryId,
     placeholderData: keepPreviousData,
   });
-  const isFiltered = !!searchTerm.trim() || !!authorFilter || selectedCategory !== 'All';
+  const { data: facets } = useQuery({
+    queryKey: ['catalog', orgId, libraryId, 'facets'],
+    queryFn: ({ signal }) => withSignal(signal, () => discoveryApi.facets(orgId!, libraryId!)),
+    enabled: !!orgId && !!libraryId,
+    staleTime: 5 * 60_000,
+  });
+  const isSavable = !!searchTerm.trim() || !!authorFilter || selectedCategory !== 'All';
+  const editionFilters = Object.values(edition).filter(Boolean).length;
+  const isFiltered = isSavable || editionFilters > 0 || statusFilter !== 'all';
+  const clearFilters = () => {
+    setSearchTerm('');
+    setAuthorFilter('');
+    setSelectedCategory('All');
+    setStatusFilter('all');
+    setEdition(NO_EDITION);
+  };
+  const genres = facets?.genres ?? [];
+  const chips = ['All', ...genres.slice(0, GENRE_CHIPS)];
+  if (!chips.includes(selectedCategory)) chips.push(selectedCategory);
   const books = catalogQuery.data?.items ?? [];
   const total = catalogQuery.data?.total ?? 0;
   const loading = catalogQuery.isPending;
@@ -138,8 +170,10 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {isStaff && orgId && libraryId && (
-        <ImportBooksDialog isOpen={importOpen} onClose={() => setImportOpen(false)} orgId={orgId} libraryId={libraryId} />
+      {isStaff && importOpen && orgId && libraryId && (
+        <Suspense fallback={null}>
+          <ImportBooksDialog isOpen onClose={() => setImportOpen(false)} orgId={orgId} libraryId={libraryId} />
+        </Suspense>
       )}
       {savedOpen && orgId && libraryId && (
         <Suspense fallback={null}>
@@ -177,7 +211,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <Button variant="secondary" size="sm" onClick={() => setSavedOpen(true)} iconLeft={<Bell size={14} />}>
-            {isFiltered ? 'Save this search' : 'Saved searches'}
+            {isSavable ? 'Save this search' : 'Saved searches'}
           </Button>
           <Button
             variant="secondary"
@@ -223,26 +257,34 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
       {/* Filter and Search Bar */}
       <Card style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div className="catalog-filters">
-          <TextInput
-            placeholder="Search by work title, author name, or ISBN..."
+          <SearchBox
+            orgId={orgId}
+            libraryId={libraryId}
             value={searchTerm}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
-            prefixIcon={<Search size={16} />}
+            onChange={setSearchTerm}
+            onChoose={(chosen) => {
+              if (chosen.kind === 'BOOK') return onSelectBook(chosen.bookId);
+              setSearchTerm('');
+              if (chosen.kind === 'AUTHOR') setAuthorFilter(chosen.text);
+              else setSelectedCategory(chosen.text);
+            }}
           />
 
           <div>
             <Select
+              aria-label="Availability"
               value={statusFilter}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value as 'all' | 'available')}
               options={[
                 { value: 'all', label: 'All Availability' },
-                { value: 'available', label: 'In Stock Only' },
+                { value: 'available', label: 'Available Now' },
               ]}
             />
           </div>
 
           <div>
             <Select
+              aria-label="Sort by"
               value={sortOption}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortOption(e.target.value as any)}
               options={[
@@ -259,7 +301,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginRight: '4px' }}>
             Genres:
           </span>
-          {(CATEGORIES.includes(selectedCategory) ? CATEGORIES : [...CATEGORIES, selectedCategory]).map((cat) => (
+          {chips.map((cat) => (
             <Chip
               key={cat}
               active={selectedCategory === cat}
@@ -273,8 +315,36 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
               Author: {authorFilter} <X size={12} />
             </Chip>
           )}
+          {genres.length > GENRE_CHIPS && (
+            <Select
+              aria-label="More genres"
+              style={{ width: 'auto', maxWidth: '180px' }}
+              value=""
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              options={[{ value: '', label: 'More genres...' }, ...genres.slice(GENRE_CHIPS).map((name) => ({ value: name, label: name }))]}
+            />
+          )}
+          <Button size="sm" variant="ghost" aria-expanded={moreOpen} iconLeft={<SlidersHorizontal size={14} />} onClick={() => setMoreOpen(!moreOpen)}>
+            {editionFilters ? `More filters (${editionFilters})` : 'More filters'}
+          </Button>
+          {isFiltered && (
+            <Button size="sm" variant="ghost" onClick={clearFilters}>
+              Clear all
+            </Button>
+          )}
         </div>
+        {moreOpen && (
+          <Suspense fallback={null}>
+            <EditionFilters facets={facets} value={edition} onChange={setEdition} />
+          </Suspense>
+        )}
       </Card>
+
+      {!isFiltered && orgId && libraryId && total > 0 && (
+        <Suspense fallback={null}>
+          <NewArrivals orgId={orgId} libraryId={libraryId} catalogTotal={total} />
+        </Suspense>
+      )}
 
       {/* Catalog Results Grid */}
       {catalogQuery.isError && !catalogQuery.data ? (
@@ -289,6 +359,15 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
         </div>
       ) : books.length === 0 ? (
         <>
+        {catalogQuery.data?.didYouMean && (
+          <p style={{ textAlign: 'center', fontSize: '15px' }}>
+            Did you mean{' '}
+            <button type="button" className="link-button" onClick={() => setSearchTerm(catalogQuery.data!.didYouMean!)}>
+              {catalogQuery.data.didYouMean}
+            </button>
+            ?
+          </p>
+        )}
         <EmptyState
           title="No Books Found"
           description={
@@ -335,9 +414,9 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
                 id: b.bookId,
                 title: b.title,
                 author: primaryAuthor,
-                year: b.publicationYear || 2021,
+                year: b.publicationYear,
                 tag: primaryCategory,
-                status: b.availableCopies > 0 ? 'Available' : 'On loan',
+                status: b.availableCopies > 0 ? 'Available' : b.totalCopies > 0 ? 'On loan' : 'Not at this branch',
                 copies: b.availableCopies,
                 rating: b.averageRating.toFixed(1),
                 coverUrl: b.coverUrl,
@@ -353,6 +432,13 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
               );
             })}
           </div>
+          {books.length < total && (
+            <div style={{ textAlign: 'center' }}>
+              <Button disabled={catalogQuery.isFetching} onClick={() => setLimit(limit + PAGE)}>
+                {catalogQuery.isFetching ? 'Loading...' : 'Show more'}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </div>

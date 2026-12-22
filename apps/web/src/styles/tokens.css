@@ -3379,3 +3379,97 @@ blockquote.home-empty {
 .home-empty a {
   color: inherit;
 }
+
+/* Search suggestions, new arrivals, other branches */
+.search-box {
+  position: relative;
+  min-width: 0;
+}
+.search-suggestions {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 12;
+  max-height: 340px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.search-suggestions li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.search-suggestions li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.search-suggestions small {
+  flex: 0 1 auto;
+  color: var(--muted);
+  text-align: right;
+}
+.search-suggestions li:hover,
+.search-suggestions li[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+.arrivals ul {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 2px 2px 10px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+}
+.arrivals li {
+  flex: 0 0 104px;
+  scroll-snap-align: start;
+}
+.arrivals a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.arrivals a:hover strong {
+  text-decoration: underline;
+}
+.arrival-cover {
+  position: relative;
+  display: block;
+  height: 150px;
+  min-height: 0;
+  margin-bottom: 8px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.arrivals strong,
+.arrivals small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.arrivals small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.branch-copies h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
