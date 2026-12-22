@@ -1,14 +1,17 @@
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { TENANT_SCHEMA_VERSION } from '../../database/tenant/migrations';
 import { TenantConnectionService } from './tenant-connection.service';
 import { TenantDatabaseRegistryService } from '../control-plane/tenant-database-registry.service';
 
+let status = 'HEALTHY';
 const registry = {
   getRegistryEntry: jest.fn(async (orgId: string) => ({
-    status: 'HEALTHY',
+    status,
     host: 'localhost',
     port: 5432,
     database_name: `tenant_${orgId}`,
+    schema_version: TENANT_SCHEMA_VERSION,
   })),
 } as unknown as TenantDatabaseRegistryService;
 
@@ -21,6 +24,7 @@ describe('TenantConnectionService pools', () => {
   let service: TenantConnectionService;
 
   beforeEach(() => {
+    status = 'HEALTHY';
     // Opening a pool takes a moment, like a real connection.
     initialize = jest.spyOn(DataSource.prototype, 'initialize').mockImplementation(async function (this: any) {
       await new Promise((r) => setTimeout(r, 20));
@@ -30,7 +34,7 @@ describe('TenantConnectionService pools', () => {
     destroy = jest.spyOn(DataSource.prototype, 'destroy').mockImplementation(async function (this: any) {
       Object.defineProperty(this, 'isInitialized', { value: false, configurable: true });
     });
-    service = new TenantConnectionService(config({ TENANT_DB_MAX_POOLS: '2' }), registry);
+    service = new TenantConnectionService(config({ TENANT_DB_MAX_POOLS: '2', DB_CONNECT_TIMEOUT_MS: '200' }), registry);
   });
 
   afterEach(async () => {
@@ -54,7 +58,7 @@ describe('TenantConnectionService pools', () => {
     const extra = (ds.options as any).extra;
     expect(extra.max).toBe(5);
     expect(extra.statement_timeout).toBe(15000);
-    expect(extra.connectionTimeoutMillis).toBe(5000);
+    expect(extra.connectionTimeoutMillis).toBe(200);
   });
 
   it('keeps at most TENANT_DB_MAX_POOLS pools, closing the least recently used', async () => {
@@ -71,5 +75,61 @@ describe('TenantConnectionService pools', () => {
     expect(await service.closeIdlePools(Date.now() + 60_000)).toBe(0);
     expect(await service.closeIdlePools(Date.now() + 11 * 60_000)).toBe(1);
     expect(service.openPoolCount).toBe(0);
+  });
+
+  it('never closes a pool to make room while a request that used it is still running', async () => {
+    let finish!: () => void;
+    const request = service.runInScope(async () => {
+      const db = await service.getTenantConnection('org-1');
+      await new Promise<void>((resolve) => (finish = resolve)); // between two queries
+      return db.isInitialized;
+    });
+    await service.withTenant('org-2', async () => undefined); // used later than org-1, but free
+    await service.withTenant('org-3', async () => undefined);
+    finish();
+    expect(await request).toBe(true);
+  });
+
+  it('waits for a pool to come free when all are busy, and opens no more than allowed', async () => {
+    let open = 0;
+    let most = 0;
+    const visit = (org: string) =>
+      service.withTenant(org, async (db) => {
+        most = Math.max(most, ++open);
+        await new Promise((r) => setTimeout(r, 10));
+        expect(db.isInitialized).toBe(true);
+        open--;
+      });
+    await Promise.all(['a', 'b', 'c', 'd'].map(visit));
+    expect(most).toBe(2);
+    expect(service.openPoolCount).toBeLessThanOrEqual(2);
+  });
+
+  it('answers 503 when no pool comes free in time, and recovers', async () => {
+    const scope = service.openScope();
+    await scope.run(() => service.getTenantConnection('org-1'));
+    await scope.run(() => service.getTenantConnection('org-2'));
+    await expect(service.getTenantConnection('org-3')).rejects.toMatchObject({ status: 503 });
+    scope.end();
+    await expect(service.getTenantConnection('org-3')).resolves.toBeDefined();
+  });
+
+  it("doesn't close a long-running job's pool as unused", async () => {
+    await service.withTenant('org-1', async () => {
+      expect(await service.closeIdlePools(Date.now() + 11 * 60_000)).toBe(0);
+    });
+    expect(await service.closeIdlePools(Date.now() + 11 * 60_000)).toBe(1);
+  });
+
+  it('stops using an open pool once its database is marked as failed, and resumes after', async () => {
+    await service.getTenantConnection('org-1');
+    status = 'MIGRATION_FAILED';
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 31_000);
+    await expect(service.getTenantConnection('org-1')).rejects.toMatchObject({ status: 503 });
+    await expect(service.getTenantConnection('org-1')).rejects.toMatchObject({ status: 503 });
+    status = 'HEALTHY';
+    await expect(service.getTenantConnection('org-1')).resolves.toBeDefined();
+    clock.mockRestore();
   });
 });

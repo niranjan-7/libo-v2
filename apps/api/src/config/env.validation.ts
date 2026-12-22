@@ -117,6 +117,11 @@ export class EnvironmentVariables {
   @IsOptional()
   TENANT_DB_PASSWORD: string = 'postgres';
 
+  /** Database on the tenant server to connect to for creating and dropping others. */
+  @IsString()
+  @IsOptional()
+  TENANT_DB_ADMIN_DATABASE: string = 'postgres';
+
   @IsString()
   @IsOptional()
   TENANT_DB_TEMPLATE_NAME: string = 'tenant_template_db';

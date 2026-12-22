@@ -62,9 +62,11 @@ flowchart TD
   1. **Control-Plane Connection:** A single persistent `DataSource` initialized on application boot connecting to `control_plane_db`.
   2. **Tenant Connection Manager (`TenantConnectionService`):**
      - Maintains an in-memory LRU cache of initialized `DataSource` instances keyed by `organization_id`.
-     - Max active tenant pools in memory: 50.
+     - Open tenant pools: at most `TENANT_DB_MAX_POOLS` (12). To open another, the one unused for longest is closed.
+     - Each HTTP request and each background job runs in a scope, and a pool is never closed to make room while a scope that used it is still running. When every pool is busy, a request waits up to `DB_CONNECT_TIMEOUT_MS` and then answers 503.
+     - Code that goes through several organizations uses `withTenant()`, which lets go of each database before the next. Work that goes on after the reply does the same.
      - Idle connection pool eviction: 10 minutes. If no requests are received for a tenant database within 10 minutes, the pool is gracefully drained and closed (`dataSource.destroy()`).
-     - Connection limits per tenant pool: `min: 1, max: 10`.
+     - Connections per tenant pool: at most `TENANT_DB_POOL_MAX` (5).
      - Connection establishment: Upon receiving a valid request with an organization context, the interceptor checks the cache. If absent, it queries `TenantDatabaseRegistry` in the control plane, retrieves credentials, initializes the `DataSource`, and caches it.
 
 ---
@@ -78,8 +80,8 @@ flowchart TD
   1. Two isolated migration suites:
      - `database/control-plane/migrations`: Migrates `control_plane_db`. Runs on deployment boot.
      - `database/tenant/migrations`: Migrates the organization tenant template.
-  2. **Onboarding Execution:** When an organization is created, the control plane provisions the PostgreSQL database, connects to it, and immediately executes `dataSource.runMigrations()` before seeding initial library data.
-  3. **Fleet Migration Runner:** A dedicated maintenance script (`npm run migration:run:tenants`) reads all active organizations from `tenant_database_registry`, iterates through them with a concurrency limit of 5, applies pending migrations, and records the current `schema_version`.
+  2. **Onboarding Execution:** An organization starts as `PROVISIONING`. Its database is created on the tenant server, migrated and given its first library before the organization becomes `ACTIVE`. If any step fails, all of it is removed and the slug is free again. A scheduled job removes what an interrupted sign-up leaves behind.
+  3. **Fleet Migration Runner:** `npm run migration:tenant:run` goes through every tenant database in turn and records the newest migration it has (`schema_version`), when (`migrated_at`) and any error (`last_error`). An organization whose migration fails is marked `MIGRATION_FAILED` and answers 503 until a later run succeeds, so new code never runs on an old schema. One that was already up to date keeps working.
 
 ---
 

@@ -19,9 +19,9 @@ export interface PersonalData {
 }
 
 interface UsersDatabase {
+  organizationId: string;
   name: string;
   role: OrgRole | null;
-  db: DataSource;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -49,9 +49,11 @@ export class AccountService {
       [userId],
     );
     const organizations: PersonalData['organizations'] = [];
-    for (const { name, role, db } of await this.databasesOf(userId)) {
+    for (const { organizationId, name, role } of await this.databasesOf(userId)) {
       const data: Record<string, Row[]> = {};
-      for (const [section, sql] of Object.entries(EXPORT_SECTIONS)) data[section] = await db.query(sql, [userId]);
+      await this.tenants.withTenant(organizationId, async (db) => {
+        for (const [section, sql] of Object.entries(EXPORT_SECTIONS)) data[section] = await db.query(sql, [userId]);
+      });
       organizations.push({ name, role, data });
     }
     return { exportedAt: new Date().toISOString(), account, devices, organizations };
@@ -78,7 +80,9 @@ export class AccountService {
       if (place.role === OrgRole.OWNER) {
         result.blockers.push(`You own ${place.name}. An owner's account can't be deleted while the organization exists.`);
       }
-      const { blockers, warnings } = await this.check(place.db, place.name, userId);
+      const { blockers, warnings } = await this.tenants.withTenant(place.organizationId, (db) =>
+        this.check(db, place.name, userId),
+      );
       result.blockers.push(...blockers);
       result.warnings.push(...warnings);
     }
@@ -94,8 +98,8 @@ export class AccountService {
     if (blockers.length > 0) throw new ConflictException(blockers);
     const [{ email }] = await this.controlPlane.query(`SELECT "email" FROM "users" WHERE "user_id" = $1`, [userId]);
 
-    for (const { name, db } of await this.databasesOf(userId)) {
-      await db.transaction(async (manager) => {
+    for (const { organizationId, name } of await this.databasesOf(userId)) {
+      await this.tenants.withTenant(organizationId, (db) => db.transaction(async (manager) => {
         // Something may have been lent or charged since the first look.
         const recheck = await this.check(manager, name, userId);
         if (recheck.blockers.length > 0) throw new ConflictException(recheck.blockers);
@@ -121,7 +125,7 @@ export class AccountService {
           `DELETE FROM "notifications" WHERE "event_type" = 'READER_ACCESS_REQUEST_PENDING' AND LOWER("payload"->>'applicantEmail') = LOWER($1)`,
           [email],
         );
-      });
+      }));
     }
 
     await this.controlPlane.transaction(async (manager) => {
@@ -172,12 +176,13 @@ export class AccountService {
 
   /**
    * Every organization that knows this person. Someone who only asked to join isn't on the
-   * list of members, so each database is asked.
+   * list of members, so each database is asked, one at a time: only so many can be open at once.
    */
   private async databasesOf(userId: string): Promise<UsersDatabase[]> {
     const organizations: { id: string; name: string; role: OrgRole | null }[] = await this.controlPlane.query(
       `SELECT o."organization_id" AS "id", o."name", m."role"
        FROM "organizations" o LEFT JOIN "org_memberships" m ON m."organization_id" = o."organization_id" AND m."user_id" = $1
+       WHERE o."status" NOT IN ('PROVISIONING', 'DISCARDING')
        ORDER BY o."name"`,
       [userId],
     );
@@ -189,13 +194,12 @@ export class AccountService {
         throw new ServiceUnavailableException(`${name} can't be reached right now. Please try again later.`);
       }
       try {
-        const db = await this.tenants.getTenantConnection(id);
-        const [{ known }] = await db.query(
+        const [{ known }] = await this.tenants.withTenant(id, (db) => db.query(
           `SELECT EXISTS (SELECT 1 FROM "reader_profiles" WHERE "user_id" = $1)
                OR EXISTS (SELECT 1 FROM "reader_access_requests" WHERE "user_id" = $1) AS "known"`,
           [userId],
-        );
-        if (role || known) found.push({ name, role, db });
+        ));
+        if (role || known) found.push({ organizationId: id, name, role });
       } catch (err) {
         if (role) throw err;
         // One broken database must not stop everyone else's downloads and deletions.

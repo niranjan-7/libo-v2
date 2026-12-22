@@ -233,8 +233,9 @@ export class MembersService {
   /** After the answer has gone out: a list can be long and a mail server slow. */
   private async sendLinks(organizationId: string, libraryId: string, rows: MemberImportRowDto[], results: MemberImportRowResult[]) {
     const site = this.config.get<string>('CORS_ORIGIN', 'http://localhost:5173').replace(/\/$/, '');
-    const db = await this.tenantConnectionService.getTenantConnection(organizationId);
-    const [library] = await db.query(`SELECT "name" FROM "libraries" WHERE "library_id" = $1`, [libraryId]);
+    const [library] = await this.tenantConnectionService.withTenant(organizationId, (db) =>
+      db.query(`SELECT "name" FROM "libraries" WHERE "library_id" = $1`, [libraryId]),
+    );
     let failed = 0;
     for (const { row, status, token } of results) {
       if (!token) continue;

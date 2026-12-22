@@ -5,10 +5,12 @@ import {
   ConflictException,
   BadRequestException,
   ForbiddenException,
+  HttpException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, Not } from 'typeorm';
 import * as crypto from 'crypto';
 import {
   OrgRole,
@@ -32,6 +34,9 @@ import {
   InviteMemberDto,
   UpdateMemberAccessDto,
 } from './dto/organization.dto';
+
+/** Organizations still being set up, or being removed because that failed. */
+const UNFINISHED = ['PROVISIONING', 'DISCARDING'];
 
 @Injectable()
 export class OrganizationsService {
@@ -63,66 +68,98 @@ export class OrganizationsService {
     userId: string,
     dto: CreateOrganizationDto,
   ): Promise<OrganizationDetailsResponse> {
-    const existingSlug = await this.orgRepo.findOne({ where: { slug: dto.slug } });
-    if (existingSlug) {
-      throw new ConflictException(`Organization slug '${dto.slug}' is already taken`);
-    }
-
     const user = await this.userRepo.findOne({ where: { user_id: userId } });
     if (!user) {
       throw new NotFoundException('Creator user not found');
     }
 
-    // 1. Create Organization in Control Plane
-    const org = this.orgRepo.create({
-      name: dto.name,
-      slug: dto.slug,
-      status: 'ACTIVE',
-    });
-    const savedOrg = await this.orgRepo.save(org);
+    // A sign-up that was cut off must not keep its slug.
+    await this.registryService.discardAbandonedOrganizations(dto.slug);
+    const slugTaken = () => new ConflictException(`Organization slug '${dto.slug}' is already taken`);
+    if (await this.orgRepo.findOne({ where: { slug: dto.slug } })) throw slugTaken();
 
-    // 2. Assign OWNER membership
-    const membership = this.membershipRepo.create({
-      organization_id: savedOrg.organization_id,
-      user_id: userId,
-      role: OrgRole.OWNER,
-      status: 'ACTIVE',
-    });
-    await this.membershipRepo.save(membership);
+    // 1. Create the organization and its OWNER in the Control Plane, not usable yet
+    const savedOrg = await this.orgRepo.manager
+      .transaction(async (manager) => {
+        const org = await manager.save(
+          OrganizationEntity,
+          this.orgRepo.create({ name: dto.name, slug: dto.slug, status: 'PROVISIONING' }),
+        );
+        await manager.save(
+          OrgMembershipEntity,
+          this.membershipRepo.create({
+            organization_id: org.organization_id,
+            user_id: userId,
+            role: OrgRole.OWNER,
+            status: 'ACTIVE',
+          }),
+        );
+        return org;
+      })
+      .catch((err) => {
+        // Someone else took the slug since the check above.
+        throw (err?.driverError?.code ?? err?.code) === '23505' ? slugTaken() : err;
+      });
 
-    // 3. Provision Tenant PostgreSQL Database
-    await this.registryService.provisionTenantDatabase(savedOrg.organization_id, savedOrg.slug);
-
-    // 4. Connect to the isolated tenant database and initialize first library
-    const tenantDs = await this.tenantConnectionService.getTenantConnection(savedOrg.organization_id);
-
-    const initialLibraryName = dto.initialLibraryName?.trim() || `${dto.name} Main Branch`;
-    const librarySlug = 'main';
     const timezone = dto.timezone || 'Asia/Kolkata';
+    let createdLibrary: any;
+    try {
+      // 2. Provision its PostgreSQL database, with the first library and its creator in it
+      await this.registryService.provisionTenantDatabase(savedOrg.organization_id, savedOrg.slug, async (tenantDb) => {
+        [createdLibrary] = await tenantDb.query(
+          `INSERT INTO "libraries" ("name", "slug", "timezone", "status")
+           VALUES ($1, 'main', $2, 'ACTIVE')
+           RETURNING *`,
+          [dto.initialLibraryName?.trim() || `${dto.name} Main Branch`, timezone],
+        );
+        await tenantDb.query(
+          `INSERT INTO "library_memberships" ("library_id", "user_id", "role", "status")
+           VALUES ($1, $2, 'LIBRARIAN', 'ACTIVE')`,
+          [createdLibrary.library_id, userId],
+        );
+        await tenantDb.query(
+          `INSERT INTO "reader_profiles" ("user_id", "display_name")
+           VALUES ($1, $2)
+           ON CONFLICT ("user_id") DO UPDATE SET "display_name" = EXCLUDED."display_name"`,
+          [userId, user.display_name || user.email],
+        );
+      });
 
-    const [createdLibrary] = await tenantDs.query(
-      `INSERT INTO "libraries" ("name", "slug", "timezone", "status")
-       VALUES ($1, $2, $3, 'ACTIVE')
-       RETURNING *`,
-      [initialLibraryName, librarySlug, timezone],
-    );
+      // 3. Open it for use, unless it took so long that it was given up on
+      await this.orgRepo.manager.transaction(async (manager) => {
+        const { affected } = await manager.update(
+          OrganizationEntity,
+          { organization_id: savedOrg.organization_id, status: 'PROVISIONING' },
+          { status: 'ACTIVE' },
+        );
+        if (!affected) throw new Error('The organization was removed while it was being set up');
+        await manager.save(
+          ControlPlaneAuditLogEntity,
+          this.auditRepo.create({
+            organization_id: savedOrg.organization_id,
+            actor_user_id: userId,
+            action: 'ORGANIZATION_CREATED',
+            metadata: {
+              organizationName: savedOrg.name,
+              slug: savedOrg.slug,
+              initialLibraryId: createdLibrary.library_id,
+            },
+          }),
+        );
+      });
+      savedOrg.status = 'ACTIVE';
+    } catch (err: any) {
+      this.logger.error(`Setting up organization ${savedOrg.organization_id} failed: ${err?.message}`, err?.stack);
+      await this.registryService.discardUnfinishedOrganization(savedOrg.organization_id).catch((cleanupErr) =>
+        this.logger.error(
+          `Could not remove organization ${savedOrg.organization_id} yet; the clean-up job will try again: ${cleanupErr?.message}`,
+        ),
+      );
+      if (err instanceof HttpException) throw err;
+      throw new ServiceUnavailableException("The organization couldn't be set up. Please try again in a moment.");
+    }
 
-    // 5. Create creator's library membership as LIBRARIAN
-    await tenantDs.query(
-      `INSERT INTO "library_memberships" ("library_id", "user_id", "role", "status")
-       VALUES ($1, $2, 'LIBRARIAN', 'ACTIVE')`,
-      [createdLibrary.library_id, userId],
-    );
-
-    // 6. Create creator's reader profile in tenant DB
-    await tenantDs.query(
-      `INSERT INTO "reader_profiles" ("user_id", "display_name")
-       VALUES ($1, $2)
-       ON CONFLICT ("user_id") DO UPDATE SET "display_name" = EXCLUDED."display_name"`,
-      [userId, user.display_name || user.email],
-    );
-
-    // 7. Sync initial library to central directory for discovery
+    // 4. Sync initial library to central directory for discovery
     if (this.libDirRepo) {
       try {
         await this.libDirRepo.save(
@@ -140,20 +177,6 @@ export class OrganizationsService {
       }
     }
 
-    // 8. Audit log
-    await this.auditRepo.save(
-      this.auditRepo.create({
-        organization_id: savedOrg.organization_id,
-        actor_user_id: userId,
-        action: 'ORGANIZATION_CREATED',
-        metadata: {
-          organizationName: savedOrg.name,
-          slug: savedOrg.slug,
-          initialLibraryId: createdLibrary.library_id,
-        },
-      }),
-    );
-
     return {
       organization: this.mapToOrgDto(savedOrg),
       role: OrgRole.OWNER,
@@ -166,7 +189,7 @@ export class OrganizationsService {
    */
   async getUserOrganizations(userId: string): Promise<OrganizationDetailsResponse[]> {
     const memberships = await this.membershipRepo.find({
-      where: { user_id: userId },
+      where: { user_id: userId, organization: { status: Not(In(UNFINISHED)) } },
       relations: ['organization'],
       order: { joined_at: 'ASC' },
     });
@@ -664,11 +687,13 @@ export class OrganizationsService {
 
   private async getLibrariesForOrg(organizationId: string): Promise<LibraryDto[]> {
     try {
-      const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
-      const rows = await tenantDs.query(
-        `SELECT "library_id", "name", "slug", "timezone", "status", "created_at"
-         FROM "libraries"
-         ORDER BY "created_at" ASC`,
+      // Asked for one organization after another, so each database is let go of at once.
+      const rows = await this.tenantConnectionService.withTenant(organizationId, (db) =>
+        db.query(
+          `SELECT "library_id", "name", "slug", "timezone", "status", "created_at"
+           FROM "libraries"
+           ORDER BY "created_at" ASC`,
+        ),
       );
       return rows.map((r: any) => this.mapToLibraryDto(r));
     } catch (err) {

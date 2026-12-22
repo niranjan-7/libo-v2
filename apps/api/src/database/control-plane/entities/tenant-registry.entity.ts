@@ -29,11 +29,20 @@ export class TenantDatabaseRegistryEntity {
   @Column({ type: 'varchar', length: 255 })
   secret_reference!: string;
 
+  /** The number of the newest migration applied. '1.0.0' on entries older than this record. */
   @Column({ type: 'varchar', length: 50, default: '1.0.0' })
   schema_version!: string;
 
+  /** PROVISIONING, HEALTHY or MIGRATION_FAILED. Only HEALTHY databases are used. */
   @Column({ type: 'varchar', length: 50, default: 'HEALTHY' })
   status!: string;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  migrated_at!: Date | null;
+
+  /** Why the last migration run failed; empty once one succeeds. */
+  @Column({ type: 'text', nullable: true })
+  last_error!: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   created_at!: Date;

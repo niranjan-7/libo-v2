@@ -121,7 +121,8 @@ export class CatalogImportService {
 
     if (dto.findCovers !== false && newBooks.length) {
       // In the background: the books are saved, and waiting on Open Library would only slow the reply.
-      void this.fillCovers(tenantDs, newBooks.slice(0, IMPORT_COVER_LIMIT)).catch((err) =>
+      const fill = (db: DataSource) => this.fillCovers(db, newBooks.slice(0, IMPORT_COVER_LIMIT));
+      void this.tenantConnectionService.withTenant(organizationId, fill).catch((err) =>
         this.logger.warn(`Cover lookup after import failed: ${err?.message}`),
       );
     }

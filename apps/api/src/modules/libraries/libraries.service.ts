@@ -69,24 +69,24 @@ export class LibrariesService {
 
       if (userId) {
         try {
-          const tenantDs = await this.tenantConnectionService.getTenantConnection(lib.organization_id);
+          // One organization after another, so each database is let go of at once.
+          const ask = (sql: string) =>
+            this.tenantConnectionService.withTenant(lib.organization_id, (db) => db.query(sql, [lib.library_id, userId]));
 
           // 1. Check if user is active member
-          const memberRows = await tenantDs.query(
+          const memberRows = await ask(
             `SELECT role, status FROM "library_memberships" 
              WHERE "library_id" = $1 AND "user_id" = $2`,
-            [lib.library_id, userId],
           );
 
           if (memberRows.length > 0 && memberRows[0].status === 'ACTIVE') {
             membershipStatus = 'ACTIVE';
           } else {
             // 2. Check latest access request
-            const requestRows = await tenantDs.query(
+            const requestRows = await ask(
               `SELECT request_id, status FROM "reader_access_requests"
                WHERE "library_id" = $1 AND "user_id" = $2
                ORDER BY "created_at" DESC LIMIT 1`,
-              [lib.library_id, userId],
             );
 
             if (requestRows.length > 0) {
@@ -136,8 +136,7 @@ export class LibrariesService {
     for (const om of orgMemberships) {
       if (!om.organization) continue;
       try {
-        const tenantDs = await this.tenantConnectionService.getTenantConnection(om.organization_id);
-        const libRows = await tenantDs.query(
+        const libRows = await this.tenantConnectionService.withTenant(om.organization_id, (db) => db.query(
           `SELECT lm.library_id, lm.role, lm.status, lm.joined_at,
                   l.name as library_name, l.slug as library_slug, r.name as custom_role, r.permissions
            FROM "library_memberships" lm
@@ -145,7 +144,7 @@ export class LibrariesService {
            LEFT JOIN "custom_roles" r ON r.role_id = lm.custom_role_id AND lm.role = 'READER'
            WHERE lm.user_id = $1 AND lm.status = 'ACTIVE'`,
           [userId],
-        );
+        ));
 
         for (const row of libRows) {
           results.push({
