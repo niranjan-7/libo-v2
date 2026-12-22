@@ -7,7 +7,7 @@ test('a reader places a hold, staff mark it ready and hand the book over', async
 
   const book = await openAs(reader, `catalog/${copy.bookId}`);
   await book.getByRole('button', { name: 'Place Hold' }).first().click();
-  await expect(book.getByText('An available physical copy has been allocated.')).toBeVisible();
+  await expect(book.getByText('A copy is being set aside')).toBeVisible();
 
   const desk = await openAs(world.owner, 'circulation');
   await desk.getByRole('tab', { name: 'Hold Waitlist & Ready Copies' }).click();
