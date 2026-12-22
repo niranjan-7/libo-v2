@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
@@ -11,10 +12,13 @@ import { Chip } from '../ui/Pill';
 import { Card } from '../ui/Card';
 import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
-import { Search, Sparkles, RefreshCw, Upload, ImageDown } from 'lucide-react';
+import { Bell, Search, Sparkles, RefreshCw, Upload, ImageDown, X } from 'lucide-react';
+import { lazyScreen } from '../../lib/lazyScreens';
 import { ImportBooksDialog } from './ImportBooksDialog';
 import { WishlistButton } from '../reading/WishlistButton';
 import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
+
+const SavedSearchesDialog = lazyScreen(() => import('./SavedSearchesDialog'), 'SavedSearchesDialog');
 
 interface CatalogScreenProps {
   onSelectBook: (bookId: string) => void;
@@ -49,12 +53,34 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
   const [statusFilter, setStatusFilter] = useState<'all' | 'available'>('all');
   const [sortOption, setSortOption] = useState<'relevance' | 'title' | 'year'>('relevance');
 
+  const [authorFilter, setAuthorFilter] = useState('');
+  const [savedOpen, setSavedOpen] = useState(false);
+
+  // Alerts link here with filters. They're taken over once, then dropped from the address,
+  // so changing a filter on the page doesn't leave the address saying something else.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const [search, author, genre] = ['search', 'author', 'genre'].map((name) => params.get(name) ?? '');
+    const saved = params.has('saved');
+    if (!search && !author && !genre && !saved) return;
+    if (saved) setSavedOpen(true);
+    else {
+      setSearchTerm(search);
+      setAuthorFilter(author);
+      setSelectedCategory(genre || 'All');
+      setStatusFilter('all');
+      if (params.get('sort') === 'year') setSortOption('year');
+    }
+    setParams({}, { replace: true });
+  }, [params, setParams]);
+
   const orgId = currentOrg?.organization.organizationId;
   const libraryId = currentLibrary?.libraryId;
   const queryClient = useQueryClient();
   const filters = {
     search: debouncedSearch || undefined,
     category: selectedCategory !== 'All' ? selectedCategory : undefined,
+    author: authorFilter || undefined,
     status: statusFilter !== 'all' ? statusFilter : undefined,
     sort: sortOption,
     limit: 50,
@@ -66,6 +92,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
     enabled: !!orgId && !!libraryId,
     placeholderData: keepPreviousData,
   });
+  const isFiltered = !!searchTerm.trim() || !!authorFilter || selectedCategory !== 'All';
   const books = catalogQuery.data?.items ?? [];
   const total = catalogQuery.data?.total ?? 0;
   const loading = catalogQuery.isPending;
@@ -112,6 +139,20 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
       {isStaff && orgId && libraryId && (
         <ImportBooksDialog isOpen={importOpen} onClose={() => setImportOpen(false)} orgId={orgId} libraryId={libraryId} />
       )}
+      {savedOpen && orgId && libraryId && (
+        <Suspense fallback={null}>
+          <SavedSearchesDialog
+            orgId={orgId}
+            libraryId={libraryId}
+            current={{
+              keywords: searchTerm.trim(),
+              author: authorFilter,
+              genre: selectedCategory === 'All' ? '' : selectedCategory,
+            }}
+            onClose={() => setSavedOpen(false)}
+          />
+        </Suspense>
+      )}
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
@@ -133,6 +174,9 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <Button variant="secondary" size="sm" onClick={() => setSavedOpen(true)} iconLeft={<Bell size={14} />}>
+            {isFiltered ? 'Save this search' : 'Saved searches'}
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -213,7 +257,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', marginRight: '4px' }}>
             Genres:
           </span>
-          {CATEGORIES.map((cat) => (
+          {(CATEGORIES.includes(selectedCategory) ? CATEGORIES : [...CATEGORIES, selectedCategory]).map((cat) => (
             <Chip
               key={cat}
               active={selectedCategory === cat}
@@ -222,6 +266,11 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
               {cat}
             </Chip>
           ))}
+          {authorFilter && (
+            <Chip active onClick={() => setAuthorFilter('')} aria-label={`Stop filtering by author ${authorFilter}`}>
+              Author: {authorFilter} <X size={12} />
+            </Chip>
+          )}
         </div>
       </Card>
 
@@ -240,14 +289,14 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
         <EmptyState
           title="No Books Found"
           description={
-            searchTerm || selectedCategory !== 'All'
+            isFiltered
               ? 'No books match your active filter criteria. Try adjusting your search term or category.'
               : canSeedDemo
                 ? 'This library has no books yet. Add titles and copies from the inventory, or load the demo catalog to explore.'
                 : 'This library has no books in its catalog yet.'
           }
           action={
-            canSeedDemo && !searchTerm && selectedCategory === 'All'
+            canSeedDemo && !isFiltered
               ? { label: 'Load Demo Catalog', onClick: handleSeedDemo }
               : undefined
           }
