@@ -15,6 +15,8 @@ const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
  */
 export const LoginRateLimit = () => Throttle({ default: { limit: 10, ttl: FIFTEEN_MINUTES_MS } });
 export const RegisterRateLimit = () => Throttle({ default: { limit: 30, ttl: FIFTEEN_MINUTES_MS } });
+/** What a signed-in user confirms with their password. */
+export const SensitiveRateLimit = () => Throttle({ default: { limit: 10, ttl: FIFTEEN_MINUTES_MS } });
 export const InviteAcceptRateLimit = () => Throttle({ default: { limit: 10, ttl: FIFTEEN_MINUTES_MS } });
 
 @Injectable()

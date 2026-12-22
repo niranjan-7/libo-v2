@@ -11,6 +11,7 @@ import { LibraryDirectoryEntity } from '../database/control-plane/entities/libra
 import { InitialControlPlane1700000000000 } from '../database/control-plane/migrations/1700000000000-InitialControlPlane';
 import { AddUserDisplayName1700000000002 } from '../database/control-plane/migrations/1700000000002-AddUserDisplayName';
 import { CreateLibrariesDirectory1700000000003 } from '../database/control-plane/migrations/1700000000003-CreateLibrariesDirectory';
+import { AddSessionsAndTwoFactor1700000000005 } from '../database/control-plane/migrations/1700000000005-AddSessionsAndTwoFactor';
 import { CreateErrorEvents1700000000004 } from '../database/control-plane/migrations/1700000000004-CreateErrorEvents';
 
 export function getControlPlaneTypeOrmConfig(configService: ConfigService): TypeOrmModuleOptions {
@@ -35,6 +36,7 @@ export function getControlPlaneTypeOrmConfig(configService: ConfigService): Type
       AddUserDisplayName1700000000002,
       CreateLibrariesDirectory1700000000003,
       CreateErrorEvents1700000000004,
+      AddSessionsAndTwoFactor1700000000005,
     ],
     migrationsRun: false,
     synchronize: false, // Strict requirement: do not use synchronize in production

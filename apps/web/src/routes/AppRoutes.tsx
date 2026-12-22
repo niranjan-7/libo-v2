@@ -11,6 +11,7 @@ import { LibraryDirectoryScreen } from '../components/catalog/LibraryDirectorySc
 import { MyLibrariesPage } from '../pages/MyLibrariesPage';
 import { lazyScreen } from '../lib/lazyScreens';
 const OrganizationHubPage = lazyScreen(() => import('../pages/OrganizationHubPage'), 'OrganizationHubPage');
+const AccountScreen = lazyScreen(() => import('../components/account/AccountScreen'), 'AccountScreen');
 const ApiExplorerScreen = lazyScreen(() => import('../components/api-docs/ApiExplorerScreen'), 'ApiExplorerScreen');
 const ComponentShowcase = lazyScreen(() => import('../components/showcase/ComponentShowcase'), 'ComponentShowcase');
 import {
@@ -122,6 +123,7 @@ export const AppRoutes: React.FC = () => (
           </RequireOrgAdmin>
         }
       />
+      <Route path="account" element={<AccountScreen />} />
       <Route path="showcase" element={<ComponentShowcase />} />
       <Route path="api-explorer" element={<ApiExplorerScreen />} />
 

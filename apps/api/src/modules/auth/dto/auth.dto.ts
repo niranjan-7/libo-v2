@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { RegisterRequest, LoginRequest } from '@library/contracts';
 
@@ -26,4 +26,40 @@ export class LoginDto implements LoginRequest {
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
   password!: string;
+}
+
+export class PasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Password is required' })
+  @MaxLength(200)
+  password!: string;
+}
+
+/** From the authenticator app, or a recovery code */
+export class CodeDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Enter the code' })
+  @MaxLength(30)
+  code!: string;
+}
+
+export class LoginCodeDto extends CodeDto {
+  @IsString()
+  @MaxLength(1000)
+  challenge!: string;
+}
+
+export class PasswordAndCodeDto extends PasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Enter the code' })
+  @MaxLength(30)
+  code!: string;
+}
+
+export class DeleteAccountDto extends PasswordDto {
+  /** Needed with two-step sign-in on */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  code?: string;
 }

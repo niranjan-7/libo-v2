@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { queryClient } from '../lib/queryClient';
 import {
   UserDto,
@@ -10,7 +10,7 @@ import {
   InviteMemberRequest,
   UserLibraryMembershipDto,
 } from '@library/contracts';
-import { api } from '../api/client';
+import { api, SESSION_CHANGED_EVENT } from '../api/client';
 import { ApiError, RECONNECTED_EVENT } from '../api/network';
 import { clearSavedCards } from '../components/library-card/savedCards';
 import { setErrorContext } from '../lib/errorReporter';
@@ -34,7 +34,11 @@ interface AuthContextType {
   myLibraries: UserLibraryMembershipDto[];
   activeLibrary: UserLibraryMembershipDto | null;
   isReaderOnly: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** An owner or admin who has to set up two-step sign-in before anything else */
+  mustSetUpTwoFactor: boolean;
+  /** Resolves to a challenge when a code is needed too (see loginCode), or null once signed in. */
+  login: (email: string, password: string) => Promise<string | null>;
+  loginCode: (challenge: string, code: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
   logout: () => Promise<void>;
   selectOrganization: (orgId: string) => void;
@@ -60,11 +64,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(() => localStorage.getItem('active_org_id'));
   const [selectedLibId, setSelectedLibId] = useState<string | null>(() => localStorage.getItem('active_lib_id'));
 
+  const [mustSetUpTwoFactor, setMustSetUpTwoFactor] = useState(false);
+
   const clearError = () => setError(null);
 
   const refreshData = useCallback(async () => {
     try {
       const meResponse = await api.auth.getMe();
+      setMustSetUpTwoFactor(meResponse.mustSetUpTwoFactor);
+      if (meResponse.mustSetUpTwoFactor) {
+        // The API refuses everything else until then.
+        setUser(meResponse.user);
+        setConnectionError(null);
+        return;
+      }
       const orgsList = await api.organizations.getAll();
 
       let myLibsList: UserLibraryMembershipDto[] = [];
@@ -117,6 +130,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setConnectionError(null);
       // User is not authenticated or session expired
       clearSavedCards();
+      queryClient.clear();
       setUser(null);
       setOrganizations([]);
       setMyLibraries([]);
@@ -133,6 +147,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshData();
   }, []);
 
+  // Another device signed this one out, or this user has just become an admin.
+  const signedIn = useRef(false);
+  signedIn.current = !!user;
+  useEffect(() => {
+    const onChange = async () => {
+      if (!signedIn.current) return;
+      signedIn.current = false; // one check, however many requests were refused
+      await refreshData();
+    };
+    window.addEventListener(SESSION_CHANGED_EVENT, onChange);
+    return () => window.removeEventListener(SESSION_CHANGED_EVENT, onChange);
+  }, [refreshData]);
+
   // If the first session check failed on the connection, finish signing in once the server is back.
   useEffect(() => {
     if (!connectionError) return;
@@ -144,16 +171,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (email: string, password: string) => {
     setError(null);
     try {
-      await api.auth.login({ email, password });
+      const answer = await api.auth.login({ email, password });
+      if ('challenge' in answer) return answer.challenge;
       // Only once accepted: the loading screen replaces the form, which would lose what was typed.
       setIsLoading(true);
       await refreshData();
+      return null;
     } catch (err: any) {
       setError(err.message || 'Login failed');
       throw err;
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const loginCode = async (challenge: string, code: string) => {
+    setError(null);
+    await api.auth.loginCode(challenge, code);
+    setIsLoading(true);
+    await refreshData();
   };
 
   const register = async (email: string, password: string, displayName: string) => {
@@ -354,7 +390,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         myLibraries,
         activeLibrary,
         isReaderOnly,
+        mustSetUpTwoFactor,
         login,
+        loginCode,
         register,
         logout,
         selectOrganization,

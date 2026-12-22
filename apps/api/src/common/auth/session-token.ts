@@ -48,11 +48,14 @@ export function assertCsrfSafe(request: any, extracted: ExtractedToken): void {
   }
 }
 
-export function verifySessionToken(token: string, secret: string): AuthenticatedUser {
-  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { sub: string; email: string; kiosk?: string };
+export type SessionClaims = Pick<AuthenticatedUser, 'userId' | 'sessionId'>;
+
+/** Only checks the signature: whether the session is still open is for `findSession` to say. */
+export function verifySessionToken(token: string, secret: string): SessionClaims {
+  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { sub?: string; sid?: string; kiosk?: string };
   // A device in kiosk mode is nobody's session: only the kiosk's own routes take its token.
-  if (payload.kiosk || !payload.sub) throw new Error('Not a user session');
-  return { userId: payload.sub, email: payload.email };
+  if (payload.kiosk || !payload.sub || !payload.sid) throw new Error('Not a user session');
+  return { userId: payload.sub, sessionId: payload.sid };
 }
 
 /** The session cookie's settings; without a lifetime, for clearing it. */

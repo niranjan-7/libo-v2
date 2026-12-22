@@ -154,11 +154,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       </button>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div className="avatar top-extra">{user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}</div>
-        <div className="top-extra" style={{ fontSize: '12px' }}>
-          <div style={{ fontWeight: 700 }}>{user?.displayName}</div>
-          <div style={{ color: 'var(--muted)', fontSize: '11px' }}>{user?.email}</div>
-        </div>
+        <NavLink to={paths.account} className="account-link top-extra" title="My account">
+          <span className="avatar" aria-hidden="true">{user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}</span>
+          <span>
+            <strong>{user?.displayName}</strong>
+            <small>{user?.email}</small>
+          </span>
+        </NavLink>
         <button onClick={() => logout()} className="btn" style={{ padding: '6px 10px', fontSize: '11px' }} title="Sign Out" aria-label="Sign out">
           <LogOut size={14} />
         </button>

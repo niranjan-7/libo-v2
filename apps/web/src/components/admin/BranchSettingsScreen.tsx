@@ -37,6 +37,7 @@ export const BranchSettingsScreen: React.FC = () => {
     maxPendingReservations: 3,
     pickupWindowHours: 72,
     dailyOverdueFineRate: 10,
+    loanHistoryYears: 2,
     currencyCode: 'INR',
   });
 
@@ -254,6 +255,22 @@ export const BranchSettingsScreen: React.FC = () => {
                   value={circPolicy.currencyCode}
                   onChange={(e) => setCircPolicy({ ...circPolicy, currencyCode: e.target.value.toUpperCase() })}
                   maxLength={5}
+                  disabled={!isStaff}
+                />
+              </FormField>
+
+              <FormField
+                label="Forget Who Borrowed After (Years)"
+                htmlFor="settings-history-years"
+                hint="Counted from the return. Readers who keep their history are left alone."
+              >
+                <TextInput
+                  id="settings-history-years"
+                  type="number"
+                  min={1}
+                  max={10}
+                  value={circPolicy.loanHistoryYears}
+                  onChange={(e) => setCircPolicy({ ...circPolicy, loanHistoryYears: parseInt(e.target.value, 10) || 2 })}
                   disabled={!isStaff}
                 />
               </FormField>

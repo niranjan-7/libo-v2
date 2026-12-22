@@ -26,6 +26,8 @@ export const paths = {
   libraries: '/libraries',
   explore: '/explore',
   organization: '/organization',
+  account: '/account',
+  privacy: '/privacy',
   showcase: '/showcase',
   apiExplorer: '/api-explorer',
   library: (libraryId: string) => `/l/${libraryId}`,
@@ -162,6 +164,7 @@ export function titleForPath(pathname: string): string {
   if (library) return SECTION_TITLES[library[1] as LibrarySection] ?? 'Library';
   if (pathname.startsWith(paths.explore)) return 'Explore Directory';
   if (pathname.startsWith(paths.organization)) return 'Organization Hub';
+  if (pathname.startsWith(paths.account)) return 'My Account';
   if (pathname.startsWith(paths.showcase)) return 'Component Showcase';
   if (pathname.startsWith(paths.apiExplorer)) return 'API Documentation (Swagger)';
   return 'My Libraries';

@@ -143,10 +143,55 @@ export interface LoginRequest {
 export interface AuthResponse {
   user: UserDto;
   token: string;
+  /** An owner or admin who can do nothing else until they set up two-step sign-in */
+  mustSetUpTwoFactor: boolean;
   organizations: Array<{
     organization: OrganizationDto;
     role: OrgRole;
   }>;
+}
+
+/** The password was right, but a code is needed too. */
+export interface TwoFactorChallenge {
+  challenge: string;
+}
+
+export type LoginResponse = AuthResponse | TwoFactorChallenge;
+
+export interface SessionDto {
+  sessionId: string;
+  /** "Chrome on Windows" */
+  device: string;
+  signedInAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
+
+export interface SecurityDto {
+  twoFactorEnabled: boolean;
+  /** Owners and admins, where the server asks for it: it can't be turned off */
+  twoFactorRequired: boolean;
+  recoveryCodesLeft: number;
+  sessions: SessionDto[];
+}
+
+export interface TwoFactorSetupDto {
+  /** For typing into the app by hand */
+  secret: string;
+  /** For the QR code */
+  uri: string;
+}
+
+/** Shown once; only their hashes are stored. */
+export interface RecoveryCodesDto {
+  recoveryCodes: string[];
+}
+
+export interface AccountDeletionDto {
+  /** What has to be settled first */
+  blockers: string[];
+  /** What would be lost */
+  warnings: string[];
 }
 
 export interface CreateOrganizationRequest {
@@ -546,6 +591,8 @@ export interface CirculationPolicyDto {
   pickupWindowHours: number;
   currencyCode: string;
   dailyOverdueFineRate: number;
+  /** Returned loans lose their borrower after this, unless the reader keeps their history. */
+  loanHistoryYears: number;
 }
 
 /** Library-local times, "HH:MM". */

@@ -15,6 +15,7 @@ export const DEFAULT_POLICY: CirculationPolicyDto = {
   pickupWindowHours: 72,
   currencyCode: 'INR',
   dailyOverdueFineRate: 10.0,
+  loanHistoryYears: 2,
 };
 
 /**
@@ -65,6 +66,7 @@ export class CirculationPolicyService {
       pickupWindowHours: val.pickupWindowHours ?? DEFAULT_POLICY.pickupWindowHours,
       currencyCode: val.currencyCode ?? DEFAULT_POLICY.currencyCode,
       dailyOverdueFineRate: val.dailyOverdueFineRate ?? DEFAULT_POLICY.dailyOverdueFineRate,
+      loanHistoryYears: val.loanHistoryYears ?? DEFAULT_POLICY.loanHistoryYears,
     };
   }
 
@@ -91,6 +93,7 @@ export class CirculationPolicyService {
         pickupWindowHours: dto.pickupWindowHours ?? current.pickupWindowHours,
         currencyCode: dto.currencyCode ?? current.currencyCode,
         dailyOverdueFineRate: dto.dailyOverdueFineRate ?? current.dailyOverdueFineRate,
+        loanHistoryYears: dto.loanHistoryYears ?? current.loanHistoryYears,
       };
 
       await manager.query(
