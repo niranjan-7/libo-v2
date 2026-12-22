@@ -47,3 +47,18 @@ This document provides transparent disclosure of current system boundaries, appr
 
 - **Behavior:** Currently, `TenantDatabaseRegistryService` provisions tenant databases on the cluster defined by `TENANT_DB_HOST`.
 - **Limitation:** While the registry schema supports individual `host` and `port` fields per tenant, the provisioning service currently assigns them to the primary configured database host rather than dynamically balancing across heterogeneous multi-cloud database instances.
+
+---
+
+## 7. Branch Transfers
+
+- **Behavior:** A transfer moves a copy for good: it belongs to the receiving branch from the moment they receive it.
+- **Limitation:** There is no loan between branches that returns the copy by itself. To give it back, send it back.
+
+---
+
+## 8. Self-Checkout Kiosk
+
+- **Behavior:** Starting kiosk mode replaces the librarian's session in that browser with one that can only check books out. The PIN ends kiosk mode and signs the device out; it does not bring the librarian's session back. A kiosk stops working after 90 days, or when the person who started it is no longer staff of the branch.
+- **Limitation:** The kiosk only locks the web app. Keeping readers out of the rest of the device needs the browser's or the operating system's own kiosk mode.
+- **Limitation:** A library card is all a reader needs at a kiosk; there is no second check such as a PIN for the reader.

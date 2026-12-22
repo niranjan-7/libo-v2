@@ -3,6 +3,7 @@ import { lazyScreen } from './lib/lazyScreens';
 import { PageSkeleton } from './components/ui/StateIndicators';
 
 const ComponentShowcase = lazyScreen(() => import('./components/showcase/ComponentShowcase'), 'ComponentShowcase');
+const KioskScreen = lazyScreen(() => import('./components/kiosk/KioskScreen'), 'KioskScreen');
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -14,6 +15,7 @@ import { queryClient } from './lib/queryClient';
 import { AppRoutes } from './routes/AppRoutes';
 import { ConnectivityBanner } from './components/ConnectivityBanner';
 import { ConnectionBanner } from './components/ConnectionBanner';
+import { isKioskDevice } from './components/kiosk/kioskDevice';
 import { BookOpen, ArrowLeft, CloudOff } from 'lucide-react';
 import { Button } from './components/ui/Button';
 
@@ -151,9 +153,17 @@ export const App: React.FC = () => {
     <BrowserRouter>
       <ThemeProvider>
         <ToastProvider>
-          <AuthProvider>
-            <MainApp />
-          </AuthProvider>
+          {/* A kiosk has no user, and shows nothing but self-checkout whatever the address says. */}
+          {isKioskDevice() ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <ConnectionBanner />
+              <KioskScreen />
+            </Suspense>
+          ) : (
+            <AuthProvider>
+              <MainApp />
+            </AuthProvider>
+          )}
         </ToastProvider>
       </ThemeProvider>
     </BrowserRouter>

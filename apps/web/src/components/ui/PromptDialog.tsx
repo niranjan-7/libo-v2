@@ -17,11 +17,14 @@ export const PromptDialog: React.FC<{
   maxLength?: number;
   /** Offers the camera, for a copy's barcode; the button's accessible name */
   scanLabel?: string;
+  /** Hides what is typed, for a PIN */
+  password?: boolean;
+  inputMode?: 'numeric';
   /** Placed before the text field */
   children?: React.ReactNode;
   onConfirm: (text: string) => Promise<unknown>;
   onClose: () => void;
-}> = ({ title, description, label, hint, confirmLabel, optional, multiline, maxLength = 500, scanLabel, children, onConfirm, onClose }) => {
+}> = ({ title, description, label, hint, confirmLabel, optional, multiline, maxLength = 500, scanLabel, password, inputMode, children, onConfirm, onClose }) => {
   const id = useId();
   const [text, setText] = useState('');
   const action = useMutation({ mutationFn: () => onConfirm(text.trim()), onSuccess: onClose });
@@ -43,7 +46,7 @@ export const PromptDialog: React.FC<{
             <Textarea {...field} />
           ) : (
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <TextInput {...field} />
+              <TextInput {...field} type={password ? 'password' : 'text'} inputMode={inputMode} autoComplete="off" />
               {scanLabel && <CameraScanButton kind="copy" label={scanLabel} onScanned={setText} />}
             </div>
           )}

@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { paths } from '../shell/navigation';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
@@ -286,6 +287,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           <LoadingState message="Searching library catalog..." />
         </div>
       ) : books.length === 0 ? (
+        <>
         <EmptyState
           title="No Books Found"
           description={
@@ -301,6 +303,15 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
               : undefined
           }
         />
+        {searchTerm.trim() && libraryId && (
+          <p style={{ textAlign: 'center', fontSize: '14px' }}>
+            Not in the library?{' '}
+            <Link to={`${paths.librarySection(libraryId, 'suggestions')}?title=${encodeURIComponent(searchTerm.trim())}`}>
+              Suggest it
+            </Link>
+          </p>
+        )}
+        </>
       ) : (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

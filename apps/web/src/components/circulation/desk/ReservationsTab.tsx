@@ -11,6 +11,8 @@ import { SectionStatus } from '../../ui/SectionStatus';
 import { useToast } from '../../ui/Toast';
 import { ReservationFilter, useDeskIds, useRefreshDesk, useReservations } from './queries';
 import { readerLabel } from './readerLabel';
+import { AskBranchDialog } from '../../transfers/AskBranchDialog';
+import { useTransfers } from '../../transfers/queries';
 import { formatDate } from '../../../lib/dates';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
@@ -35,6 +37,10 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
   const { orgId, libraryId } = useDeskIds();
   const refresh = useRefreshDesk();
   const { showToast } = useToast();
+
+  const [asking, setAsking] = useState<ReservationDto | null>(null);
+  const transfers = useTransfers('open');
+  const coming = (res: ReservationDto) => transfers.data?.items.find((t) => t.reservationId === res.reservationId);
 
   const markReady = useMutation({
     mutationFn: (res: ReservationDto) => api.circulation.markReadyForPickup(orgId!, libraryId!, res.reservationId, {}),
@@ -137,7 +143,13 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
                                 {res.assignedBarcode}
                               </div>
                             ) : (
-                              <span style={{ color: 'var(--muted)', fontSize: '12px' }}>Pending return</span>
+                              <span style={{ color: 'var(--muted)', fontSize: '12px' }}>
+                                {!coming(res)
+                                  ? 'Pending return'
+                                  : coming(res)!.status === 'IN_TRANSIT'
+                                    ? `On its way from ${coming(res)!.branchName}`
+                                    : `Asked ${coming(res)!.branchName}`}
+                              </span>
                             )}
                           </td>
                           <td style={td}>
@@ -157,6 +169,11 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
                           </td>
                           <td style={{ ...td, textAlign: 'right' }}>
                             <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                              {isWaitlisted && !!transfers.data?.branches.length && !coming(res) && (
+                                <Button size="sm" variant="secondary" onClick={() => setAsking(res)}>
+                                  Other branches
+                                </Button>
+                              )}
                               {isAllocated && (
                                 <Button size="sm" variant="primary" disabled={busy} onClick={() => markReady.mutate(res)}>
                                   Confirm Ready (Start 72h)
@@ -193,6 +210,14 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
           )
         }
       </SectionStatus>
+      {asking && (
+        <AskBranchDialog
+          of={{ editionId: asking.editionId }}
+          title={asking.bookTitle}
+          reservationId={asking.reservationId}
+          onClose={() => setAsking(null)}
+        />
+      )}
     </div>
   );
 };

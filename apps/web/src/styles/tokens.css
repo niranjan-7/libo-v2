@@ -2723,3 +2723,156 @@ body.dark .home-section-head a {
   font-size: 22px;
   font-weight: 700;
 }
+
+/* ============================================================
+   Suggestions and the self-checkout kiosk
+   ============================================================ */
+.suggestion-list,
+.kiosk-loans {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.suggestion-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 0;
+}
+.suggestion-list li + li {
+  border-top: 1px solid var(--border);
+}
+.vote-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 58px;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.vote-button.on {
+  border-color: var(--success-text);
+  background: var(--success);
+  color: var(--success-text);
+}
+.vote-button:disabled {
+  cursor: default;
+}
+.kiosk {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  color: var(--text);
+}
+.kiosk > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px;
+  font-size: 18px;
+}
+.kiosk-panel {
+  width: min(620px, 100%);
+  margin: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  font-size: 18px;
+}
+.kiosk-panel h1 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 32px;
+}
+.kiosk-panel p {
+  margin: 0;
+}
+.kiosk-scan {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.kiosk-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 20px;
+}
+.kiosk-input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: var(--focus);
+}
+.kiosk-problem {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--danger);
+  color: var(--danger-text);
+}
+.kiosk-loans {
+  width: 100%;
+  text-align: left;
+}
+.kiosk-loans li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 4px;
+}
+.kiosk-loans li + li {
+  border-top: 1px solid var(--border);
+}
+.kiosk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.kiosk-idle {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+  padding: 18px 24px;
+  background: var(--warn);
+  color: var(--warn-text);
+  font-size: 18px;
+  font-weight: 600;
+}
+.kiosk-receipt {
+  display: none;
+}
+@media print {
+  .kiosk > *:not(.kiosk-receipt) {
+    display: none;
+  }
+  .kiosk {
+    background: none;
+  }
+  .kiosk-receipt {
+    display: block;
+    color: #000;
+  }
+}

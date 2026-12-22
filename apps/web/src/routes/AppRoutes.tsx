@@ -31,6 +31,8 @@ import {
   ReadingPage,
   RequireSection,
   SettingsPage,
+  SuggestionsPage,
+  TransfersPage,
   WantToReadPage,
 } from './LibraryRoutes';
 
@@ -134,6 +136,8 @@ export const AppRoutes: React.FC = () => (
         <Route path="community" element={<CommunityPage />} />
         <Route path="my-loans" element={<MyLoansPage />} />
         <Route path="card" element={<LibraryCardPage />} />
+        <Route path="suggestions" element={<SuggestionsPage />} />
+        <Route path="transfers" element={<RequireSection section="transfers"><TransfersPage /></RequireSection>} />
         <Route path="inventory" element={<RequireSection section="inventory"><InventoryPage /></RequireSection>} />
         <Route path="copy-care" element={<RequireSection section="copy-care"><CopyCarePage /></RequireSection>} />
         <Route path="circulation" element={<RequireSection section="circulation"><CirculationPage /></RequireSection>} />
