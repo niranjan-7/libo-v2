@@ -78,6 +78,10 @@ export async function closeSession(db: Db, sessionId: string, userId: string): P
   return closed > 0;
 }
 
+export async function closeAllSessions(db: Db, userId: string): Promise<void> {
+  await db.query(`DELETE FROM "user_sessions" WHERE "user_id" = $1`, [userId]);
+}
+
 export async function closeOtherSessions(db: Db, keepSessionId: string, userId: string): Promise<number> {
   const [, closed] = await db.query(`DELETE FROM "user_sessions" WHERE "user_id" = $1 AND "session_id" <> $2`, [userId, keepSessionId]);
   return closed;

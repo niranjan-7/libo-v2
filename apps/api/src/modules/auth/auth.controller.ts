@@ -1,17 +1,20 @@
 import {
-  Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, NotFoundException, Param, ParseUUIDPipe, Post, Req, Res, UseGuards,
+  Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Logger, NotFoundException, Param, ParseUUIDPipe, Post, Req, Res, UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { DataSource } from 'typeorm';
-import { AuthResponse, LoginResponse, RecoveryCodesDto, SecurityDto, SessionDto, TwoFactorSetupDto } from '@library/contracts';
+import { AuthResponse, ForgotPasswordResponse, LoginResponse, RecoveryCodesDto, SecurityDto, SessionDto, TwoFactorSetupDto } from '@library/contracts';
 import { AuthService } from './auth.service';
+import { PasswordService } from './password.service';
 import { TwoFactorService } from './two-factor.service';
 import { AUTH_COOKIE_NAME, extractSessionToken, sessionCookie, verifySessionToken } from '../../common/auth/session-token';
 import { closeOtherSessions, closeSession, SESSION_DAYS } from '../../common/auth/sessions';
-import { CodeDto, LoginCodeDto, LoginDto, PasswordAndCodeDto, PasswordDto, RegisterDto } from './dto/auth.dto';
 import {
-  AuthRateLimitGuard, LoginRateLimit, RegisterRateLimit, SensitiveRateLimit,
+  ChangePasswordDto, CodeDto, ForgotPasswordDto, LoginCodeDto, LoginDto, PasswordAndCodeDto, PasswordDto, RegisterDto, ResetPasswordDto,
+} from './dto/auth.dto';
+import {
+  AuthRateLimitGuard, LoginRateLimit, PasswordResetRateLimit, RegisterRateLimit, SensitiveRateLimit,
 } from '../../common/guards/auth-rate-limit.guard';
 import { AllowWithoutTwoFactor } from '../../common/decorators/allow-without-two-factor.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -20,8 +23,11 @@ import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-
 @Controller('auth')
 @AllowWithoutTwoFactor()
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly authService: AuthService,
+    private readonly passwords: PasswordService,
     private readonly twoFactor: TwoFactorService,
     private readonly controlPlane: DataSource,
     private readonly config: ConfigService,
@@ -67,6 +73,38 @@ export class AuthController {
     const result = await this.authService.signIn(userId, userAgent);
     this.setAuthCookie(response, result.token);
     return result;
+  }
+
+  /**
+   * Answers the same, and just as fast, whether or not the address has an account: the work is done
+   * afterwards. What did or didn't happen is only in the server log.
+   */
+  @Post('password/forgot')
+  @UseGuards(AuthRateLimitGuard)
+  @PasswordResetRateLimit()
+  @HttpCode(HttpStatus.OK)
+  forgotPassword(@Body() dto: ForgotPasswordDto): ForgotPasswordResponse {
+    if (!this.passwords.canEmail) return { emailAvailable: false };
+    this.passwords.sendLink(dto.email).catch((err) => this.logger.error(`A password link couldn't be made: ${err.message}`));
+    return { emailAvailable: true };
+  }
+
+  @Post('password/reset')
+  @UseGuards(AuthRateLimitGuard)
+  @PasswordResetRateLimit()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async resetPassword(@Body() dto: ResetPasswordDto): Promise<void> {
+    await this.passwords.reset(dto.token, dto.password);
+  }
+
+  @Post('password/change')
+  @UseGuards(JwtAuthGuard, AuthRateLimitGuard)
+  @SensitiveRateLimit()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async changePassword(@CurrentUser() user: AuthenticatedUser, @Body() dto: ChangePasswordDto): Promise<void> {
+    await this.authService.confirmPassword(user.userId, dto.password);
+    if (await this.authService.hasTwoFactor(user.userId)) await this.twoFactor.verify(user.userId, dto.code ?? '');
+    await this.passwords.change(user, dto.newPassword);
   }
 
   @Post('logout')

@@ -10,6 +10,7 @@ import { OrgMembershipEntity } from '../../database/control-plane/entities/org-m
 import { openSession, signSessionToken } from '../../common/auth/sessions';
 import { isStaffTwoFactorRequired } from '../../config/env.validation';
 import { RegisterDto, LoginDto } from './dto/auth.dto';
+import { hashPassword } from './password.service';
 
 @Injectable()
 export class AuthService {
@@ -27,7 +28,7 @@ export class AuthService {
       throw new ConflictException('A user with this email address already exists');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const passwordHash = await hashPassword(dto.password);
     const user = this.userRepo.create({
       email: dto.email,
       display_name: dto.displayName,

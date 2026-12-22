@@ -12,6 +12,7 @@ import { InitialControlPlane1700000000000 } from '../control-plane/migrations/17
 import { AddUserDisplayName1700000000002 } from '../control-plane/migrations/1700000000002-AddUserDisplayName';
 import { CreateLibrariesDirectory1700000000003 } from '../control-plane/migrations/1700000000003-CreateLibrariesDirectory';
 import { AddSessionsAndTwoFactor1700000000005 } from '../control-plane/migrations/1700000000005-AddSessionsAndTwoFactor';
+import { AddPasswordResets1700000000006 } from '../control-plane/migrations/1700000000006-AddPasswordResets';
 import { CreateErrorEvents1700000000004 } from '../control-plane/migrations/1700000000004-CreateErrorEvents';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../../../.env') });
@@ -40,6 +41,7 @@ async function run() {
       CreateLibrariesDirectory1700000000003,
       CreateErrorEvents1700000000004,
       AddSessionsAndTwoFactor1700000000005,
+      AddPasswordResets1700000000006,
     ],
     synchronize: false,
     logging: true,
