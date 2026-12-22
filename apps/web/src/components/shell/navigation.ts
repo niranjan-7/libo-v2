@@ -34,6 +34,9 @@ export const paths = {
   privacy: '/privacy',
   /** Where a library's link for a new member leads */
   welcome: '/welcome',
+  forgotPassword: '/forgot-password',
+  /** Emailed by the API, with a token after a # */
+  resetPassword: '/reset-password',
   showcase: '/showcase',
   apiExplorer: '/api-explorer',
   library: (libraryId: string) => `/l/${libraryId}`,

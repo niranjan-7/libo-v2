@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FormField, TextInput } from '../ui/Input';
+import { NewPasswordFields } from './NewPasswordFields';
 
 /** Asks for the password, a two-step code, or both, before something a borrowed device shouldn't be enough for. */
 export const ConfirmDialog: React.FC<{
@@ -11,14 +12,17 @@ export const ConfirmDialog: React.FC<{
   confirmLabel: string;
   danger?: boolean;
   password?: boolean;
+  /** Also asks for a new password, which `onConfirm` gets last */
+  newPassword?: boolean;
   code?: boolean;
-  onConfirm: (password: string, code: string) => Promise<unknown>;
+  onConfirm: (password: string, code: string, newPassword: string) => Promise<unknown>;
   onClose: () => void;
   children?: React.ReactNode;
-}> = ({ title, description, confirmLabel, danger, password, code, onConfirm, onClose, children }) => {
+}> = ({ title, description, confirmLabel, danger, password, newPassword, code, onConfirm, onClose, children }) => {
   const id = useId();
   const [typed, setTyped] = useState({ password: '', code: '' });
-  const confirm = useMutation({ mutationFn: () => onConfirm(typed.password, typed.code.trim()) });
+  const [chosen, setChosen] = useState('');
+  const confirm = useMutation({ mutationFn: () => onConfirm(typed.password, typed.code.trim(), chosen) });
   return (
     <Dialog isOpen onClose={onClose} title={title} description={description}>
       <form
@@ -30,7 +34,7 @@ export const ConfirmDialog: React.FC<{
       >
         {children}
         {password && (
-          <FormField label="Your password" htmlFor={`${id}-password`}>
+          <FormField label={newPassword ? 'Current password' : 'Your password'} htmlFor={`${id}-password`}>
             <TextInput
               id={`${id}-password`}
               type="password"
@@ -40,6 +44,7 @@ export const ConfirmDialog: React.FC<{
             />
           </FormField>
         )}
+        {newPassword && <NewPasswordFields onChange={setChosen} />}
         {code && (
           <FormField label="Code from your authenticator app" hint="Or a recovery code" htmlFor={`${id}-code`}>
             <TextInput
@@ -63,7 +68,7 @@ export const ConfirmDialog: React.FC<{
           <Button
             type="submit"
             variant={danger ? 'danger' : 'primary'}
-            disabled={confirm.isPending || (password && !typed.password) || (code && !typed.code.trim())}
+            disabled={confirm.isPending || (password && !typed.password) || (newPassword && !chosen) || (code && !typed.code.trim())}
           >
             {confirm.isPending ? 'Working...' : confirmLabel}
           </Button>

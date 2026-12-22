@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { paths } from './shell/navigation';
 import { PrivacyLink } from './account/PrivacyLink';
 import { BookOpen, LogIn, UserPlus, KeyRound, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
 
@@ -413,6 +415,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
               <LogIn size={16} />
               {isSubmitting ? 'Authenticating...' : 'Sign In'}
             </button>
+            <p style={{ margin: '14px 0 0', textAlign: 'center', fontSize: '13px' }}>
+              <Link to={paths.forgotPassword} state={{ email }} style={{ color: 'var(--success-text)' }}>
+                Forgotten your password?
+              </Link>
+            </p>
           </form>
         )}
 

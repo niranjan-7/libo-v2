@@ -8,7 +8,7 @@ import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-
 import { AuthRateLimitGuard, SensitiveRateLimit } from '../../common/guards/auth-rate-limit.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthService } from '../auth/auth.service';
-import { DeleteAccountDto } from '../auth/dto/auth.dto';
+import { ConfirmIdentityDto } from '../auth/dto/auth.dto';
 import { TwoFactorService } from '../auth/two-factor.service';
 import { AccountService } from './account.service';
 
@@ -54,7 +54,7 @@ export class AccountController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: DeleteAccountDto,
+    @Body() dto: ConfirmIdentityDto,
     @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     await this.auth.confirmPassword(user.userId, dto.password);

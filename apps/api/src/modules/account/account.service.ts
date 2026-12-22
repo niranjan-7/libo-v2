@@ -124,7 +124,7 @@ export class AccountService {
     }
 
     await this.controlPlane.transaction(async (manager) => {
-      for (const table of ['user_sessions', 'user_two_factor', 'org_memberships']) {
+      for (const table of ['user_sessions', 'user_two_factor', 'password_resets', 'org_memberships']) {
         await manager.query(`DELETE FROM "${table}" WHERE "user_id" = $1`, [userId]);
       }
       await manager.query(`DELETE FROM "org_invitations" WHERE LOWER("email") = LOWER($1)`, [email]);

@@ -51,6 +51,14 @@ export async function makeOverdue(orgId: string, barcode: string, days: number):
   });
 }
 
+/** Makes someone's emailed password links as old as if the hour had passed. */
+export async function expirePasswordLinks(userId: string): Promise<void> {
+  await using(controlPlane(), async (db) => {
+    const { rowCount } = await db.query(`UPDATE "password_resets" SET "expires_at" = NOW() WHERE "user_id" = $1`, [userId]);
+    if (rowCount !== 1) throw new Error(`Expected one password link, found ${rowCount}`);
+  });
+}
+
 /** Removes everything a run created: its tenant database, its organization and its accounts. */
 export async function removeRun(runId: string): Promise<void> {
   if (!/^[a-z0-9]{6,}$/.test(runId)) throw new Error(`Refusing to clean up after an odd run id: "${runId}"`);
