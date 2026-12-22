@@ -30,15 +30,16 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-/** A copy that is on the shelf now, so a retried test never trips over the last attempt's book. */
+/** A copy that is on the shelf now and can be lent, so a retried test never trips over the last attempt's book. */
 export async function availableCopy(world: World): Promise<CopyRow> {
   const { items } = await call(
     'GET',
     libraryPath(world, '/inventory?status=AVAILABLE'),
     world.owner.token,
   );
-  if (!items?.length) throw new Error('No copy is available in the test library');
-  return items[0];
+  const copy = items?.find((c: { referenceOnly?: boolean }) => !c.referenceOnly);
+  if (!copy) throw new Error('No copy to lend is available in the test library');
+  return copy;
 }
 
 export const dialog = (page: Page, title: string): Locator =>

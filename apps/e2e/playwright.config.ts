@@ -43,6 +43,8 @@ export default defineConfig({
         SMTP_PASSWORD: '',
         EMAIL_FROM: 'Library <library@library.test>',
         BOOK_LOOKUP_ENABLED: 'false',
+        // Every test signs up its own readers, all from this computer.
+        REGISTRATION_LIMIT: '500',
         DEMO_SEED_ENABLED: 'true',
       },
       reuseExistingServer: false,
