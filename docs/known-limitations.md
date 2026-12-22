@@ -70,7 +70,9 @@ This document provides transparent disclosure of current system boundaries, appr
 - **Behavior:** Two-step sign-in is required for owners and admins when `NODE_ENV` is `production`; `STAFF_TWO_FACTOR_REQUIRED` overrides that. Someone who lost both their app and their recovery codes needs the server's operator: `npm run two-factor:reset -w apps/api -- person@example.com`.
 - **Behavior:** Deleting an account removes the person's name, email, lists, reviews and messages. Money records and logs of staff actions keep an id that no longer leads to anyone.
 - **Limitation:** An organization's owner can't delete their account, because ownership can't be handed over yet.
-- **Limitation:** A password can't be changed or reset in the app yet.
+- **Behavior:** A forgotten password is replaced through an emailed link that works once, for an hour, and points to the address in `CORS_ORIGIN`. An account has at most three working links at a time. Two-step sign-in stays on.
+- **Limitation:** Until email is set up (`SMTP_HOST`, `EMAIL_FROM`), forgotten passwords can't be reset. The screen sends people to the staff, but there is no staff tool for it: the server's operator has to set up email first.
+- **Limitation:** If the email server refuses a password link or is down, the person isn't told, because that would reveal that the address has an account. The server log says so.
 - **Limitation:** If the database of an organization the person isn't a member of can't be reached, downloading or deleting carries on without it, and the server log says so. A request to join that organization would then be left behind.
 - **Limitation:** Copies of the databases, such as backups, still hold deleted accounts until they are discarded.
 - **Limitation:** The privacy page describes what the software does. Before real use, each library should have it checked against the law that applies to it, and add its own contact details.
