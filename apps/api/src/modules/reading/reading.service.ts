@@ -4,6 +4,7 @@ import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import { toCsv } from '../reports/csv';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 
+/** Unless the library's policy says otherwise */
 const FORGET_AFTER_YEARS = 2;
 
 /** A reader's returned loans that they haven't cleared; $1 is the reader, $2 the time zone. */
@@ -128,8 +129,8 @@ export class ReadingService {
   }
 
   /**
-   * Removes the borrower from loans returned over two years ago with every fine on
-   * them settled, unless the loan is in a history its reader keeps. The loan itself
+   * Removes the borrower from loans returned longer ago than the library keeps
+   * (two years, unless its policy says otherwise) with every fine on them settled, unless the loan is in a history its reader keeps. The loan itself
    * stays, so statistics don't change. This can't be undone.
    */
   async forgetOldBorrowers(organizationId: string, libraryId: string): Promise<{ borrowersRemoved: number }> {
@@ -137,7 +138,10 @@ export class ReadingService {
     const [, borrowersRemoved] = await tenantDs.query(
       `UPDATE "loans" l SET "reader_user_id" = NULL, "reservation_id" = NULL, "in_reader_history" = FALSE
        WHERE l.library_id = $1 AND l.reader_user_id IS NOT NULL AND l.status = 'RETURNED'
-         AND l.returned_at < NOW() - make_interval(years => $2)
+         AND l.returned_at < NOW() - make_interval(years => COALESCE((
+           SELECT (s.value->>'loanHistoryYears')::int FROM "library_settings" s
+           WHERE s.library_id = $1 AND s.setting_key = 'circulation_policy'
+         ), $2))
          AND (NOT l.in_reader_history OR EXISTS (
            SELECT 1 FROM "reading_preferences" p WHERE p.user_id = l.reader_user_id AND NOT p.keep_history
          ))

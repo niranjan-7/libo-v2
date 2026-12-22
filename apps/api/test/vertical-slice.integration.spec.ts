@@ -14,7 +14,7 @@ import { TenantDatabaseRegistryService } from '../src/modules/control-plane/tena
 import { TenantConnectionService } from '../src/modules/tenant-connection/tenant-connection.service';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { OrganizationsService } from '../src/modules/organizations/organizations.service';
-import { OrgRole } from '@library/contracts';
+import { AuthResponse, OrgRole } from '@library/contracts';
 
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
@@ -149,10 +149,10 @@ describe('Vertical Slice End-to-End Integration Tests', () => {
       }),
     ).rejects.toThrow();
 
-    const loginResult = await authService.login({
+    const loginResult = (await authService.login({
       email: 'alice@slice-test.com',
       password: 'SecurePassword123!',
-    });
+    })) as AuthResponse;
 
     expect(loginResult.user.email).toBe('alice@slice-test.com');
     expect(loginResult.token).toBeTruthy();

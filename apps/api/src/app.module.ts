@@ -30,6 +30,7 @@ import { QuickFindModule } from './modules/quick-find/quick-find.module';
 import { SuggestionsModule } from './modules/suggestions/suggestions.module';
 import { TransfersModule } from './modules/transfers/transfers.module';
 import { KioskModule } from './modules/kiosk/kiosk.module';
+import { AccountModule } from './modules/account/account.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -71,6 +72,7 @@ import { AppController } from './app.controller';
     SuggestionsModule,
     TransfersModule,
     KioskModule,
+    AccountModule,
     HealthModule,
   ],
   controllers: [AppController],

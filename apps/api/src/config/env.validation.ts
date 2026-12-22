@@ -30,6 +30,19 @@ export class EnvironmentVariables {
   @IsOptional()
   DEMO_SEED_ENABLED?: string;
 
+  // Owners and admins must use two-step sign-in. Defaults to on in production
+  // and off elsewhere, so local demo accounts work with a password alone.
+  @IsIn(['true', 'false'])
+  @IsOptional()
+  STAFF_TWO_FACTOR_REQUIRED?: string;
+
+  // Encrypts authenticator secrets. Uses JWT_SECRET when unset; changing it
+  // means everyone has to set up two-step sign-in again.
+  @IsString()
+  @IsOptional()
+  @MinLength(32, { message: 'TWO_FACTOR_KEY must be at least 32 characters' })
+  TWO_FACTOR_KEY?: string;
+
   // Set to 'false' to stop looking up book details and covers on Open Library
   // (openlibrary.org) by ISBN or title. On by default.
   @IsIn(['true', 'false'])
@@ -148,6 +161,13 @@ export function validateEnvironment(config: Record<string, unknown>) {
   }
 
   return validatedConfig;
+}
+
+/** Whether owners and admins must use two-step sign-in on this server. */
+export function isStaffTwoFactorRequired(config: { get<T = any>(key: string): T | undefined }): boolean {
+  const explicit = config.get<string>('STAFF_TWO_FACTOR_REQUIRED');
+  if (explicit) return explicit === 'true';
+  return config.get<string>('NODE_ENV') === Environment.Production;
 }
 
 /** Whether the demo-catalog seed endpoint is allowed on this server. */

@@ -86,6 +86,13 @@ export class UpdateCirculationPolicyDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(10)
+  loanHistoryYears?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @Max(20)
   maxActiveLoans?: number;
 
