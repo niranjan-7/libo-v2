@@ -15,7 +15,8 @@
     "test:cov": "jest --coverage",
     "migration:run": "ts-node -r tsconfig-paths/register ./src/database/cli/run-control-plane-migrations.ts",
     "migration:tenant:run": "ts-node -r tsconfig-paths/register ./src/database/cli/run-tenant-migrations.ts",
-    "two-factor:reset": "ts-node -r tsconfig-paths/register ./src/database/cli/reset-two-factor.ts"
+    "two-factor:reset": "ts-node -r tsconfig-paths/register ./src/database/cli/reset-two-factor.ts",
+    "password:reset": "ts-node -r tsconfig-paths/register ./src/database/cli/reset-password.ts"
   },
   "dependencies": {
     "@library/contracts": "*",
