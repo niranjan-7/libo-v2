@@ -15,6 +15,9 @@ test('a copy returned damaged is replaced, from the desk to the new copy on the 
   await giveBack.getByLabel('Ask for this copy to be replaced').check();
   await giveBack.getByRole('button', { name: 'Complete Return' }).click();
   await expect(giveBack).toBeHidden();
+  const fee = dialog(page, 'This copy came back worse');
+  await fee.getByRole('button', { name: 'No charge' }).click();
+  await expect(fee).toBeHidden();
 
   await page.getByRole('link', { name: 'Copy Care' }).or(page.getByRole('button', { name: 'Copy Care' })).first().click();
   const request = row(page, copy.barcode);

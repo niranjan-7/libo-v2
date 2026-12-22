@@ -26,7 +26,7 @@ export interface CopyRow {
 export const PASSWORD = 'Password123!';
 
 /** Calls the API directly, for setting up what a test needs before it opens the browser. */
-export async function call<T = any>(method: 'GET' | 'POST', path: string, token?: string, body?: unknown): Promise<T> {
+export async function call<T = any>(method: 'GET' | 'POST' | 'PUT', path: string, token?: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API_ORIGIN}/api/v1${path}`, {
     method,
     headers: {
