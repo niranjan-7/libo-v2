@@ -1,5 +1,6 @@
 import {
   AccountDeletionDto,
+  ForgotPasswordResponse,
   LoginResponse,
   RecoveryCodesDto,
   SecurityDto,
@@ -265,6 +266,13 @@ export const api = {
     /** The second step, with the challenge that `login` answered with. */
     loginCode: async (challenge: string, code: string): Promise<AuthResponse> =>
       request<AuthResponse>('/auth/login/code', { method: 'POST', body: JSON.stringify({ challenge, code }) }),
+    changePassword: async (password: string, newPassword: string, code?: string): Promise<void> =>
+      request<void>('/auth/password/change', { method: 'POST', body: JSON.stringify({ password, newPassword, code }) }),
+    forgotPassword: async (email: string): Promise<ForgotPasswordResponse> =>
+      request<ForgotPasswordResponse>('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+    /** With the token from the emailed link. Signs nobody in. */
+    resetPassword: async (token: string, password: string): Promise<void> =>
+      request<void>('/auth/password/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
     security: async (): Promise<SecurityDto> => request<SecurityDto>('/auth/security'),
     endSession: async (sessionId: string): Promise<void> => request<void>(`/auth/sessions/${sessionId}`, { method: 'DELETE' }),
     endOtherSessions: async (): Promise<{ signedOut: number }> =>

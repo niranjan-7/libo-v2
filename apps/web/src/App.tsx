@@ -4,6 +4,8 @@ import { PageSkeleton } from './components/ui/StateIndicators';
 
 const ComponentShowcase = lazyScreen(() => import('./components/showcase/ComponentShowcase'), 'ComponentShowcase');
 const PrivacyScreen = lazyScreen(() => import('./components/account/PrivacyScreen'), 'PrivacyScreen');
+const ForgotPasswordScreen = lazyScreen(() => import('./components/account/ForgotPasswordScreen'), 'ForgotPasswordScreen');
+const ResetPasswordScreen = lazyScreen(() => import('./components/account/ResetPasswordScreen'), 'ResetPasswordScreen');
 const TwoFactorRequiredScreen = lazyScreen(() => import('./components/account/TwoFactorRequiredScreen'), 'TwoFactorRequiredScreen');
 const KioskScreen = lazyScreen(() => import('./components/kiosk/KioskScreen'), 'KioskScreen');
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -22,16 +24,23 @@ import { isKioskDevice } from './components/kiosk/kioskDevice';
 import { BookOpen, ArrowLeft, CloudOff } from 'lucide-react';
 import { Button } from './components/ui/Button';
 
+/** Readable by anyone, signed in or not. */
+const PUBLIC_SCREENS: Record<string, React.ComponentType> = {
+  [paths.privacy]: PrivacyScreen,
+  [paths.forgotPassword]: ForgotPasswordScreen,
+  [paths.resetPassword]: ResetPasswordScreen,
+};
+
 const MainApp: React.FC = () => {
   const { isAuthenticated, isLoading, connectionError, retryConnection, mustSetUpTwoFactor } = useAuth();
   const { pathname } = useLocation();
   const [showStandaloneShowcase, setShowStandaloneShowcase] = useState(false);
 
-  // Readable by anyone, signed in or not.
-  if (pathname === paths.privacy) {
+  const PublicScreen = PUBLIC_SCREENS[pathname];
+  if (PublicScreen) {
     return (
       <Suspense fallback={<PageSkeleton />}>
-        <PrivacyScreen />
+        <PublicScreen />
       </Suspense>
     );
   }

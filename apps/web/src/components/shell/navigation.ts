@@ -28,6 +28,9 @@ export const paths = {
   organization: '/organization',
   account: '/account',
   privacy: '/privacy',
+  forgotPassword: '/forgot-password',
+  /** Emailed by the API, with a token after a # */
+  resetPassword: '/reset-password',
   showcase: '/showcase',
   apiExplorer: '/api-explorer',
   library: (libraryId: string) => `/l/${libraryId}`,
