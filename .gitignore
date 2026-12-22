@@ -7,6 +7,10 @@ dist/
 build/
 coverage/
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Environment files (keep .env.example)
 .env
 .env.local

@@ -142,9 +142,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, password: string) => {
     setError(null);
-    setIsLoading(true);
     try {
       await api.auth.login({ email, password });
+      // Only once accepted: the loading screen replaces the form, which would lose what was typed.
+      setIsLoading(true);
       await refreshData();
     } catch (err: any) {
       setError(err.message || 'Login failed');
@@ -156,9 +157,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const register = async (email: string, password: string, displayName: string) => {
     setError(null);
-    setIsLoading(true);
     try {
       await api.auth.register({ email, password, displayName });
+      setIsLoading(true);
       await refreshData();
     } catch (err: any) {
       setError(err.message || 'Registration failed');
