@@ -32,6 +32,7 @@ export interface SweepSummary {
  * - Event reminders: hourly; one a day before each event, between 9:00 and 21:00 library time.
  * - Loan privacy: daily; old, settled loans lose their borrower.
  * - Notification delivery retries: every 5 minutes.
+ * - Unfinished organizations: every 15 minutes; removes what interrupted sign-ups left behind.
  */
 @Injectable()
 export class JobsSchedulerService {
@@ -103,6 +104,13 @@ export class JobsSchedulerService {
     if (this.enabled) await this.sweepAllOrganizations();
   }
 
+  @Cron('7-59/15 * * * *', { name: 'abandoned-organization-sweep' })
+  async scheduledAbandonedOrganizations(): Promise<void> {
+    if (!this.enabled) return;
+    const removed = await this.registryService.discardAbandonedOrganizations();
+    if (removed) this.logger.log(`Removed ${removed} organization(s) that were never fully set up`);
+  }
+
   /**
    * Runs a per-library job for every active library in every healthy tenant.
    * `onlyOrganizationIds` narrows the sweep (used by tests and manual runs).
@@ -115,8 +123,9 @@ export class JobsSchedulerService {
     for (const orgId of await this.organizations(onlyOrganizationIds)) {
       let libraryIds: string[];
       try {
-        const tenantDs = await this.tenantConnectionService.getTenantConnection(orgId);
-        const rows = await tenantDs.query(`SELECT "library_id" FROM "libraries" WHERE "status" = 'ACTIVE'`);
+        const rows = await this.tenantConnectionService.withTenant(orgId, (db) =>
+          db.query(`SELECT "library_id" FROM "libraries" WHERE "status" = 'ACTIVE'`),
+        );
         libraryIds = rows.map((r: any) => r.library_id);
       } catch (err: any) {
         summary.failed++;
@@ -159,7 +168,8 @@ export class JobsSchedulerService {
 
   private async runOne(summary: SweepSummary, target: string, run: () => Promise<{ success: boolean; error?: string }>) {
     try {
-      const result = await run();
+      // Lets go of this organization's database before moving on to the next.
+      const result = await this.tenantConnectionService.runInScope(run);
       if (result.success) summary.ran++;
       else {
         summary.failed++;

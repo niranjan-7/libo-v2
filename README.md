@@ -101,7 +101,7 @@ library-platform/
   ```bash
   npm run migration:tenant:run --workspace=@library/api
   ```
-  Applies tenant schema migrations across all registered healthy tenant databases.
+  Applies tenant schema migrations across all tenant databases and records how each one went. An organization whose migration fails answers 503 until a later run succeeds.
 
 ### 4.3 Running Applications
 - **Start NestJS API (Development mode with hot reload):**

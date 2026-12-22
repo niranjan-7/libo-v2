@@ -30,3 +30,6 @@ export const TENANT_MIGRATIONS = [
   AddCommunityAndFamily1700000000011,
   AddCatalogSearch1700000000012,
 ];
+
+/** The number of the newest migration: what `schema_version` says once a database is up to date. */
+export const TENANT_SCHEMA_VERSION = TENANT_MIGRATIONS[TENANT_MIGRATIONS.length - 1].name.slice(-13);

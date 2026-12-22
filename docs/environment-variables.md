@@ -23,7 +23,7 @@ The control-plane database stores global entities: Users, Organizations, Members
 | :--- | :---: | :---: | :--- |
 | `CONTROL_PLANE_DB_HOST` | Yes | `localhost` | Hostname or IP of the control-plane PostgreSQL instance. |
 | `CONTROL_PLANE_DB_PORT` | No | `5432` | Port of the control-plane PostgreSQL instance. |
-| `CONTROL_PLANE_DB_USER` | Yes | `postgres` | Database superuser or administrator with permissions to manage `control_plane_db` and issue `CREATE DATABASE`. |
+| `CONTROL_PLANE_DB_USER` | Yes | `postgres` | Database superuser or administrator with permissions to manage `control_plane_db`. |
 | `CONTROL_PLANE_DB_PASSWORD` | Yes | `postgres` | Password for the control-plane database user. |
 | `CONTROL_PLANE_DB_NAME` | No | `control_plane_db` | Name of the primary control-plane database. |
 | `CONTROL_PLANE_DB_LOGGING`| No | `false` | Enable TypeORM SQL query logging (`true`/`false`). Recommended `false` in production. |
@@ -38,8 +38,9 @@ These credentials are used by `TenantDatabaseRegistryService` and `TenantConnect
 | :--- | :---: | :---: | :--- |
 | `TENANT_DB_HOST` | Yes | `localhost` | Hostname or IP of the PostgreSQL instance hosting tenant databases. |
 | `TENANT_DB_PORT` | No | `5432` | Port of the tenant PostgreSQL instance. |
-| `TENANT_DB_USER` | Yes | `postgres` | PostgreSQL user used to connect to provisioned tenant databases. |
+| `TENANT_DB_USER` | Yes | `postgres` | PostgreSQL user that creates, drops and connects to tenant databases. Needs the `CREATEDB` privilege. |
 | `TENANT_DB_PASSWORD` | Yes | `postgres` | PostgreSQL password used to connect to provisioned tenant databases. |
+| `TENANT_DB_ADMIN_DATABASE` | No | `postgres` | Existing database on the tenant server to connect to while creating or dropping others. Some hosted services use another name, such as `defaultdb`. |
 | `TENANT_DB_TEMPLATE_NAME`| No | `tenant_template_db` | Optional database template name if creating databases via `TEMPLATE`. |
 
 *Note: Database names, hosts, and credentials are strictly held in server memory and control-plane registry. They are never sent to the client.*

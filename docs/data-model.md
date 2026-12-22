@@ -69,7 +69,9 @@ CREATE TABLE tenant_database_registry (
     database_name VARCHAR(100) NOT NULL,
     secret_reference VARCHAR(255) NOT NULL, -- KMS / Vault key reference
     schema_version VARCHAR(50) NOT NULL DEFAULT '1.0.0',
-    status VARCHAR(50) NOT NULL DEFAULT 'HEALTHY', -- PROVISIONING, HEALTHY, MIGRATING
+    status VARCHAR(50) NOT NULL DEFAULT 'HEALTHY', -- PROVISIONING, HEALTHY, MIGRATION_FAILED
+    migrated_at TIMESTAMPTZ NULL,
+    last_error TEXT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

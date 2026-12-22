@@ -36,7 +36,7 @@ mkdir -p "$BACKUP_DIR"
 
 # Query active tenant database names from control-plane
 TENANTS=$(psql -h "$CONTROL_PLANE_DB_HOST" -U "$CONTROL_PLANE_DB_USER" -d "$CONTROL_PLANE_DB_NAME" -t -A -c \
-  "SELECT database_name FROM tenant_database_registry WHERE status = 'HEALTHY'")
+  "SELECT database_name FROM tenant_database_registry WHERE status IN ('HEALTHY', 'MIGRATION_FAILED')")
 
 for T_DB in $TENANTS; do
   echo "Backing up tenant database: $T_DB..."
@@ -111,17 +111,19 @@ Tenant database provisioning is fully automated and triggered on organization re
 
 1. **Organization Creation:**
    - The user submits an organization creation request (`POST /api/v1/organizations`).
-   - The central control plane transaction inserts the `organizations` record and creator's `OWNER` membership.
+   - One control-plane transaction inserts the organization, as `PROVISIONING`, and its creator's `OWNER` membership.
 2. **Database Naming & Sanitization:**
    - Database name is generated deterministically: `tenant_${slug}_${orgIdPrefix}`.
    - Slugs are restricted to `[a-z0-9_]` with length ceilings. No client-supplied connection parameters are ever accepted.
-3. **Physical Creation & Schema Migration:**
-   - `CREATE DATABASE "<database_name>"` is executed on the PostgreSQL instance.
-   - Initial tenant migrations (`1700000000001-InitialTenantSchema.ts`) are immediately executed, creating all 31 tenant-specific tables, triggers, and indices.
-4. **Registry Registration:**
-   - A row is written to `tenant_database_registry` with `status = 'HEALTHY'` and `schema_version = '1.0.0'`.
-5. **Initial Library Provisioning:**
-   - The initial library branch is provisioned with default timezone and reader profile.
+3. **Registry Entry:**
+   - A row is written to `tenant_database_registry` with `status = 'PROVISIONING'`, before the database exists, so it can be found if the process dies.
+4. **Physical Creation, Schema and First Library:**
+   - `CREATE DATABASE` runs on the server at `TENANT_DB_HOST`, as `TENANT_DB_USER`, connected to `TENANT_DB_ADMIN_DATABASE`.
+   - All tenant migrations are applied, then the first library and the creator's reader profile are added.
+5. **Opening:**
+   - The registry entry becomes `HEALTHY` and the organization `ACTIVE`. Until then nobody can use it.
+
+**When a step fails**, the database, the registry entry and the organization are removed, the person is asked to try again, and the slug is free. If the process dies halfway, a job (every 15 minutes) removes organizations still `PROVISIONING` after 15 minutes; so does the next attempt to use that slug. An organization marked `DISCARDING` is one whose removal hasn't succeeded yet; the server log says why.
 
 ---
 
@@ -136,10 +138,18 @@ npm run migration:run --workspace=@library/api
 ```
 
 ### 4.2 Running Fleet-Wide Tenant Migrations
-Applies new tenant schema versions across all registered healthy tenant databases:
+Applies new tenant schema versions across all tenant databases, including those where it failed before:
 ```bash
 npm run migration:tenant:run --workspace=@library/api
 ```
+Run the control-plane migrations first. The command exits with 1 if any database failed. An organization left on an old schema is marked `MIGRATION_FAILED` and answers 503 (within 30 seconds, for an API that is already running). Fix the cause and run it again: that puts it back.
+
+To see where each database stands:
+```sql
+SELECT database_name, status, schema_version, migrated_at, last_error
+FROM tenant_database_registry ORDER BY status, database_name;
+```
+`schema_version` is the number of the newest migration applied. It says `1.0.0` until the first run after upgrading to the version that records it.
 
 To migrate a single specific organization tenant database:
 ```bash
@@ -152,7 +162,8 @@ npx ts-node -r tsconfig-paths/register ./src/database/cli/run-tenant-migrations.
 
 The NestJS API employs an LRU-managed `TenantConnectionService`:
 
-- **Pool Size:** Each active tenant database maintains a local connection pool (default: 5 connections, max: 20).
+- **Pool Size:** At most 5 connections per tenant database (`TENANT_DB_POOL_MAX`) and 12 tenant databases open at once (`TENANT_DB_MAX_POOLS`), per API instance.
+- **Making Room:** Opening one more closes the pool unused for longest, never one that a request or job is still using. If the log says `All 12 tenant pools are busy`, raise `TENANT_DB_MAX_POOLS`, keeping the total under the server's `max_connections`.
 - **Idle Eviction Policy:** Any tenant pool idle for >10 minutes is automatically destroyed and removed from the active map.
 - **Graceful Shutdown:** On `SIGTERM` / `SIGINT`, `TenantConnectionService.onApplicationShutdown()` awaits active queries and cleanly destroys all open pools.
 
