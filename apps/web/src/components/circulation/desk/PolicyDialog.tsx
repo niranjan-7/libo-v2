@@ -19,6 +19,7 @@ const DEFAULT_POLICY: CirculationPolicyDto = {
   pickupWindowHours: 72,
   currencyCode: 'INR',
   dailyOverdueFineRate: 10,
+  loanHistoryYears: 2,
 };
 
 const row: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' };
@@ -123,6 +124,21 @@ export const PolicyDialog: React.FC<{ isOpen: boolean; policy?: CirculationPolic
             />
           </FormField>
         </div>
+        <FormField
+          label="Forget Who Borrowed After (Years)"
+          required
+          htmlFor="policy-history-years"
+          hint="Counted from the return. Loans with unpaid fines, and readers who keep their history, are left alone."
+        >
+          <TextInput
+            id="policy-history-years"
+            type="number"
+            min="1"
+            max="10"
+            value={String(form.loanHistoryYears)}
+            onChange={num('loanHistoryYears', 2)}
+          />
+        </FormField>
         <Switch
           label="Block renewals while another reader is waiting"
           description="Applies to readers. Staff can renew any loan at the desk."

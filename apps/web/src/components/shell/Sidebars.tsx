@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Building2, Code2, Database, Globe, Library, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Building2, Code2, Database, Globe, Library, Sparkles, UserRound, X } from 'lucide-react';
 import { libraryNavFor, paths, rolePillClass } from './navigation';
 import { useLibraryModel } from './useLibraryModel';
 
@@ -64,6 +64,12 @@ export const LibrarySidebar: React.FC<{ libraryId: string; onNavigate: () => voi
       </nav>
 
       <div style={{ marginTop: 'auto', paddingTop: '16px' }}>
+        <NavLink to={paths.account} className={navClass} onClick={onNavigate}>
+          <span className="nav-number" aria-hidden="true">
+            <UserRound size={13} />
+          </span>
+          <span>My Account</span>
+        </NavLink>
         <NavLink
           to={paths.apiExplorer}
           onClick={onNavigate}
@@ -160,6 +166,13 @@ export const HubSidebar: React.FC<{ isMobileOpen: boolean; onNavigate: () => voi
             </span>
           </NavLink>
         )}
+
+        <NavLink to={paths.account} className={navClass} onClick={onNavigate}>
+          <span className="nav-number" aria-hidden="true">
+            <UserRound size={13} />
+          </span>
+          <span>My Account</span>
+        </NavLink>
 
         <div className="section-label" style={{ marginTop: '10px' }}>Design System</div>
         <NavLink

@@ -170,7 +170,8 @@ export const ReadingScreen: React.FC = () => {
               />
               <p className="fine-print">
                 The library keeps its own record of each loan. If you turn your history off or clear it, your name is
-                removed from those loans two years after the book is returned, once any fines on them are paid.
+                removed from those loans some time after the book is returned, once any fines on them are paid: two years,
+                unless your library chose otherwise.
               </p>
               {data.keepHistory && (
                 <Button size="sm" onClick={() => setConfirmClear(true)}>

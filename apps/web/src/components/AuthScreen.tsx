@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { PrivacyLink } from './account/PrivacyLink';
 import { BookOpen, LogIn, UserPlus, KeyRound, AlertCircle, CheckCircle2, Sparkles } from 'lucide-react';
 
 export interface AuthScreenProps {
@@ -7,7 +8,7 @@ export interface AuthScreenProps {
 }
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
-  const { login, register, acceptInvite, error, clearError } = useAuth();
+  const { login, loginCode, register, acceptInvite, error, clearError } = useAuth();
   const [tab, setTab] = useState<'login' | 'register' | 'invite'>('login');
   const [inviteAuthMode, setInviteAuthMode] = useState<'register' | 'login'>('register');
 
@@ -16,6 +17,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [inviteToken, setInviteToken] = useState('');
+
+  // Set once the password was right and a code is needed too
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
 
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -48,7 +53,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
 
     setIsSubmitting(true);
     try {
-      await login(email, password);
+      const needsCode = await login(email, password);
+      if (needsCode) {
+        setChallenge(needsCode);
+        return;
+      }
       if (inviteToken.trim()) {
         try {
           await acceptInvite(inviteToken.trim());
@@ -58,6 +67,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
       }
     } catch (err: any) {
       setFormError(err.message || 'Login failed. Please check your credentials.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!challenge) return;
+    setFormError(null);
+    setIsSubmitting(true);
+    try {
+      await loginCode(challenge, code.trim());
+      if (inviteToken.trim()) await acceptInvite(inviteToken.trim()).catch(() => undefined);
+    } catch (err: any) {
+      setFormError(err.message);
+      setCode('');
     } finally {
       setIsSubmitting(false);
     }
@@ -121,7 +146,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
         }
         await register(email, password, displayName);
       } else {
-        await login(email, password);
+        const needsCode = await login(email, password);
+        if (needsCode) {
+          setChallenge(needsCode);
+          return;
+        }
       }
 
       await acceptInvite(trimmedToken);
@@ -188,7 +217,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
 
         {/* Tab Switcher */}
         <div style={{
-          display: 'grid',
+          display: challenge ? 'none' : 'grid',
           gridTemplateColumns: '1fr 1fr 1fr',
           gap: '6px',
           background: 'var(--canvas)',
@@ -290,8 +319,50 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
           </div>
         )}
 
+        {/* Second step */}
+        {challenge && (
+          <form onSubmit={handleCode} aria-label="Two-step sign-in">
+            <label htmlFor="login-code" style={{ display: 'block', fontSize: '14px', fontWeight: 700, marginBottom: '6px' }}>
+              Code from your authenticator app
+            </label>
+            <input
+              id="login-code"
+              className="input"
+              autoFocus
+              autoComplete="one-time-code"
+              value={code}
+              maxLength={30}
+              onChange={(e) => setCode(e.target.value)}
+              aria-describedby="login-code-hint"
+            />
+            <small id="login-code-hint" style={{ display: 'block', color: 'var(--muted)', margin: '6px 0 20px' }}>
+              No phone at hand? Use one of your recovery codes.
+            </small>
+            <button
+              type="submit"
+              disabled={isSubmitting || !code.trim()}
+              className="btn primary"
+              style={{ width: '100%', justifyContent: 'center', padding: '12px' }}
+            >
+              {isSubmitting ? 'Checking...' : 'Continue'}
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              style={{ width: '100%', justifyContent: 'center', marginTop: '8px' }}
+              onClick={() => {
+                setChallenge(null);
+                setCode('');
+                setFormError(null);
+              }}
+            >
+              Start again
+            </button>
+          </form>
+        )}
+
         {/* Form: Login */}
-        {tab === 'login' && (
+        {!challenge && tab === 'login' && (
           <form onSubmit={handleLogin}>
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--text)' }}>
@@ -346,7 +417,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
         )}
 
         {/* Form: Register */}
-        {tab === 'register' && (
+        {!challenge && tab === 'register' && (
           <form onSubmit={handleRegister}>
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--text)' }}>
@@ -446,7 +517,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
         )}
 
         {/* Form: Invite */}
-        {tab === 'invite' && (
+        {!challenge && tab === 'invite' && (
           <form onSubmit={handleAcceptInvite}>
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '6px', color: 'var(--text)' }}>
@@ -598,6 +669,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
           </form>
         )}
 
+        <p style={{ textAlign: 'center', fontSize: '12px', margin: '18px 0 0' }}>
+          <PrivacyLink />
+        </p>
         {onOpenShowcase && (
           <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--border)', textAlign: 'center' }}>
             <button

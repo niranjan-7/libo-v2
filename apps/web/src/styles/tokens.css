@@ -2876,3 +2876,135 @@ body.dark .home-section-head a {
     color: #000;
   }
 }
+
+/* ============================================================
+   Account: two-step sign-in, devices, personal data
+   ============================================================ */
+.account-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 760px;
+}
+.account-page h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.account-page .card > p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.device-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.device-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  font-size: 14px;
+}
+.device-list li + li {
+  border-top: 1px solid var(--border);
+}
+.device-list .care-note,
+.danger-zone .care-note {
+  display: block;
+}
+.danger-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.recovery-codes {
+  list-style: none;
+  margin: 0;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--canvas);
+  font-family: monospace;
+  font-size: 15px;
+  text-align: center;
+}
+.two-factor-qr {
+  width: 190px;
+  align-self: center;
+  padding: 8px;
+  border-radius: 12px;
+  /* Scanners need dark on light, whatever the theme. */
+  background: #fff;
+}
+.two-factor-key {
+  overflow-wrap: anywhere;
+}
+.plain-points {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.narrow-page,
+.privacy-page {
+  max-width: 500px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 40px 20px;
+  color: var(--text);
+}
+.narrow-page h1,
+.privacy-page h1 {
+  margin: 12px 0 10px;
+  font-family: var(--font-heading);
+  font-size: 24px;
+}
+.privacy-page {
+  max-width: 720px;
+  line-height: 1.65;
+}
+.privacy-page h2 {
+  margin: 26px 0 6px;
+  font-size: 17px;
+}
+.privacy-page ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.privacy-page li + li {
+  margin-top: 6px;
+}
+.account-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 12px;
+  text-decoration: none;
+}
+.account-link strong,
+.account-link small {
+  display: block;
+}
+.account-link small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.account-page .card + .card {
+  margin-top: 18px;
+}

@@ -62,3 +62,15 @@ This document provides transparent disclosure of current system boundaries, appr
 - **Behavior:** Starting kiosk mode replaces the librarian's session in that browser with one that can only check books out. The PIN ends kiosk mode and signs the device out; it does not bring the librarian's session back. A kiosk stops working after 90 days, or when the person who started it is no longer staff of the branch.
 - **Limitation:** The kiosk only locks the web app. Keeping readers out of the rest of the device needs the browser's or the operating system's own kiosk mode.
 - **Limitation:** A library card is all a reader needs at a kiosk; there is no second check such as a PIN for the reader.
+
+---
+
+## 9. Accounts and Personal Data
+
+- **Behavior:** Two-step sign-in is required for owners and admins when `NODE_ENV` is `production`; `STAFF_TWO_FACTOR_REQUIRED` overrides that. Someone who lost both their app and their recovery codes needs the server's operator: `npm run two-factor:reset -w apps/api -- person@example.com`.
+- **Behavior:** Deleting an account removes the person's name, email, lists, reviews and messages. Money records and logs of staff actions keep an id that no longer leads to anyone.
+- **Limitation:** An organization's owner can't delete their account, because ownership can't be handed over yet.
+- **Limitation:** A password can't be changed or reset in the app yet.
+- **Limitation:** If the database of an organization the person isn't a member of can't be reached, downloading or deleting carries on without it, and the server log says so. A request to join that organization would then be left behind.
+- **Limitation:** Copies of the databases, such as backups, still hold deleted accounts until they are discarded.
+- **Limitation:** The privacy page describes what the software does. Before real use, each library should have it checked against the law that applies to it, and add its own contact details.

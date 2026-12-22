@@ -1,4 +1,9 @@
 import {
+  AccountDeletionDto,
+  LoginResponse,
+  RecoveryCodesDto,
+  SecurityDto,
+  TwoFactorSetupDto,
   BranchAvailabilityDto,
   CreateSuggestionRequest,
   CreateSuggestionResponse,
@@ -164,6 +169,9 @@ export function withSignal<T>(signal: AbortSignal | undefined, call: () => Promi
 /** Calls that do slow work on the server (Open Library lookups, imports, reports) get longer than the usual 15 s. */
 const SLOW_CALL_TIMEOUT_MS = 120_000;
 
+/** Sent when the API stops accepting this session: signed out elsewhere, or two-step sign-in is now needed. */
+export const SESSION_CHANGED_EVENT = 'libo:session-changed';
+
 async function request<T>(endpoint: string, options: RequestInit = {}, timing: { timeoutMs?: number } = {}): Promise<T> {
   const signal = options.signal ?? pendingSignal;
   pendingSignal = undefined;
@@ -193,6 +201,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}, timing: {
     // A proxy's HTML error page (or no body) means the API itself didn't answer.
     const fallback =
       response.status >= 500 ? MESSAGES.serverDown(response.status) : `Request failed with status ${response.status}`;
+    // Not for the call that checks the session: that would go round in circles.
+    if ((response.status === 401 || data?.code === 'TWO_FACTOR_REQUIRED') && endpoint !== '/auth/me') {
+      window.dispatchEvent(new Event(SESSION_CHANGED_EVENT));
+    }
     throw new ApiError(message || fallback, 'http', response.status);
   }
 
@@ -236,8 +248,8 @@ export const api = {
       });
       return res;
     },
-    login: async (body: LoginRequest): Promise<AuthResponse> => {
-      const res = await request<AuthResponse>('/auth/login', {
+    login: async (body: LoginRequest): Promise<LoginResponse> => {
+      const res = await request<LoginResponse>('/auth/login', {
         method: 'POST',
         body: JSON.stringify(body),
       });
@@ -250,6 +262,28 @@ export const api = {
     getMe: async (): Promise<AuthResponse> => {
       return request<AuthResponse>('/auth/me');
     },
+    /** The second step, with the challenge that `login` answered with. */
+    loginCode: async (challenge: string, code: string): Promise<AuthResponse> =>
+      request<AuthResponse>('/auth/login/code', { method: 'POST', body: JSON.stringify({ challenge, code }) }),
+    security: async (): Promise<SecurityDto> => request<SecurityDto>('/auth/security'),
+    endSession: async (sessionId: string): Promise<void> => request<void>(`/auth/sessions/${sessionId}`, { method: 'DELETE' }),
+    endOtherSessions: async (): Promise<{ signedOut: number }> =>
+      request<{ signedOut: number }>('/auth/sessions/end-others', { method: 'POST' }),
+    setUpTwoFactor: async (password: string): Promise<TwoFactorSetupDto> =>
+      request<TwoFactorSetupDto>('/auth/two-factor/setup', { method: 'POST', body: JSON.stringify({ password }) }),
+    enableTwoFactor: async (code: string): Promise<RecoveryCodesDto> =>
+      request<RecoveryCodesDto>('/auth/two-factor/enable', { method: 'POST', body: JSON.stringify({ code }) }),
+    renewRecoveryCodes: async (code: string): Promise<RecoveryCodesDto> =>
+      request<RecoveryCodesDto>('/auth/two-factor/recovery-codes', { method: 'POST', body: JSON.stringify({ code }) }),
+    disableTwoFactor: async (password: string, code: string): Promise<void> =>
+      request<void>('/auth/two-factor/disable', { method: 'POST', body: JSON.stringify({ password, code }) }),
+  },
+  account: {
+    download: async (format: 'json' | 'csv'): Promise<string> =>
+      downloadFile(`/account/export?format=${format}`, `my-library-data.${format}`),
+    deletionCheck: async (): Promise<AccountDeletionDto> => request<AccountDeletionDto>('/account/deletion'),
+    delete: async (password: string, code?: string): Promise<void> =>
+      request<void>('/account/delete', { method: 'POST', body: JSON.stringify({ password, code }) }, { timeoutMs: SLOW_CALL_TIMEOUT_MS }),
   },
   errors: {
     list: async (orgId: string, status: 'open' | 'resolved' | 'all' = 'open'): Promise<{ items: ErrorEventSummaryDto[] }> => {

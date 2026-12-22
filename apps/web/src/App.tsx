@@ -3,13 +3,16 @@ import { lazyScreen } from './lib/lazyScreens';
 import { PageSkeleton } from './components/ui/StateIndicators';
 
 const ComponentShowcase = lazyScreen(() => import('./components/showcase/ComponentShowcase'), 'ComponentShowcase');
+const PrivacyScreen = lazyScreen(() => import('./components/account/PrivacyScreen'), 'PrivacyScreen');
+const TwoFactorRequiredScreen = lazyScreen(() => import('./components/account/TwoFactorRequiredScreen'), 'TwoFactorRequiredScreen');
 const KioskScreen = lazyScreen(() => import('./components/kiosk/KioskScreen'), 'KioskScreen');
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
 import { OfflineCards } from './components/library-card/OfflineCards';
 import { AuthScreen } from './components/AuthScreen';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useLocation } from 'react-router-dom';
+import { paths } from './components/shell/navigation';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { AppRoutes } from './routes/AppRoutes';
@@ -20,8 +23,18 @@ import { BookOpen, ArrowLeft, CloudOff } from 'lucide-react';
 import { Button } from './components/ui/Button';
 
 const MainApp: React.FC = () => {
-  const { isAuthenticated, isLoading, connectionError, retryConnection } = useAuth();
+  const { isAuthenticated, isLoading, connectionError, retryConnection, mustSetUpTwoFactor } = useAuth();
+  const { pathname } = useLocation();
   const [showStandaloneShowcase, setShowStandaloneShowcase] = useState(false);
+
+  // Readable by anyone, signed in or not.
+  if (pathname === paths.privacy) {
+    return (
+      <Suspense fallback={<PageSkeleton />}>
+        <PrivacyScreen />
+      </Suspense>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -138,7 +151,11 @@ const MainApp: React.FC = () => {
       {/* The scaffold health panel is a developer tool; users get the slim connection bar instead. */}
       {import.meta.env.DEV && <ConnectivityBanner />}
       <ConnectionBanner />
-      {isAuthenticated ? (
+      {isAuthenticated && mustSetUpTwoFactor ? (
+        <Suspense fallback={<PageSkeleton />}>
+          <TwoFactorRequiredScreen />
+        </Suspense>
+      ) : isAuthenticated ? (
         <AppRoutes />
       ) : (
         <AuthScreen onOpenShowcase={() => setShowStandaloneShowcase(true)} />
