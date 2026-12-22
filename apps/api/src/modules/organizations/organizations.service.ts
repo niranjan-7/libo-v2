@@ -24,6 +24,7 @@ import { UserEntity } from '../../database/control-plane/entities/user.entity';
 import { ControlPlaneAuditLogEntity } from '../../database/control-plane/entities/control-plane-audit.entity';
 import { LibraryDirectoryEntity } from '../../database/control-plane/entities/library-directory.entity';
 import { TenantDatabaseRegistryService } from '../control-plane/tenant-database-registry.service';
+import { realEmail } from '../../common/placeholder-email';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import {
   CreateOrganizationDto,
@@ -506,8 +507,8 @@ export class OrganizationsService {
 
       return {
         userId: m.user_id,
-        email: u?.email || '',
-        displayName: u?.display_name || u?.email || 'User',
+        email: realEmail(u?.email) ?? '',
+        displayName: u?.display_name || realEmail(u?.email) || 'User',
         role: effectiveRole,
         libraryRole: libInfo?.role,
         status: m.status,
@@ -564,7 +565,7 @@ export class OrganizationsService {
     // first sign-in link could take the new role over.
     if (dto.role === OrgRole.ADMIN || dto.role === OrgRole.OWNER || dto.role === 'LIBRARIAN') {
       const target = await this.userRepo.findOne({ where: { user_id: targetUserId } });
-      if (target?.status === 'INVITED') {
+      if (target?.status === 'INVITED' || target?.status === 'MANAGED') {
         throw new BadRequestException('This person has to sign in once before they can get a staff role');
       }
     }

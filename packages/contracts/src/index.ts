@@ -321,6 +321,10 @@ export interface BookWorkDto {
   reviewCount: number;
   publicationYear?: number;
   createdAt: string;
+  /** What staff chose; null leaves it to the categories */
+  audience?: Audience | null;
+  /** For children, by either */
+  forChildren?: boolean;
 }
 
 export interface CatalogQueryParams {
@@ -1987,4 +1991,247 @@ export interface SaveRoleRequest {
 export interface CustomRoleDto extends SaveRoleRequest {
   roleId: string;
   members: { userId: string; name: string }[];
+}
+
+// ==========================================
+// Community: events, challenges, profiles, families
+// ==========================================
+
+/** Who something is meant for. null: everyone, or nobody said. */
+export const AUDIENCES = ['CHILDREN', 'TEEN', 'ADULT'] as const;
+export type Audience = (typeof AUDIENCES)[number];
+
+export const EVENT_KINDS = ['STORY_TIME', 'AUTHOR_TALK', 'WORKSHOP', 'BOOK_CLUB', 'OTHER'] as const;
+export type EventKind = (typeof EVENT_KINDS)[number];
+export type EventRepeat = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY';
+/** Most sessions one repeating event is made with */
+export const MAX_EVENT_SESSIONS = 52;
+
+export interface SaveEventRequest {
+  kind: EventKind;
+  title: string;
+  description: string;
+  place: string;
+  /** The library's own date (YYYY-MM-DD) and times (HH:MM) */
+  date: string;
+  startTime: string;
+  endTime: string;
+  capacity: number | null;
+  audience: Audience | null;
+  /** The book a club is reading */
+  bookId: string | null;
+}
+
+export interface CreateEventRequest extends SaveEventRequest {
+  repeat: EventRepeat | null;
+  /** How many sessions in all, with `repeat` */
+  sessions?: number;
+}
+
+export interface UpdateEventRequest extends SaveEventRequest {
+  /** Everything but the date also goes for the later sessions */
+  laterToo: boolean;
+}
+
+export type EventSignupStatus = 'GOING' | 'WAITLISTED';
+
+/** `laterToo`: every later session of the same series as well */
+export interface EventSignupRequest {
+  userId: string;
+  laterToo: boolean;
+}
+
+/** The caller, or a child of theirs, on an event's list. */
+export interface MyEventSignup {
+  userId: string;
+  name: string;
+  status: EventSignupStatus;
+  /** 1 is next in line */
+  waitingPosition: number | null;
+}
+
+export interface LibraryEventDto {
+  eventId: string;
+  seriesId: string | null;
+  kind: EventKind;
+  title: string;
+  description: string;
+  place: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number | null;
+  audience: Audience | null;
+  cancelled: boolean;
+  going: number;
+  waiting: number;
+  book: { bookId: string; title: string } | null;
+  mine: MyEventSignup[];
+}
+
+export interface EventsDto {
+  events: LibraryEventDto[];
+  /** Who the caller may sign up: themselves first, then their children */
+  people: { userId: string; name: string }[];
+}
+
+export interface EventAttendeeDto {
+  userId: string;
+  name: string;
+  status: EventSignupStatus;
+  attendedAt: string | null;
+}
+
+export interface EventCheckInDto {
+  name: string;
+  /** They hadn't signed up, or were still on the waitlist */
+  walkIn: boolean;
+}
+
+export interface SaveChallengeRequest {
+  title: string;
+  description: string;
+  targetBooks: number;
+  startsOn: string;
+  endsOn: string;
+  categoryId: string | null;
+  audience: Audience | null;
+  leaderboard: boolean;
+}
+
+export interface ChallengeProgress {
+  userId: string;
+  name: string;
+  books: number;
+  completedAt: string | null;
+}
+
+export interface ChallengeDto extends SaveChallengeRequest {
+  challengeId: string;
+  categoryName: string | null;
+  finishers: number;
+  /** The caller first, then their children */
+  progress: ChallengeProgress[];
+  /** Whether the caller's own name is on the leaderboard */
+  showMyName: boolean;
+  /** Only readers who chose to be on it; null when there is none */
+  leaders: { name: string; books: number }[] | null;
+}
+
+export interface ChallengesDto {
+  /** Library-local, YYYY-MM-DD */
+  today: string;
+  challenges: ChallengeDto[];
+  categories: CategoryDto[];
+  /** Off: returned books don't count */
+  keepHistory: boolean;
+  /** False for a child with a parent's account */
+  mayShowName: boolean;
+}
+
+export interface SaveMyProfileRequest {
+  visible: boolean;
+  showShelf: boolean;
+  about: string;
+}
+
+export interface MyProfileDto extends SaveMyProfileRequest {
+  userId: string;
+  name: string;
+  /** False for a child with a parent's account */
+  allowed: boolean;
+  keepHistory: boolean;
+  followers: number;
+  following: ReaderSummaryDto[];
+}
+
+export interface ReaderSummaryDto {
+  userId: string;
+  name: string;
+  about: string;
+  following: boolean;
+}
+
+export interface ReaderReviewDto {
+  reviewId: string;
+  bookId: string;
+  bookTitle: string;
+  coverUrl: string | null;
+  rating: number;
+  title: string;
+  body: string;
+  writtenAt: string;
+}
+
+export interface ShelfBookDto {
+  bookId: string;
+  title: string;
+  coverUrl: string | null;
+}
+
+export interface ReaderProfileDto extends ReaderSummaryDto {
+  followers: number;
+  reviews: ReaderReviewDto[];
+  /** null: they don't show it */
+  shelf: ShelfBookDto[] | null;
+  badges: string[];
+}
+
+export type FeedItemDto = { userId: string; name: string; at: string } & (
+  | { kind: 'REVIEW'; review: ReaderReviewDto }
+  | { kind: 'FINISHED'; book: ShelfBookDto }
+);
+
+export const MAX_CHILDREN = 8;
+
+export interface ChildLimits {
+  /** null: the library's own limit */
+  maxLoans: number | null;
+  /** Only books for children */
+  childrenOnly: boolean;
+}
+
+export interface AddChildRequest extends ChildLimits {
+  name: string;
+  dateOfBirth: string;
+  /** The parent or guardian agrees on the child's behalf */
+  consent: boolean;
+}
+
+export interface FamilyChildDto extends ChildLimits {
+  userId: string;
+  name: string;
+  /** False: only the parent can manage this card */
+  ownSignIn: boolean;
+  adultOn: string;
+  /** 18 or older: the parent no longer sees or manages anything */
+  adult: boolean;
+  /** null: no card at this library */
+  card: LibraryCardDto | null;
+  loans: LoanDto[];
+  holds: ReservationDto[];
+  fines: FineDto[];
+}
+
+export interface FamilyDto {
+  /** False for a child, who can't have children's cards */
+  allowed: boolean;
+  /** Who looks after the caller's own card */
+  guardianName: string | null;
+  children: FamilyChildDto[];
+  wallet: { balance: number; currencyCode: string };
+}
+
+export interface LinkGuardianRequest {
+  /** The parent's library card at this library */
+  guardianCardNumber: string;
+  dateOfBirth: string;
+  consent: boolean;
+}
+
+/** For staff, about one member. */
+export interface MemberFamilyDto {
+  /** They have no email or sign-in of their own yet */
+  managed: boolean;
+  guardian: { userId: string; name: string; adultOn: string } | null;
+  children: { userId: string; name: string }[];
 }

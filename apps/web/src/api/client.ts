@@ -196,7 +196,7 @@ const SLOW_CALL_TIMEOUT_MS = 120_000;
 /** Sent when the API stops accepting this session: signed out elsewhere, or two-step sign-in is now needed. */
 export const SESSION_CHANGED_EVENT = 'libo:session-changed';
 
-async function request<T>(endpoint: string, options: RequestInit = {}, timing: { timeoutMs?: number } = {}): Promise<T> {
+export async function request<T>(endpoint: string, options: RequestInit = {}, timing: { timeoutMs?: number } = {}): Promise<T> {
   const signal = options.signal ?? pendingSignal;
   pendingSignal = undefined;
   const headers: Record<string, string> = {
@@ -236,7 +236,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}, timing: {
 }
 
 /** Fetches a file and hands it to the browser to save. Returns the name it was saved under. */
-async function downloadFile(endpoint: string, fallbackName: string): Promise<string> {
+export async function downloadFile(endpoint: string, fallbackName: string): Promise<string> {
   const response = await resilientFetch(
     `${API_BASE}${endpoint}`,
     { headers: API_REQUEST_HEADERS, credentials: 'include' },

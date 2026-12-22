@@ -7,6 +7,7 @@ import {
   LoanStatus,
   ReservationStatus,
 } from '@library/contracts';
+import { realEmail } from '../../common/placeholder-email';
 import { UserEntity } from '../../database/control-plane/entities/user.entity';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { DEFAULT_POLICY } from '../circulation/circulation-policy.service';
@@ -93,7 +94,7 @@ export class LibraryCardService {
   private async holderName(row: Record<string, any>): Promise<string> {
     if (row.display_name) return row.display_name;
     const user = await this.userRepo.findOne({ where: { user_id: row.user_id } });
-    return user?.display_name || user?.email || 'Library member';
+    return user?.display_name || realEmail(user?.email) || 'Library member';
   }
 
   /** The caller's card for this library. Org owners/admins without a membership here have none. */
@@ -155,8 +156,8 @@ export class LibraryCardService {
     return {
       cardNumber: row.card_number,
       userId,
-      holderName: row.display_name || user?.display_name || (showEmail && user?.email) || 'Library member',
-      email: (showEmail && user?.email) || null,
+      holderName: row.display_name || user?.display_name || (showEmail && realEmail(user?.email)) || 'Library member',
+      email: (showEmail && realEmail(user?.email)) || null,
       role: row.role,
       status: row.status,
       memberSince: new Date(row.joined_at).toISOString(),

@@ -54,6 +54,18 @@ export const EXPORT_SECTIONS: Record<string, string> = {
     FROM "found_item_claims" c JOIN "found_items" i USING ("item_id") WHERE c."claimant_user_id" = $1 ORDER BY c."created_at"`,
   'Messages to the library': `SELECT "body" AS "message", "status", "reply", "created_at" AS "sent"
     FROM "feedback_messages" WHERE "sender_user_id" = $1 ORDER BY "created_at"`,
+  'Event sign-ups': `SELECT v."title" AS "event", v."starts_at" AS "starts", s."status", s."signed_up_at" AS "signedUp", s."attended_at" AS "attended"
+    FROM "event_signups" s JOIN "events" v USING ("event_id") WHERE s."user_id" = $1 ORDER BY v."starts_at"`,
+  'Reading challenges': `SELECT c."title" AS "challenge", e."completed_at" AS "completed", e."show_name" AS "nameOnLeaderboard"
+    FROM "challenge_entries" e JOIN "challenges" c USING ("challenge_id") WHERE e."user_id" = $1 ORDER BY c."starts_on"`,
+  'Public profile': `SELECT "visible" AS "public", "show_shelf" AS "showsBooksRead", "about" FROM "reader_public_profiles" WHERE "user_id" = $1`,
+  'Readers you follow': `SELECT p."display_name" AS "name", f."created_at" AS "since"
+    FROM "reader_follows" f JOIN "reader_profiles" p ON p."user_id" = f."followed_user_id" WHERE f."follower_user_id" = $1 ORDER BY f."created_at"`,
+  Family: `SELECT CASE WHEN f."guardian_user_id" = $1 THEN 'You look after this card' ELSE 'Looks after your card' END AS "link", p."display_name" AS "name",
+      f."adult_on" AS "until", f."consent_at" AS "consentGiven", f."max_loans" AS "maxLoans", f."children_only" AS "childrensBooksOnly"
+    FROM "family_links" f
+    JOIN "reader_profiles" p ON p."user_id" = CASE WHEN f."guardian_user_id" = $1 THEN f."child_user_id" ELSE f."guardian_user_id" END
+    WHERE $1 IN (f."guardian_user_id", f."child_user_id") ORDER BY f."consent_at"`,
   Notifications: `SELECT "title", "body", "created_at" AS "sent", "read_at" AS "read" FROM "notifications" WHERE "user_id" = $1 ORDER BY "created_at"`,
   'Activity log': `SELECT "action", "entity_type" AS "on", "created_at" AS "date" FROM "system_audit_logs" WHERE "actor_user_id" = $1 ORDER BY "created_at"`,
 };
@@ -65,7 +77,11 @@ export const EXPORT_SECTIONS: Record<string, string> = {
  *   because the account and profile behind it are emptied.
  */
 export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
+  'challenge_entries.user_id': 'removed',
   'collections.creator_user_id': 'removed',
+  'event_signups.user_id': 'removed',
+  'family_links.child_user_id': 'removed',
+  'family_links.guardian_user_id': 'removed', // cards without a sign-in have to be dealt with first
   'feedback_messages.sender_user_id': 'removed',
   'fine_event_credits.reader_user_id': 'removed',
   'fine_waiver_requests.reader_user_id': 'removed',
@@ -77,7 +93,10 @@ export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'purchase_suggestion_votes.user_id': 'removed',
   'reader_access_requests.user_id': 'removed',
   'reader_badges.user_id': 'removed',
+  'reader_follows.follower_user_id': 'removed',
+  'reader_follows.followed_user_id': 'removed',
   'reader_notes.reader_user_id': 'removed',
+  'reader_public_profiles.user_id': 'removed',
   'reading_goals.user_id': 'removed',
   'reading_preferences.user_id': 'removed',
   'report_schedules.recipient_user_ids': 'removed',
@@ -93,9 +112,12 @@ export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'reader_profiles.user_id': 'kept', // renamed "Deleted account", with nothing else in it
   'purchase_suggestions.suggested_by_user_id': 'kept', // others may have voted; the reason is removed
   'system_audit_logs.actor_user_id': 'kept',
+  'challenges.created_by_user_id': 'kept',
   'copy_history.actor_user_id': 'kept',
   'copy_replacements.requested_by_user_id': 'kept',
   'copy_transfers.created_by_user_id': 'kept',
+  'events.created_by_user_id': 'kept',
+  'family_links.linked_by_user_id': 'kept',
   'fine_events.created_by_user_id': 'kept',
   'feedback_messages.replied_by_user_id': 'kept',
   'fine_waiver_requests.decided_by_user_id': 'kept',

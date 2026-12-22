@@ -21,6 +21,8 @@ import { useToast } from '../ui/Toast';
 import { ReviewCard } from '../ui/ReviewCard';
 import { CoverImage } from '../ui/CoverImage';
 import { AlsoBorrowed } from './AlsoBorrowed';
+import { BookAudience } from './BookAudience';
+import { HoldForChild } from '../family/HoldForChild';
 import { OtherBranches } from '../transfers/OtherBranches';
 import { usePlaceHold } from '../circulation/usePlaceHold';
 import { WishlistButton } from '../reading/WishlistButton';
@@ -429,6 +431,8 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
       </Card>
 
       <OtherBranches of={{ bookId: book.bookId }} title={book.title} />
+      <HoldForChild book={book} />
+      <BookAudience book={book} />
 
       {/* Published Editions Section */}
       <div>

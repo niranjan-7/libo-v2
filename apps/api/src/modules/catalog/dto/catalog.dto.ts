@@ -18,7 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { BATCH_LIMIT, CopyCondition, CopyStatus } from '@library/contracts';
+import { Audience, AUDIENCES, BATCH_LIMIT, CopyCondition, CopyStatus } from '@library/contracts';
 
 export class CatalogQueryDto {
   @IsOptional()
@@ -220,6 +220,11 @@ export class CatalogImportDto {
   @IsBoolean()
   @IsOptional()
   findCovers?: boolean;
+}
+
+export class BookAudienceDto {
+  @IsIn([...AUDIENCES, null])
+  audience!: Audience | null;
 }
 
 export class BookLookupDto {

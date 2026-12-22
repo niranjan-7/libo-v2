@@ -28,6 +28,10 @@ import { ReadingModule } from './modules/reading/reading.module';
 import { CopyCareModule } from './modules/copy-care/copy-care.module';
 import { QuickFindModule } from './modules/quick-find/quick-find.module';
 import { NoticesModule } from './modules/notices/notices.module';
+import { EventsModule } from './modules/events/events.module';
+import { ChallengesModule } from './modules/challenges/challenges.module';
+import { ProfilesModule } from './modules/profiles/profiles.module';
+import { FamilyModule } from './modules/family/family.module';
 import { MembersModule } from './modules/members/members.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { BrandingModule } from './modules/branding/branding.module';
@@ -84,6 +88,10 @@ import { AppController } from './app.controller';
     PlansModule,
     MembersModule,
     NoticesModule,
+    EventsModule,
+    ChallengesModule,
+    ProfilesModule,
+    FamilyModule,
     CopyCareModule,
     SuggestionsModule,
     TransfersModule,

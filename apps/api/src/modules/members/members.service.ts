@@ -184,6 +184,20 @@ export class MembersService {
     return { token: await this.controlPlane.transaction((m) => this.link(m, organizationId, libraryId, member.email)) };
   }
 
+  /** For a card a parent looked after: an address, and a link to choose a password with. */
+  async giveSignIn(organizationId: string, libraryId: string, userId: string, email: string): Promise<{ token: string }> {
+    return this.controlPlane.transaction(async (manager) => {
+      const [taken] = await manager.query(`SELECT 1 FROM "users" WHERE "email" = $1`, [email]);
+      if (taken) throw new ConflictException('Someone already uses this email address.');
+      const [, changed] = await manager.query(
+        `UPDATE "users" SET "email" = $2, "status" = 'INVITED', "updated_at" = NOW() WHERE "user_id" = $1 AND "status" = 'MANAGED'`,
+        [userId, email],
+      );
+      if (!changed) throw new ConflictException('This person already has their own sign-in.');
+      return { token: await this.link(manager, organizationId, libraryId, email) };
+    });
+  }
+
   async firstSignInInfo(token: string): Promise<FirstSignInInfo> {
     const { name, email } = await this.invitee(this.controlPlane.manager, token);
     return { name, email };

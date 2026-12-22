@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { QuickFindResponse } from '@library/contracts';
 import { UserEntity } from '../../database/control-plane/entities/user.entity';
+import { realEmail } from '../../common/placeholder-email';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { normalizeCardNumber } from '../library-card/library-card.service';
 
@@ -60,7 +61,7 @@ export class QuickFindService {
     const byEmail: { user_id: string }[] = await this.userRepo.query(
       `SELECT u."user_id" FROM "users" u
        JOIN "org_memberships" m ON m."user_id" = u."user_id"
-       WHERE m."organization_id" = $1 AND u."email" ILIKE $2
+       WHERE m."organization_id" = $1 AND u."email" ILIKE $2 AND u."email" NOT LIKE '%.invalid'
        ORDER BY u."email" LIMIT 50`,
       [organizationId, contains],
     );
@@ -80,7 +81,7 @@ export class QuickFindService {
       `SELECT "user_id", "email" FROM "users" WHERE "user_id" = ANY($1::uuid[])`,
       [rows.map((r: any) => r.user_id)],
     );
-    const emails = new Map(users.map((u) => [u.user_id, u.email]));
+    const emails = new Map(users.map((u) => [u.user_id, realEmail(u.email)]));
     return rows.map((r: any) => ({
       userId: r.user_id,
       name: r.display_name || emails.get(r.user_id) || 'Library member',

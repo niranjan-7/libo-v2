@@ -12,6 +12,7 @@ import { SavedSearchesService } from '../reading/saved-searches.service';
 import { WishlistService } from '../reading/wishlist.service';
 import { ReportSchedulesService } from '../reports/report-schedules.service';
 import { NoticesService } from '../notices/notices.service';
+import { EventsService } from '../events/events.service';
 import { PlansService } from '../plans/plans.service';
 import { AuditService } from '../audit/audit.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -29,6 +30,7 @@ export type JobName =
   | 'REPORT_EMAIL_SWEEP'
   | 'NOTICE_SWEEP'
   | 'PLAN_ENDING_SWEEP'
+  | 'EVENT_REMINDER_SWEEP'
   | 'NOTIFICATION_DELIVERY_SWEEP';
 
 /**
@@ -58,6 +60,7 @@ export class BackgroundJobsService {
     private readonly reportSchedulesService: ReportSchedulesService,
     private readonly noticesService: NoticesService,
     private readonly plansService: PlansService,
+    private readonly eventsService: EventsService,
   ) {}
 
   /** Lock key inside the tenant database (one database per organization). */
@@ -208,6 +211,14 @@ export class BackgroundJobsService {
     const jobName: JobName = 'PLAN_ENDING_SWEEP';
     return this.withJobLock(organizationId, jobName, libraryId, () =>
       this.timed(jobName, async () => ({ ...(await this.plansService.sendEndingWarnings(organizationId, libraryId)) })),
+    );
+  }
+
+  /** Reminds people of events they signed up for, a day before; quiet outside 9:00-21:00 library time. */
+  async runEventReminderSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'EVENT_REMINDER_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({ ...(await this.eventsService.sendReminders(organizationId, libraryId)) })),
     );
   }
 

@@ -3,8 +3,10 @@ import type { SavedSearchCriteria, StaffPermission } from '@library/contracts';
 import {
   ArrowRightLeft,
   BarChart3,
+  Baby,
   Barcode,
   CalendarCheck,
+  CalendarDays,
   Megaphone,
   MessageSquare,
   Umbrella,
@@ -51,6 +53,7 @@ export const paths = {
     return `/l/${libraryId}/catalog?${q}`;
   },
   savedSearches: (libraryId: string) => `/l/${libraryId}/catalog?saved=1`,
+  community: (libraryId: string, tab: 'challenges' | 'readers') => `/l/${libraryId}/community?tab=${tab}`,
   map: (libraryId: string, rack?: string) => `/l/${libraryId}/map${rack ? `?rack=${encodeURIComponent(rack)}` : ''}`,
 };
 
@@ -72,6 +75,8 @@ export type LibrarySection =
   | 'analytics'
   | 'settings'
   | 'community'
+  | 'events'
+  | 'family'
   | 'suggestions'
   | 'transfers'
   | 'card';
@@ -96,6 +101,8 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
   card: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   // In the reader menu only, but anyone can borrow (loan notifications link here for staff too).
   'my-loans': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  events: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  family: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   suggestions: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   'lost-found': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   feedback: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
@@ -144,7 +151,9 @@ export function libraryNavFor(role: LibraryRole, permissions: StaffPermission[] 
       { section: 'want-to-read', label: 'Want to Read', icon: Heart },
       { section: 'reading', label: 'My Reading', icon: History },
       { section: 'suggestions', label: 'Suggest a Book', icon: Lightbulb },
+      { section: 'events', label: 'Events', icon: CalendarDays },
       { section: 'community', label: 'Community & Lists', icon: FolderHeart },
+      { section: 'family', label: 'Family', icon: Baby },
       { section: 'card', label: 'My Library Card', icon: IdCard },
       { section: 'lost-found', label: 'Lost and Found', icon: Umbrella },
       { section: 'feedback', label: 'Suggestion Box', icon: MessageSquare },
@@ -159,6 +168,7 @@ export function libraryNavFor(role: LibraryRole, permissions: StaffPermission[] 
     { section: 'suggestions', label: 'Book Suggestions', icon: Lightbulb },
     { section: 'map', label: 'Floor Plans & Spatial Racks', icon: MapPin },
     { section: 'circulation', label: 'Circulation Desk', icon: ArrowRightLeft },
+    { section: 'events', label: 'Events', icon: CalendarDays },
     { section: 'notices', label: 'Notices', icon: Megaphone },
     { section: 'lost-found', label: 'Lost and Found', icon: Umbrella },
     { section: 'feedback', label: 'Suggestion Box', icon: MessageSquare },
@@ -169,6 +179,7 @@ export function libraryNavFor(role: LibraryRole, permissions: StaffPermission[] 
       { section: 'members', label: 'Reader Access Requests', icon: Users },
       { section: 'community', label: 'Community & Collections', icon: FolderHeart },
       { section: 'card', label: 'My Library Card', icon: IdCard },
+      { section: 'family', label: 'Family', icon: Baby },
       { section: 'home', label: 'My Loans & Reading', icon: History },
     ];
   }
@@ -179,6 +190,7 @@ export function libraryNavFor(role: LibraryRole, permissions: StaffPermission[] 
     { section: 'settings', label: 'Branch Settings', icon: Settings },
     { section: 'community', label: 'Community & Collections', icon: FolderHeart },
     { section: 'card', label: 'My Library Card', icon: IdCard },
+    { section: 'family', label: 'Family', icon: Baby },
     { section: 'home', label: 'My Loans & Reading', icon: History },
   ];
 }
@@ -204,6 +216,8 @@ const SECTION_TITLES: Record<LibrarySection, string> = {
   analytics: 'Branch Analytics',
   settings: 'Branch Settings',
   community: 'Community & Lists',
+  events: 'Events',
+  family: 'Family',
   suggestions: 'Book Suggestions',
   transfers: 'Branch Transfers',
   card: 'My Library Card',

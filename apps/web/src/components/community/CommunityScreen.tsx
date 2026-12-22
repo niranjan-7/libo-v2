@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { lazyScreen } from '../../lib/lazyScreens';
 import { useQueryState } from '../../lib/useQueryState';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -22,6 +23,8 @@ import {
   FolderHeart,
   Award,
   Settings,
+  Target,
+  Users,
   Plus,
   Share2,
   Trash2,
@@ -36,6 +39,12 @@ import {
 } from 'lucide-react';
 import { formatDate } from '../../lib/dates';
 
+const ChallengesPanel = lazyScreen(() => import('./ChallengesPanel'), 'ChallengesPanel');
+const ReadersPanel = lazyScreen(() => import('./ReadersPanel'), 'ReadersPanel');
+
+const SUB_TABS = ['collections', 'challenges', 'badges', 'readers', 'policies'] as const;
+type SubTab = (typeof SUB_TABS)[number];
+
 interface CommunityScreenProps {
   onSelectBook?: (bookId: string) => void;
 }
@@ -46,7 +55,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
 
   const isStaff = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
 
-  const [activeSubTab, setActiveSubTab] = useState<'collections' | 'badges' | 'policies'>('collections');
+  const [activeSubTab, setActiveSubTab] = useState<SubTab>('collections');
 
   // Collections state
   const orgId = currentOrg?.organization.organizationId;
@@ -110,6 +119,11 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
 
   // A shared collection link (?collectionId=…) opens that collection.
   const [searchParams, setSearchParams] = useSearchParams();
+  // Notifications link to one of the tabs.
+  const tabParam = searchParams.get('tab') as SubTab | null;
+  useEffect(() => {
+    if (tabParam && SUB_TABS.includes(tabParam)) setActiveSubTab(tabParam);
+  }, [tabParam]);
   const sharedCollectionId = searchParams.get('collectionId');
   useEffect(() => {
     if (!sharedCollectionId || !currentOrg) return;
@@ -269,14 +283,14 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
           <h1 style={{ margin: '0 0 4px', fontSize: '24px', fontFamily: 'var(--font-heading)' }}>
-            Community, Collections & Badges
+            Community
           </h1>
           <p style={{ margin: 0, color: 'var(--muted)', fontSize: '13px' }}>
-            Discover reader-curated collections, track reading badges, and manage community policies.
+            Readers' collections, reading challenges and badges, and what other readers are up to.
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <Button
             variant={activeSubTab === 'collections' ? 'primary' : 'secondary'}
             size="sm"
@@ -286,12 +300,28 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
             Collections
           </Button>
           <Button
+            variant={activeSubTab === 'challenges' ? 'primary' : 'secondary'}
+            size="sm"
+            iconLeft={<Target size={14} />}
+            onClick={() => setActiveSubTab('challenges')}
+          >
+            Challenges
+          </Button>
+          <Button
             variant={activeSubTab === 'badges' ? 'primary' : 'secondary'}
             size="sm"
             iconLeft={<Award size={14} />}
             onClick={() => setActiveSubTab('badges')}
           >
             Badges & Awards
+          </Button>
+          <Button
+            variant={activeSubTab === 'readers' ? 'primary' : 'secondary'}
+            size="sm"
+            iconLeft={<Users size={14} />}
+            onClick={() => setActiveSubTab('readers')}
+          >
+            Readers
           </Button>
           {isStaff && (
             <Button
@@ -305,6 +335,11 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
           )}
         </div>
       </div>
+
+      <Suspense fallback={<LoadingState message="Loading..." />}>
+        {activeSubTab === 'challenges' && <ChallengesPanel />}
+        {activeSubTab === 'readers' && <ReadersPanel />}
+      </Suspense>
 
       {/* SUB-TAB 1: COLLECTIONS */}
       {activeSubTab === 'collections' && (

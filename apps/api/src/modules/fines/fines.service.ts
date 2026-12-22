@@ -437,6 +437,8 @@ export class FinesService {
     actorUserId: string,
     fineId: string,
     dto: PayFineDto,
+    /** The caller, or a child they look after */
+    forReader = actorUserId,
   ): Promise<{ fine: FineDto; newWalletBalance: number }> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
@@ -452,9 +454,9 @@ export class FinesService {
       }
       const fine = fineRows[0];
 
-      // Payment debits the fined reader's wallet, so only that reader may pay.
+      // Payment debits the caller's own wallet, for their own fines or their child's.
       // (Staff who want to clear a fine use the audited waiver instead.)
-      if (fine.reader_user_id !== actorUserId) {
+      if (fine.reader_user_id !== forReader) {
         throw new ForbiddenException('Access denied: You can only pay your own fines');
       }
 
@@ -467,8 +469,8 @@ export class FinesService {
         throw new BadRequestException('Fine has no outstanding balance');
       }
 
-      // 2. Lock Reader's Wallet FOR UPDATE
-      const wallet = await this.walletService.getOrCreateWallet(manager, libraryId, fine.reader_user_id);
+      // 2. Lock the payer's wallet FOR UPDATE
+      const wallet = await this.walletService.getOrCreateWallet(manager, libraryId, actorUserId);
       const [lockedWallet] = await manager.query(
         `SELECT * FROM "wallets" WHERE "wallet_id" = $1 FOR UPDATE`,
         [wallet.wallet_id],

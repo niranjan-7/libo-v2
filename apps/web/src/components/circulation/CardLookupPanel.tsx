@@ -1,6 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { LibraryCardLookupDto } from '@library/contracts';
-import { AlertTriangle, ArrowRightLeft, Coins, History, IdCard, ScanLine, X } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Coins, History, IdCard, ScanLine, X, Users } from 'lucide-react';
 import { api } from '../../api/client';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -12,6 +12,7 @@ import { lazyScreen } from '../../lib/lazyScreens';
 import type { useCan } from '../shell/useCan';
 import { planEndText } from '../plans/planText';
 
+const MemberFamilyDialog = lazyScreen(() => import('../family/MemberFamilyDialog'), 'MemberFamilyDialog');
 const MemberPlanDialog = lazyScreen(() => import('../plans/MemberPlanDialog'), 'MemberPlanDialog');
 const ReaderTimelineDialog = lazyScreen(() => import('../desk/ReaderTimelineDialog'), 'ReaderTimelineDialog');
 
@@ -62,6 +63,7 @@ interface CardScanFormProps {
   label?: string;
   /** Set when rendered inside another <form>: forms can't nest, so Enter and the button are handled here instead. */
   insideForm?: boolean;
+  submitLabel?: string;
 }
 
 /** Text field + button. USB/Bluetooth barcode scanners "type" the code and press Enter, which looks it up. */
@@ -71,6 +73,7 @@ export const CardScanForm: React.FC<CardScanFormProps> = ({
   autoFocus,
   label = 'Library card number',
   insideForm = false,
+  submitLabel = 'Look up',
 }) => {
   const [value, setValue] = useState('');
   const submit = () => {
@@ -115,7 +118,7 @@ export const CardScanForm: React.FC<CardScanFormProps> = ({
         disabled={loading || !value.trim()}
         iconLeft={<ScanLine size={15} />}
       >
-        {loading ? 'Looking up...' : 'Look up'}
+        {loading ? 'One moment...' : submitLabel}
       </Button>
     </>
   );
@@ -166,6 +169,7 @@ export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
 }) => {
   const { result, error, loading, lookup, clear } = useCardLookup(orgId, libraryId);
   const [changingPlan, setChangingPlan] = useState(false);
+  const [familyOpen, setFamilyOpen] = useState(false);
   const [timelineOf, setTimelineOf] = useState<string | null>(null);
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
@@ -303,6 +307,11 @@ export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
                 </Button>
               )}
               {can('MEMBERS') && (
+                <Button iconLeft={<Users size={15} />} onClick={() => setFamilyOpen(true)}>
+                  Family
+                </Button>
+              )}
+              {can('MEMBERS') && (
                 <Button iconLeft={<IdCard size={15} />} onClick={() => setChangingPlan(true)}>
                   Membership plan
                 </Button>
@@ -323,6 +332,11 @@ export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
               void lookup(result.cardNumber);
             }}
           />
+        </Suspense>
+      )}
+      {familyOpen && result && (
+        <Suspense fallback={null}>
+          <MemberFamilyDialog userId={result.userId} name={result.holderName} onClose={() => setFamilyOpen(false)} />
         </Suspense>
       )}
       {timelineOf && (

@@ -3,6 +3,7 @@ import { EntityManager } from 'typeorm';
 import { CopyStatus, LoanStatus } from '@library/contracts';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { AuditService } from '../audit/audit.service';
+import { takeBackChallenges } from '../challenges/challenge-progress';
 import { findUndoable } from '../audit/undo-window';
 import { extractRow } from './circulation-sql';
 import { releaseCopy } from './release-copy';
@@ -191,6 +192,7 @@ export class DeskUndoService {
         `UPDATE "loans" SET "status" = $2, "returned_at" = NULL, "in_reader_history" = $3 WHERE "loan_id" = $1`,
         [loanId, before.loanStatus, before.inReaderHistory],
       );
+      if (loan.reader_user_id) await takeBackChallenges(manager, libraryId, loan.reader_user_id, loan.returned_at);
       await manager.query(
         `UPDATE "book_copies"
          SET "status" = 'LOANED', "condition" = $2, "current_location_id" = NULL, "updated_at" = NOW()

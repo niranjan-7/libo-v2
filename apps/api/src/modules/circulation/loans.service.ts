@@ -15,7 +15,10 @@ import { planLoanDays, requireCurrentPlan } from './member-plan';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { extractRow } from './circulation-sql';
 import { releaseCopy } from './release-copy';
+import { audienceSql } from '../catalog/book-audience';
+import { completeChallenges, completionNotice } from '../challenges/challenge-progress';
 import { gotWorse, recordCondition } from '../copy-care/copy-history';
+import { requireAllowedBook } from '../family/family-rules';
 import { hasOpenReplacement, raiseReplacement } from '../copy-care/raise-replacement';
 import { creditReturnedBook } from '../fines/fine-events';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
@@ -131,6 +134,7 @@ export class LoansService {
         throw new NotFoundException(`Physical copy with barcode '${dto.barcode}' not found in this library`);
       }
       const copy = copyRows[0];
+      await requireAllowedBook(manager, audienceSql('b'), policy, copy.bookId);
 
       // 3. Status checks on copy
       if (copy.status === CopyStatus.LOANED) {
@@ -555,6 +559,9 @@ export class LoansService {
             manager,
           );
         }
+        for (const done of await completeChallenges(manager, { libraryId, readerUserId: closedLoan.readerUserId! })) {
+          await this.notificationsService?.createNotification(organizationId, completionNotice(done, libraryId), manager);
+        }
 
         if (this.auditService) {
           await this.auditService.log(
@@ -605,7 +612,7 @@ export class LoansService {
     libraryId: string,
     actorUserId: string,
     loanId: string,
-    { asStaff = false }: { asStaff?: boolean } = {},
+    { asStaff = false, forReader = actorUserId }: { asStaff?: boolean; /** A child the caller looks after */ forReader?: string } = {},
   ): Promise<LoanDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
@@ -639,7 +646,7 @@ export class LoansService {
         throw new NotFoundException(`Loan '${loanId}' not found`);
       }
       const loan = loanRows[0];
-      const ownLoan = loan.reader_user_id === actorUserId;
+      const ownLoan = loan.reader_user_id === forReader;
       const policy = await this.policyService.forReader(manager, libraryId, loan.reader_user_id);
 
       if (!asStaff && !ownLoan) {

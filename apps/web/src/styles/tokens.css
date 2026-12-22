@@ -3340,3 +3340,42 @@ blockquote.home-empty {
   color: inherit;
   cursor: pointer;
 }
+
+/* Challenges, readers and families */
+.challenge {
+  display: grid;
+  gap: 12px;
+}
+.challenge-about,
+.challenge-line {
+  margin: 0;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.challenge-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.challenge .goal-progress {
+  margin-top: 6px;
+}
+.challenge-leaders {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  font-size: 14px;
+}
+.challenge-leaders span {
+  color: var(--muted);
+}
+.feed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plain-list a,
+.check-row a,
+.home-empty a {
+  color: inherit;
+}

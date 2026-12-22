@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DueDateReminderResult } from '@library/contracts';
+import { linkHolds } from '../family/family-rules';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatLibraryDate as formatDate } from '../../common/library-date';
@@ -73,7 +74,9 @@ export class LoanRemindersService {
        JOIN "book_copies" c ON c.copy_id = l.copy_id
        JOIN "book_editions" e ON e.edition_id = c.edition_id
        JOIN "books" b ON b.book_id = e.book_id
-       LEFT JOIN "notification_preferences" np ON np.user_id = l.reader_user_id
+       -- For a child without a sign-in, the parent gets the message and decides
+       LEFT JOIN "family_links" f ON f.child_user_id = l.reader_user_id AND NOT f.own_sign_in AND ${linkHolds('f')}
+       LEFT JOIN "notification_preferences" np ON np.user_id = COALESCE(f.guardian_user_id, l.reader_user_id)
        WHERE l.library_id = $1
          AND l.status IN ('ACTIVE', 'OVERDUE')
          AND l.returned_at IS NULL

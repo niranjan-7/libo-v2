@@ -4,6 +4,7 @@ import { TenantConnectionService } from '../tenant-connection/tenant-connection.
 import { CirculationPolicyDto } from '@library/contracts';
 import { ReaderPolicy, withMemberPlan } from './member-plan';
 import { AuditService } from '../audit/audit.service';
+import { childLimits } from '../family/family-rules';
 import { UpdateCirculationPolicyDto } from './dto/circulation.dto';
 
 export const DEFAULT_POLICY: CirculationPolicyDto = {
@@ -73,9 +74,11 @@ export class CirculationPolicyService {
     };
   }
 
-  /** The rules for one reader: the library's, with their membership plan's limits. */
+  /** The rules for one reader: the library's, with their membership plan's limits and, for a child, their parent's. */
   async forReader(manager: EntityManager, libraryId: string, readerUserId: string): Promise<ReaderPolicy> {
-    return withMemberPlan(manager, await this.getCirculationPolicyWithManager(manager, libraryId), libraryId, readerUserId);
+    const policy = await withMemberPlan(manager, await this.getCirculationPolicyWithManager(manager, libraryId), libraryId, readerUserId);
+    const { maxLoans, childrenOnly } = await childLimits(manager, readerUserId);
+    return { ...policy, maxActiveLoans: Math.min(policy.maxActiveLoans, maxLoans ?? Infinity), childrenOnly };
   }
 
   /**

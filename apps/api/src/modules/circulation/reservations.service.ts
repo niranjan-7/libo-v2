@@ -11,6 +11,8 @@ import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { audienceSql } from '../catalog/book-audience';
+import { requireAllowedBook } from '../family/family-rules';
 import { SYSTEM_ACTOR_ID } from '../../common/system-actor';
 import { requireCurrentPlan } from './member-plan';
 import { CirculationPolicyService } from './circulation-policy.service';
@@ -111,6 +113,7 @@ export class ReservationsService {
         throw new NotFoundException(`Edition '${dto.editionId}' not found`);
       }
       const edition = editionRows[0];
+      await requireAllowedBook(manager, audienceSql('b'), policy, edition.book_id);
 
       // 5. Check if an available copy is sitting on shelf right now
       const availCopyRows = await manager.query(
