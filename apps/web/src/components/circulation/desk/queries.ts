@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api, withSignal } from '../../../api/client';
 import { useAuth } from '../../../context/AuthContext';
 
-export type LoanFilter = 'all' | 'ACTIVE' | 'OVERDUE' | 'RETURNED';
+export type LoanFilter = 'all' | 'ACTIVE' | 'DUE_TODAY' | 'OVERDUE' | 'RETURNED';
 export type ReservationFilter = 'all' | 'WAITLISTED' | 'ALLOCATED' | 'READY_FOR_PICKUP';
 export type FineFilter = 'all' | 'UNPAID' | 'PAID' | 'WAIVED';
 
@@ -41,7 +41,7 @@ export function useLoans(search: string, status: LoanFilter, enabled = true) {
       withSignal(signal, () =>
         api.circulation.getLoans(orgId!, libraryId!, {
           search: search || undefined,
-          status: status !== 'all' ? status : undefined,
+          ...(status === 'DUE_TODAY' ? { dueToday: true } : { status: status !== 'all' ? status : undefined }),
           limit: 100,
         }),
       ),
@@ -80,12 +80,12 @@ export function useFines(status: FineFilter, enabled = true) {
   });
 }
 
-export function useWaiverRequests() {
+export function useWaiverRequests(enabled = true) {
   const { orgId, libraryId } = useDeskIds();
   return useQuery({
     queryKey: [...circulationKey(orgId, libraryId), 'waiverRequests'],
     queryFn: ({ signal }) => withSignal(signal, () => api.fines.getWaiverRequests(orgId!, libraryId!)),
-    enabled: !!orgId && !!libraryId,
+    enabled: enabled && !!orgId && !!libraryId,
   });
 }
 

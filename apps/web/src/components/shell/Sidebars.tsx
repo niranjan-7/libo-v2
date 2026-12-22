@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Building2, Code2, Database, Globe, Library, Sparkles, UserRound, X } from 'lucide-react';
+import { brandColours, useBranding } from '../branding/useBranding';
 import { libraryNavFor, paths, rolePillClass } from './navigation';
 import { useLibraryModel } from './useLibraryModel';
 
@@ -10,7 +11,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** Sidebar while inside a library: back link, branch banner, role-scoped sections. */
 export const LibrarySidebar: React.FC<{ libraryId: string; onNavigate: () => void }> = ({ libraryId, onNavigate }) => {
   const navigate = useNavigate();
-  const { effectiveRole, currentBranchName, currentBranchSlug } = useLibraryModel();
+  const { effectiveRole, permissions, roleLabel, currentBranchName, currentBranchSlug } = useLibraryModel();
+  const branding = useBranding();
 
   return (
     <div className="sidebar-animated" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -26,17 +28,20 @@ export const LibrarySidebar: React.FC<{ libraryId: string; onNavigate: () => voi
         <span>Back to Libraries</span>
       </button>
 
-      <div className="active-library-banner">
+      <div className={`active-library-banner ${branding?.accent ? 'branded' : ''}`} style={brandColours(branding?.accent)}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', marginBottom: '4px' }}>
           <span style={{ fontSize: '10px', color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
             Active Branch
           </span>
           <span className={`pill ${rolePillClass(effectiveRole)}`} style={{ fontSize: '10px', padding: '1px 6px', fontWeight: 700 }}>
-            {effectiveRole}
+            {roleLabel}
           </span>
         </div>
-        <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {currentBranchName}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {branding?.logo && <img src={branding.logo} alt="" className="brand-mark" />}
+          <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {branding?.displayName ?? currentBranchName}
+          </div>
         </div>
         {currentBranchSlug && (
           <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '2px' }}>/{currentBranchSlug}</div>
@@ -45,7 +50,7 @@ export const LibrarySidebar: React.FC<{ libraryId: string; onNavigate: () => voi
 
       <nav aria-label="Library workspace" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <div className="section-label">Library Workspace</div>
-        {libraryNavFor(effectiveRole).map((item, idx) => {
+        {libraryNavFor(effectiveRole, permissions).map((item, idx) => {
           const Icon = item.icon;
           return (
             <NavLink

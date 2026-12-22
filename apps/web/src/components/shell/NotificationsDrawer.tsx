@@ -86,6 +86,10 @@ export function notificationTarget(n: NotificationDto, fallbackLibraryId?: strin
     if (n.payload?.bookId) return paths.book(libraryId, n.payload.bookId);
     return `${paths.librarySection(libraryId, 'suggestions')}${n.eventType === 'SUGGESTION_DECLINED' ? '?show=closed' : ''}`;
   }
+  if (n.eventType.startsWith('FOUND_ITEM_')) return paths.librarySection(libraryId, 'lost-found');
+  if (n.eventType === 'FEEDBACK_ANSWERED') return paths.librarySection(libraryId, 'feedback');
+  if (n.eventType === 'MEMBERSHIP_ENDING') return paths.librarySection(libraryId, 'card');
+  if (n.eventType === 'NOTICE_POSTED') return paths.library(libraryId);
   if (n.eventType === 'SAVED_SEARCH_MATCH') {
     if (n.payload?.bookId) return paths.book(libraryId, n.payload.bookId);
     return n.payload?.search ? paths.catalogSearch(libraryId, n.payload.search) : paths.savedSearches(libraryId);

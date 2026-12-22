@@ -17,7 +17,11 @@ describe('KioskScreen', () => {
     await screen.findByText('Borrow your books here');
   };
   beforeEach(() => {
-    vi.spyOn(api.kiosk, 'session').mockResolvedValue({ libraryName: 'Branch One', timezone: 'Asia/Kolkata' });
+    vi.spyOn(api.kiosk, 'session').mockResolvedValue({
+      libraryName: 'Branch One',
+      timezone: 'Asia/Kolkata',
+      branding: { displayName: null, accent: null, logo: null },
+    });
     vi.spyOn(api.kiosk, 'reader').mockResolvedValue(reader);
   });
   afterEach(() => {

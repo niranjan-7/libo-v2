@@ -10,6 +10,9 @@ import { FormField, TextInput } from '../ui/Input';
 import { Switch } from '../ui/Switch';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
+import { BrandingCard } from '../branding/BrandingCard';
+import { RolesCard } from '../roles/RolesCard';
+import { PlansCard } from '../plans/PlansCard';
 import { FineRulesCard } from './FineRulesCard';
 import { OpeningHoursCard } from './OpeningHoursCard';
 import {
@@ -38,6 +41,7 @@ export const BranchSettingsScreen: React.FC = () => {
     pickupWindowHours: 72,
     dailyOverdueFineRate: 10,
     loanHistoryYears: 2,
+    damageFee: 100,
     currencyCode: 'INR',
   });
 
@@ -151,6 +155,9 @@ export const BranchSettingsScreen: React.FC = () => {
       </div>
 
       <OpeningHoursCard canEdit={isStaff} />
+      <BrandingCard />
+      <PlansCard />
+      <RolesCard />
       <FineRulesCard canEdit={isStaff} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '24px', alignItems: 'start' }}>
@@ -255,6 +262,18 @@ export const BranchSettingsScreen: React.FC = () => {
                   value={circPolicy.currencyCode}
                   onChange={(e) => setCircPolicy({ ...circPolicy, currencyCode: e.target.value.toUpperCase() })}
                   maxLength={5}
+                  disabled={!isStaff}
+                />
+              </FormField>
+
+              <FormField label="Damage Fee" htmlFor="settings-damage-fee" hint="Offered when a book comes back worse. 0 turns it off.">
+                <TextInput
+                  id="settings-damage-fee"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={circPolicy.damageFee}
+                  onChange={(e) => setCircPolicy({ ...circPolicy, damageFee: parseFloat(e.target.value) || 0 })}
                   disabled={!isStaff}
                 />
               </FormField>

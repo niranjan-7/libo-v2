@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { LibraryCardLookupDto } from '@library/contracts';
-import { AlertTriangle, ArrowRightLeft, Coins, ScanLine, X } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Coins, History, IdCard, ScanLine, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -8,6 +8,12 @@ import { StatusBadge } from '../ui/Pill';
 import { NoticeBox } from '../ui/Notice';
 import { CameraScanButton } from '../scanner/CameraScanner';
 import { formatShortDate } from '../../lib/dates';
+import { lazyScreen } from '../../lib/lazyScreens';
+import type { useCan } from '../shell/useCan';
+import { planEndText } from '../plans/planText';
+
+const MemberPlanDialog = lazyScreen(() => import('../plans/MemberPlanDialog'), 'MemberPlanDialog');
+const ReaderTimelineDialog = lazyScreen(() => import('../desk/ReaderTimelineDialog'), 'ReaderTimelineDialog');
 
 const money = (amount: number, currency: string) => {
   try {
@@ -144,6 +150,8 @@ interface CardLookupPanelProps {
   openKey?: string;
   onCheckoutForReader: (reader: { userId: string; name: string; cardNumber: string }) => void;
   onAssessFineForReader: (userId: string) => void;
+  /** What to offer; everything unless told otherwise */
+  can?: ReturnType<typeof useCan>;
 }
 
 /** Circulation desk: scan a member's card to see who they are and what they have out. */
@@ -154,8 +162,11 @@ export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
   openKey,
   onCheckoutForReader,
   onAssessFineForReader,
+  can = () => true,
 }) => {
   const { result, error, loading, lookup, clear } = useCardLookup(orgId, libraryId);
+  const [changingPlan, setChangingPlan] = useState(false);
+  const [timelineOf, setTimelineOf] = useState<string | null>(null);
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
   useEffect(() => {
@@ -186,7 +197,7 @@ export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
               <div>
                 <div style={{ fontSize: '16px', fontWeight: 800 }}>{result.holderName}</div>
                 <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                  {result.email ?? 'No email on file'} · Card <span style={{ fontFamily: 'monospace' }}>{result.cardNumber}</span>
+                  {can('MEMBERS') && `${result.email ?? 'No email on file'} · `}Card <span style={{ fontFamily: 'monospace' }}>{result.cardNumber}</span>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -203,6 +214,17 @@ export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
                 This membership is {result.status.toLowerCase()}. Check with an admin before lending.
               </NoticeBox>
             )}
+
+            {result.plan &&
+              (result.plan.ended ? (
+                <NoticeBox variant="warn" role="alert" style={{ marginTop: '10px' }}>
+                  The {result.plan.name} plan {planEndText(result.plan)}. Renew it before lending.
+                </NoticeBox>
+              ) : (
+                <p className="home-empty" style={{ marginTop: '8px' }}>
+                  {result.plan.name} plan, {planEndText(result.plan)}
+                </p>
+              ))}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px', marginTop: '12px' }}>
               <div className="kpi-card">
@@ -261,20 +283,53 @@ export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
             )}
 
             <div style={{ display: 'flex', gap: '8px', marginTop: '14px', flexWrap: 'wrap' }}>
-              <Button
-                variant="primary"
-                iconLeft={<ArrowRightLeft size={15} />}
-                onClick={() => onCheckoutForReader({ userId: result.userId, name: result.holderName, cardNumber: result.cardNumber })}
-              >
-                Check out to {result.holderName.split(' ')[0]}
-              </Button>
-              <Button iconLeft={<Coins size={15} />} onClick={() => onAssessFineForReader(result.userId)}>
-                Assess a fine
-              </Button>
+              {can('CHECKOUT') && (
+                <Button
+                  variant="primary"
+                  iconLeft={<ArrowRightLeft size={15} />}
+                  onClick={() => onCheckoutForReader({ userId: result.userId, name: result.holderName, cardNumber: result.cardNumber })}
+                >
+                  Check out to {result.holderName.split(' ')[0]}
+                </Button>
+              )}
+              {can('FINES') && (
+                <Button iconLeft={<Coins size={15} />} onClick={() => onAssessFineForReader(result.userId)}>
+                  Assess a fine
+                </Button>
+              )}
+              {can('MEMBERS') && (
+                <Button iconLeft={<History size={15} />} onClick={() => setTimelineOf(result.userId)}>
+                  Timeline and notes
+                </Button>
+              )}
+              {can('MEMBERS') && (
+                <Button iconLeft={<IdCard size={15} />} onClick={() => setChangingPlan(true)}>
+                  Membership plan
+                </Button>
+              )}
             </div>
           </section>
         )}
       </div>
+      {changingPlan && result && (
+        <Suspense fallback={null}>
+          <MemberPlanDialog
+            userId={result.userId}
+            name={result.holderName}
+            current={result.plan}
+            onClose={() => setChangingPlan(false)}
+            onSaved={() => {
+              setChangingPlan(false);
+              void lookup(result.cardNumber);
+            }}
+          />
+        </Suspense>
+      )}
+      {timelineOf && (
+        <Suspense fallback={null}>
+          <ReaderTimelineDialog readerId={timelineOf} onClose={() => setTimelineOf(null)} />
+        </Suspense>
+      )}
     </Card>
   );
 };

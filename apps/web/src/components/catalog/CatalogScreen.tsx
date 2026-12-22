@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useCan } from '../shell/useCan';
 import { paths } from '../shell/navigation';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -36,11 +37,11 @@ const CATEGORIES = [
 ];
 
 export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) => {
-  const { currentOrg, currentLibrary, currentRole, activeLibrary } = useAuth();
+  const { currentOrg, currentLibrary, currentRole } = useAuth();
   // Only owners/admins may load the demo catalog (the API enforces this too).
   const canSeedDemo = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
   // Owners, admins and this library's librarians manage its books (the API enforces this too).
-  const isStaff = canSeedDemo || activeLibrary?.role === 'LIBRARIAN';
+  const isStaff = useCan()('CATALOG');
   const { showToast } = useToast();
 
   const [seeding, setSeeding] = useState(false);

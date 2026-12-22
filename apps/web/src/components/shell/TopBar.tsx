@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bell, Code2, Library, LogOut, Menu, Moon, Palette, Search, Shield, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
+import { useBranding } from '../branding/useBranding';
 import { paths, rolePillClass, titleForPath } from './navigation';
 import { useLibraryModel } from './useLibraryModel';
 
@@ -26,7 +27,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const { theme, toggleDarkMode } = useTheme();
-  const { accessibleLibraries, effectiveRole, currentBranchName } = useLibraryModel();
+  const { accessibleLibraries, effectiveRole, roleLabel, currentBranchName } = useLibraryModel();
+  const branding = useBranding();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const title = titleForPath(pathname);
@@ -69,7 +71,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <option value="__EXIT__">← Exit to Libraries Hub</option>
             </select>
           ) : (
-            <strong style={{ color: 'var(--text)', fontSize: '13px' }}>{currentBranchName}</strong>
+            <strong style={{ color: 'var(--text)', fontSize: '13px' }}>{branding?.displayName ?? currentBranchName}</strong>
           )}
 
           <span className="top-page-sep" style={{ color: 'var(--muted)', opacity: 0.6 }}>/</span>
@@ -90,7 +92,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <span className={`pill top-extra ${rolePillClass(effectiveRole)}`} style={{ fontSize: '11px', fontWeight: 700 }}>
         <Shield size={11} style={{ marginRight: '4px' }} />
-        {libraryId ? `${effectiveRole} • ${currentBranchName}` : effectiveRole}
+        {libraryId ? `${roleLabel} • ${currentBranchName}` : roleLabel}
       </span>
 
       {onOpenQuickFind && (

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { OrgRole } from '@library/contracts';
 import { Truck } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useCan } from '../shell/useCan';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { AskBranchDialog } from './AskBranchDialog';
@@ -9,8 +8,7 @@ import { useBranchAvailability, WhichBook } from './queries';
 
 /** On a book's page, for staff: which other branches could send a copy. Nothing when none can. */
 export const OtherBranches: React.FC<{ of: WhichBook; title: string }> = ({ of, title }) => {
-  const { currentRole, activeLibrary } = useAuth();
-  const isStaff = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN || activeLibrary?.role === 'LIBRARIAN';
+  const isStaff = useCan()('CATALOG');
   const { data } = useBranchAvailability(of, isStaff);
   const [asking, setAsking] = useState(false);
   if (!isStaff || !data?.length) return null;

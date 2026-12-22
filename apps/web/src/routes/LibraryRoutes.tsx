@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useShell } from '../components/shell/ShellContext';
 import { useLibraryModel } from '../components/shell/useLibraryModel';
-import { LibrarySection, landingSection, paths, sectionRoles } from '../components/shell/navigation';
+import { LibrarySection, landingSection, paths, canOpen } from '../components/shell/navigation';
 import { LoadingState } from '../components/ui/StateIndicators';
 import { useToast } from '../components/ui/Toast';
 import { CatalogScreen } from '../components/catalog/CatalogScreen';
@@ -20,6 +20,12 @@ const CommunityScreen = lazyScreen(() => import('../components/community/Communi
 const MembersScreen = lazyScreen(() => import('../components/admin/MembersScreen'), 'MembersScreen');
 const BranchSettingsScreen = lazyScreen(() => import('../components/admin/BranchSettingsScreen'), 'BranchSettingsScreen');
 const AnalyticsScreen = lazyScreen(() => import('../components/admin/AnalyticsScreen'), 'AnalyticsScreen');
+const NoticeBanner = lazyScreen(() => import('../components/notices/NoticeBanner'), 'NoticeBanner');
+const LostFoundScreen = lazyScreen(() => import('../components/lost-found/LostFoundScreen'), 'LostFoundScreen');
+const FeedbackScreen = lazyScreen(() => import('../components/feedback/FeedbackScreen'), 'FeedbackScreen');
+const ReportsOnlyScreen = lazyScreen(() => import('../components/admin/ReportsOnlyScreen'), 'ReportsOnlyScreen');
+const NoticesScreen = lazyScreen(() => import('../components/notices/NoticesScreen'), 'NoticesScreen');
+const TodayScreen = lazyScreen(() => import('../components/desk/TodayScreen'), 'TodayScreen');
 const HomeScreen = lazyScreen(() => import('../components/home/HomeScreen'), 'HomeScreen');
 const WishlistScreen = lazyScreen(() => import('../components/reading/WishlistScreen'), 'WishlistScreen');
 const ReadingScreen = lazyScreen(() => import('../components/reading/ReadingScreen'), 'ReadingScreen');
@@ -65,6 +71,9 @@ export const LibraryLayout: React.FC = () => {
   // Keyed by library so screens reset their state when switching libraries.
   return (
     <React.Fragment key={libraryId}>
+      <Suspense fallback={null}>
+        <NoticeBanner />
+      </Suspense>
       <Outlet />
     </React.Fragment>
   );
@@ -80,8 +89,8 @@ export const LibraryLanding: React.FC = () => {
 /** Sends users without the right role for a section back to the catalog (the API enforces this too). */
 export const RequireSection: React.FC<{ section: LibrarySection; children: React.ReactNode }> = ({ section, children }) => {
   const libraryId = useLibraryId();
-  const { effectiveRole } = useLibraryModel();
-  if (!sectionRoles[section].includes(effectiveRole)) {
+  const { effectiveRole, permissions } = useLibraryModel();
+  if (!canOpen(section, effectiveRole, permissions)) {
     return <Navigate to={paths.librarySection(libraryId, 'catalog')} replace />;
   }
   return <>{children}</>;
@@ -137,7 +146,7 @@ export const CommunityPage: React.FC = () => {
   return <CommunityScreen onSelectBook={openBook} />;
 };
 
-const MEMBER_TABS = ['members', 'invitations', 'requests'] as const;
+const MEMBER_TABS = ['members', 'invitations', 'requests', 'waiting'] as const;
 
 export const MembersPage: React.FC = () => {
   const [params] = useSearchParams();
@@ -163,9 +172,13 @@ export const MembersPage: React.FC = () => {
 };
 
 export const CirculationPage: React.FC = () => <CirculationDeskScreen />;
-export const AnalyticsPage: React.FC = () => <AnalyticsScreen />;
+export const AnalyticsPage: React.FC = () => (useLibraryModel().effectiveRole === 'READER' ? <ReportsOnlyScreen /> : <AnalyticsScreen />);
 export const SettingsPage: React.FC = () => <BranchSettingsScreen />;
 export const LibraryCardPage: React.FC = () => <LibraryCardScreen />;
+export const LostFoundPage: React.FC = () => <LostFoundScreen />;
+export const FeedbackPage: React.FC = () => <FeedbackScreen />;
+export const NoticesPage: React.FC = () => <NoticesScreen />;
+export const TodayPage: React.FC = () => <TodayScreen />;
 export const HomePage: React.FC = () => <HomeScreen />;
 export const WantToReadPage: React.FC = () => <WishlistScreen />;
 export const ReadingPage: React.FC = () => <ReadingScreen />;

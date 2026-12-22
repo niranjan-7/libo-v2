@@ -8,6 +8,7 @@ import { Card } from '../../ui/Card';
 import { StatusBadge } from '../../ui/Pill';
 import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
+import { useCan } from '../../shell/useCan';
 import { useToast } from '../../ui/Toast';
 import { ReservationFilter, useDeskIds, useRefreshDesk, useReservations } from './queries';
 import { readerLabel } from './readerLabel';
@@ -31,15 +32,19 @@ const chip = (background: string, color: string): React.CSSProperties => ({
 
 const OPEN_STATES = [ReservationStatus.WAITLISTED, ReservationStatus.ALLOCATED, ReservationStatus.READY_FOR_PICKUP];
 
-export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) => void }> = ({ onCheckoutHold }) => {
-  const [status, setStatus] = useState<ReservationFilter>('all');
+export const ReservationsTab: React.FC<{
+  onCheckoutHold: (res: ReservationDto) => void;
+  initialFilter?: ReservationFilter;
+}> = ({ onCheckoutHold, initialFilter = 'all' }) => {
+  const [status, setStatus] = useState<ReservationFilter>(initialFilter);
   const query = useReservations(status);
   const { orgId, libraryId } = useDeskIds();
   const refresh = useRefreshDesk();
   const { showToast } = useToast();
 
   const [asking, setAsking] = useState<ReservationDto | null>(null);
-  const transfers = useTransfers('open');
+  const can = useCan();
+  const transfers = useTransfers('open', can('CATALOG'));
   const coming = (res: ReservationDto) => transfers.data?.items.find((t) => t.reservationId === res.reservationId);
 
   const markReady = useMutation({
@@ -169,7 +174,7 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
                           </td>
                           <td style={{ ...td, textAlign: 'right' }}>
                             <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-                              {isWaitlisted && !!transfers.data?.branches.length && !coming(res) && (
+                              {can('CATALOG') && isWaitlisted && !!transfers.data?.branches.length && !coming(res) && (
                                 <Button size="sm" variant="secondary" onClick={() => setAsking(res)}>
                                   Other branches
                                 </Button>
@@ -179,12 +184,12 @@ export const ReservationsTab: React.FC<{ onCheckoutHold: (res: ReservationDto) =
                                   Confirm Ready (Start 72h)
                                 </Button>
                               )}
-                              {isReady && res.assignedBarcode && (
+                              {can('CHECKOUT') && isReady && res.assignedBarcode && (
                                 <Button size="sm" variant="primary" onClick={() => onCheckoutHold(res)}>
                                   Checkout Now
                                 </Button>
                               )}
-                              {OPEN_STATES.includes(res.status) && (
+                              {can('CHECKOUT') && OPEN_STATES.includes(res.status) && (
                                 <Button
                                   size="sm"
                                   variant="ghost"

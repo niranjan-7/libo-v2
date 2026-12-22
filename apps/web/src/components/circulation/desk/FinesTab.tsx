@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BATCH_LIMIT, FineDto, FineStatus, OrgRole } from '@library/contracts';
+import { BATCH_LIMIT, FineDto, FineStatus } from '@library/contracts';
 import { Plus } from 'lucide-react';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -8,7 +8,7 @@ import { SectionStatus } from '../../ui/SectionStatus';
 import { FineFilter, useFines } from './queries';
 import { readerLabel } from './readerLabel';
 import { formatDate } from '../../../lib/dates';
-import { useAuth } from '../../../context/AuthContext';
+import { useAdminOr } from '../../shell/useCan';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -29,8 +29,7 @@ export const FinesTab: React.FC<{
 }> = ({ currency, onAssess, onWaive }) => {
   const [status, setStatus] = useState<FineFilter>('all');
   const query = useFines(status);
-  const { currentRole } = useAuth();
-  const mayWaive = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
+  const mayWaive = useAdminOr('FINES');
 
   // Only what is on screen can be waived, so a pick never outlives its row.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());

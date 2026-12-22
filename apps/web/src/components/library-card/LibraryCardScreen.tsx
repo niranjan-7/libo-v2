@@ -12,6 +12,7 @@ import { Dialog } from '../ui/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { formatDate } from '../../lib/dates';
+import { MyPlanCard } from '../plans/MyPlanCard';
 import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 
 export const LibraryCardScreen: React.FC = () => {
@@ -100,6 +101,7 @@ export const LibraryCardScreen: React.FC = () => {
           <p style={{ color: 'var(--muted)', fontSize: '12px', margin: 0 }}>
             Issued {formatDate(card.issuedAt)}. This card only works at {card.libraryName}.
           </p>
+          <MyPlanCard />
         </>
       )}
 

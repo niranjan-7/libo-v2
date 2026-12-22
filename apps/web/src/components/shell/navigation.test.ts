@@ -18,6 +18,8 @@ describe('library navigation', () => {
       'suggestions',
       'community',
       'card',
+      'lost-found',
+      'feedback',
     ]);
   });
 

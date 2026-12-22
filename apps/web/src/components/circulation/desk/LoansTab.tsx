@@ -9,6 +9,7 @@ import { TextInput } from '../../ui/Input';
 import { StatusBadge } from '../../ui/Pill';
 import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
+import { useCan } from '../../shell/useCan';
 import { useToast } from '../../ui/Toast';
 import { api } from '../../../api/client';
 import { LoanFilter, useCirculationPolicy, useDeskIds, useLoans, useRefreshDesk } from './queries';
@@ -19,10 +20,13 @@ import { Dialog } from '../../ui/Dialog';
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
 
-export const LoansTab: React.FC<{ onReturn: (barcode: string) => void }> = ({ onReturn }) => {
+export const LoansTab: React.FC<{ onReturn: (barcode: string) => void; initialFilter?: LoanFilter }> = ({
+  onReturn,
+  initialFilter = 'ACTIVE',
+}) => {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search.trim());
-  const [status, setStatus] = useState<LoanFilter>('ACTIVE');
+  const [status, setStatus] = useState<LoanFilter>(initialFilter);
   const query = useLoans(debouncedSearch, status);
 
   return (
@@ -35,15 +39,15 @@ export const LoansTab: React.FC<{ onReturn: (barcode: string) => void }> = ({ on
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {(['all', 'ACTIVE', 'OVERDUE', 'RETURNED'] as const).map((st) => (
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {(['all', 'ACTIVE', 'DUE_TODAY', 'OVERDUE', 'RETURNED'] as const).map((st) => (
             <button
               key={st}
               className={`btn ${status === st ? 'primary' : 'ghost'}`}
               style={{ fontSize: '12px', padding: '6px 12px' }}
               onClick={() => setStatus(st)}
             >
-              {st === 'all' ? 'All Loans' : st}
+              {st === 'all' ? 'All Loans' : st.replace('_', ' ')}
             </button>
           ))}
         </div>
@@ -67,6 +71,7 @@ export const LoansTab: React.FC<{ onReturn: (barcode: string) => void }> = ({ on
 
 const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => void }> = ({ loans, onReturn }) => {
   const { orgId, libraryId } = useDeskIds();
+  const can = useCan();
   const refresh = useRefreshDesk();
   const { showToast } = useToast();
   const maxRenewals = useCirculationPolicy().data?.maxExtensions;
@@ -145,15 +150,21 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
                 <td style={{ ...td, textAlign: 'right' }}>
                   {isActive && (
                     <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
-                      <Button size="sm" variant="ghost" disabled={renew.isPending} onClick={() => askToRenew(loan)}>
-                        Renew
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setLosing(loan)}>
-                        Lost
-                      </Button>
-                      <Button size="sm" variant="secondary" onClick={() => onReturn(loan.barcode)}>
-                        Return
-                      </Button>
+                      {can('CHECKOUT') && (
+                        <Button size="sm" variant="ghost" disabled={renew.isPending} onClick={() => askToRenew(loan)}>
+                          Renew
+                        </Button>
+                      )}
+                      {can() && (
+                        <Button size="sm" variant="ghost" onClick={() => setLosing(loan)}>
+                          Lost
+                        </Button>
+                      )}
+                      {can('CHECK_IN') && (
+                        <Button size="sm" variant="secondary" onClick={() => onReturn(loan.barcode)}>
+                          Return
+                        </Button>
+                      )}
                     </div>
                   )}
                 </td>

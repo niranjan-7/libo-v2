@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { DecideWaiverRequest, OrgRole, WaiverRequestDto, WaiverRequestStatus } from '@library/contracts';
+import { DecideWaiverRequest, WaiverRequestDto, WaiverRequestStatus } from '@library/contracts';
 import { UseQueryResult } from '@tanstack/react-query';
 import { api } from '../../../api/client';
-import { useAuth } from '../../../context/AuthContext';
+import { useAdminOr } from '../../shell/useCan';
 import { formatDate } from '../../../lib/dates';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -27,8 +27,7 @@ export const WaiverStatus: React.FC<{ status: WaiverRequestStatus }> = ({ status
 
 /** Readers asking for fines to be waived. */
 export const WaiverRequestsTab: React.FC<{ query: UseQueryResult<WaiverRequestDto[]>; currency: string }> = ({ query, currency }) => {
-  const { currentRole } = useAuth();
-  const mayDecide = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
+  const mayDecide = useAdminOr('FINES');
   const [answering, setAnswering] = useState<WaiverRequestDto | null>(null);
 
   return (

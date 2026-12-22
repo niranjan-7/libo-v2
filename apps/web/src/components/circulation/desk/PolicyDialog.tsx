@@ -20,6 +20,7 @@ const DEFAULT_POLICY: CirculationPolicyDto = {
   currencyCode: 'INR',
   dailyOverdueFineRate: 10,
   loanHistoryYears: 2,
+  damageFee: 100,
 };
 
 const row: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' };
@@ -137,6 +138,20 @@ export const PolicyDialog: React.FC<{ isOpen: boolean; policy?: CirculationPolic
             max="10"
             value={String(form.loanHistoryYears)}
             onChange={num('loanHistoryYears', 2)}
+          />
+        </FormField>
+        <FormField
+          label={`Damage Fee (${form.currencyCode})`}
+          htmlFor="policy-damage-fee"
+          hint="Staff can charge it in one click when a book comes back worse. 0 turns this off."
+        >
+          <TextInput
+            id="policy-damage-fee"
+            type="number"
+            min="0"
+            step="0.01"
+            value={String(form.damageFee)}
+            onChange={(e) => setForm({ ...form, damageFee: parseFloat(e.target.value) || 0 })}
           />
         </FormField>
         <Switch

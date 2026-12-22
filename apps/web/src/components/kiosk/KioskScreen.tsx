@@ -8,6 +8,7 @@ import { formatDate, setDisplayTimeZone } from '../../lib/dates';
 import { CameraScanButton } from '../scanner/CameraScanner';
 import type { ScanKind } from '../scanner/barcodeReader';
 import { Button } from '../ui/Button';
+import { brandColours } from '../branding/useBranding';
 import { PromptDialog } from '../ui/PromptDialog';
 import { LoadingState } from '../ui/StateIndicators';
 import { setKioskDevice } from './kioskDevice';
@@ -76,9 +77,12 @@ export const KioskScreen: React.FC = () => {
   if (!session.data) return <LoadingState message={session.isError ? "Can't reach the library yet. Trying again..." : 'Starting...'} />;
 
   return (
-    <main className="kiosk">
+    <main className="kiosk" style={brandColours(session.data.branding.accent)}>
       <header>
-        <strong>{session.data.libraryName}</strong>
+        <strong>
+          {session.data.branding.logo && <img src={session.data.branding.logo} alt="" className="brand-mark" />}
+          {session.data.libraryName}
+        </strong>
         <button type="button" className="icon-btn" aria-label="Staff: leave kiosk mode" onClick={() => setLeaving(true)}>
           <Lock size={16} />
         </button>
@@ -149,6 +153,7 @@ export const KioskScreen: React.FC = () => {
 
       {done && loans.length > 0 && (
         <section className="kiosk-receipt" aria-hidden="true">
+          {session.data.branding.logo && <img src={session.data.branding.logo} alt="" />}
           <h2>{session.data.libraryName}</h2>
           <p>Borrowed {formatDate(new Date())}</p>
           <LoanList loans={loans} />

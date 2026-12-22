@@ -1,6 +1,8 @@
-import { OrgRole } from '@library/contracts';
+import { OrgRole, StaffPermission } from '@library/contracts';
 import { useAuth } from '../../context/AuthContext';
 import type { LibraryRole } from './navigation';
+
+const NO_PERMISSIONS: StaffPermission[] = [];
 
 export interface AccessibleLibrary {
   libraryId: string;
@@ -56,6 +58,10 @@ export function useLibraryModel() {
   else if (currentRole === OrgRole.ADMIN) effectiveRole = 'ADMIN';
   else if (activeLibrary?.role === 'LIBRARIAN') effectiveRole = 'LIBRARIAN';
 
+  // From a role the library made itself; only a reader's counts.
+  const permissions = effectiveRole === 'READER' ? (activeLibrary?.permissions ?? NO_PERMISSIONS) : NO_PERMISSIONS;
+  const roleLabel = (effectiveRole === 'READER' && activeLibrary?.customRole) || effectiveRole;
+
   const canManageLibraries = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
   const libraryCount = currentOrg?.libraries.length || 0;
 
@@ -69,6 +75,8 @@ export function useLibraryModel() {
   return {
     accessibleLibraries,
     effectiveRole,
+    permissions,
+    roleLabel,
     canManageLibraries,
     libraryCount,
     isLibraryLimitReached: libraryCount >= 3,

@@ -22,6 +22,7 @@ const card = (cardNumber: string): LibraryCardDto => ({
   issuedAt: '2026-01-02T00:00:00.000Z',
   libraryId: 'lib-1',
   libraryName: 'Branch One',
+  branding: { displayName: null, accent: null, logo: null },
   holderName: 'Ada Reader',
   role: 'READER',
   status: 'ACTIVE',
