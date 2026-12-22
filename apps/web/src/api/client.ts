@@ -67,6 +67,9 @@ import {
   OrganizationMemberDto,
   UpdateMemberAccessRequest,
   LibraryCardDto,
+  OpeningHoursDto,
+  UpdateOpeningHoursRequest,
+  UpdateOpeningHoursResponse,
   LibraryCardLookupDto,
   BookLookupResult,
   CatalogImportRequest,
@@ -660,6 +663,19 @@ export const api = {
         },
       );
     },
+  },
+  openingHours: {
+    get: async (orgId: string, libraryId: string): Promise<OpeningHoursDto> =>
+      request<OpeningHoursDto>(`/organizations/${orgId}/libraries/${libraryId}/opening-hours`),
+    update: async (
+      orgId: string,
+      libraryId: string,
+      body: UpdateOpeningHoursRequest,
+    ): Promise<UpdateOpeningHoursResponse> =>
+      request<UpdateOpeningHoursResponse>(`/organizations/${orgId}/libraries/${libraryId}/opening-hours`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
   },
   libraryCard: {
     getMine: async (orgId: string, libraryId: string): Promise<LibraryCardDto> =>

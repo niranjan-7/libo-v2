@@ -10,6 +10,7 @@ import { FormField, TextInput } from '../ui/Input';
 import { Switch } from '../ui/Switch';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
+import { OpeningHoursCard } from './OpeningHoursCard';
 import {
   Save,
   Clock,
@@ -145,6 +146,8 @@ export const BranchSettingsScreen: React.FC = () => {
           Refresh Settings
         </Button>
       </div>
+
+      <OpeningHoursCard canEdit={isStaff} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '24px', alignItems: 'start' }}>
         {/* Left: Circulation & Financial Lending Rules */}

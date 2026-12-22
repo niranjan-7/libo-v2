@@ -11,6 +11,7 @@ import { Dialog } from '../ui/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { formatDate } from '../../lib/dates';
+import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 
 /** SVG data URL of a QR code for the card number (SVG keeps it sharp when printed). */
 export async function cardQrDataUrl(cardNumber: string): Promise<string> {
@@ -118,6 +119,7 @@ export const LibraryCardScreen: React.FC = () => {
         <div style={{ flex: 1 }}>
           <h1>My Library Card</h1>
           <p>Show this at the circulation desk. Staff scan the QR code or barcode (or type the number) to find your account.</p>
+          <OpeningHoursLine />
         </div>
         {state === 'ready' && (
           <div className="head-actions">

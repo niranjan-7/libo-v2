@@ -13,6 +13,7 @@ import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Search, Sparkles, RefreshCw, Upload, ImageDown } from 'lucide-react';
 import { ImportBooksDialog } from './ImportBooksDialog';
+import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 
 interface CatalogScreenProps {
   onSelectBook: (bookId: string) => void;
@@ -127,6 +128,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           <p style={{ color: 'var(--muted)', fontSize: '14px', margin: 0 }}>
             Browse conceptual titles and inspect live copy inventory for <strong>{currentLibrary?.name}</strong>.
           </p>
+          <OpeningHoursLine />
         </div>
 
         <div style={{ display: 'flex', gap: '10px' }}>

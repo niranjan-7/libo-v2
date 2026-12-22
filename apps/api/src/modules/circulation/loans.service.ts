@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { extractRow } from './circulation-sql';
+import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import {
   LoanDto,
   ReservationDto,
@@ -157,7 +158,8 @@ export class LoansService {
       }
 
       // 5. Create Loan Record
-      const dueAt = new Date(Date.now() + policy.loanPeriodDays * 24 * 60 * 60 * 1000);
+      const calendar = await loadLibraryCalendar(manager, libraryId);
+      const dueAt = calendar.nextOpen(new Date(Date.now() + policy.loanPeriodDays * 24 * 60 * 60 * 1000));
       const policySnapshot = {
         loanPeriodDays: policy.loanPeriodDays,
         extensionIncrementDays: policy.extensionIncrementDays,
@@ -545,7 +547,10 @@ export class LoansService {
 
       // Compute new due date
       const currentDue = new Date(loan.due_at).getTime();
-      const newDueAt = new Date(currentDue + policy.extensionIncrementDays * 24 * 60 * 60 * 1000);
+      const calendar = await loadLibraryCalendar(manager, libraryId);
+      const newDueAt = calendar.nextOpen(
+        new Date(currentDue + policy.extensionIncrementDays * 24 * 60 * 60 * 1000),
+      );
 
       const updatedLoan = extractRow(
         await manager.query(

@@ -538,6 +538,48 @@ export interface CirculationPolicyDto {
   dailyOverdueFineRate: number;
 }
 
+/** Library-local times, "HH:MM". */
+export interface DayHoursDto {
+  opensAt: string;
+  closesAt: string;
+}
+
+/** A holiday or one-off closure. Days are library-local, YYYY-MM-DD, both ends included. */
+export interface ClosureDto {
+  name: string;
+  startDate: string;
+  endDate: string;
+  /** Repeats on the same dates every year from startDate on. */
+  yearly: boolean;
+}
+
+export interface OpeningDayDto {
+  date: string;
+  /** null when closed. */
+  hours: DayHoursDto | null;
+  /** The closure's name when a holiday, rather than the weekly hours, closes the day. */
+  closedFor: string | null;
+}
+
+export interface UpdateOpeningHoursRequest {
+  /** Seven entries, Sunday first; null is a day the library doesn't open. */
+  weekly: (DayHoursDto | null)[];
+  closures: ClosureDto[];
+}
+
+export interface OpeningHoursDto extends UpdateOpeningHoursRequest {
+  /** False until hours are saved; every day then counts as open and the lists are empty. */
+  configured: boolean;
+  timezone: string;
+  /** Today and the six days after it. */
+  nextDays: OpeningDayDto[];
+}
+
+export interface UpdateOpeningHoursResponse extends OpeningHoursDto {
+  /** Loans whose due date moved because it fell on a day that is now closed. */
+  movedLoans: number;
+}
+
 export interface LoanDto {
   loanId: string;
   libraryId: string;
