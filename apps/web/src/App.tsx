@@ -6,6 +6,7 @@ const ComponentShowcase = lazyScreen(() => import('./components/showcase/Compone
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './theme/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
+import { OfflineCards } from './components/library-card/OfflineCards';
 import { AuthScreen } from './components/AuthScreen';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -74,7 +75,7 @@ const MainApp: React.FC = () => {
             padding: '24px',
           }}
         >
-          <div style={{ textAlign: 'center', maxWidth: '420px' }}>
+          <div style={{ textAlign: 'center', maxWidth: '460px' }}>
             <CloudOff size={36} color="var(--muted)" style={{ marginBottom: '12px' }} />
             <div style={{ fontSize: '16px', fontWeight: 700 }}>Can't reach the Library Platform right now</div>
             <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '8px 0 16px' }}>
@@ -83,6 +84,7 @@ const MainApp: React.FC = () => {
             <Button variant="secondary" size="sm" onClick={() => void retryConnection()}>
               Try again now
             </Button>
+            <OfflineCards />
           </div>
         </div>
       </>

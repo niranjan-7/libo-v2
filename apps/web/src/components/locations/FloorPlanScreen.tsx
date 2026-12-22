@@ -418,7 +418,8 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: isPanoramic ? '1fr' : '1.35fr 1fr',
+            // The map stacks above the shelf list where there's no room for both.
+            gridTemplateColumns: isPanoramic ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))',
             gap: '20px',
             alignItems: 'start',
             transition: 'grid-template-columns 0.3s cubic-bezier(0.16, 1, 0.3, 1)',

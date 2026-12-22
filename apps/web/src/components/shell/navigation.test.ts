@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NotificationDto } from '@library/contracts';
-import { libraryNavFor, paths, sectionRoles, titleForPath } from './navigation';
+import { landingSection, libraryNavFor, paths, sectionRoles, titleForPath } from './navigation';
 import { notificationTarget } from './NotificationsDrawer';
 
 const note = (eventType: string, extra: Partial<NotificationDto> = {}) =>
@@ -8,7 +8,16 @@ const note = (eventType: string, extra: Partial<NotificationDto> = {}) =>
 
 describe('library navigation', () => {
   it('shows readers only reader sections', () => {
-    expect(libraryNavFor('READER').map((i) => i.section)).toEqual(['catalog', 'map', 'my-loans', 'community', 'card']);
+    expect(libraryNavFor('READER').map((i) => i.section)).toEqual([
+      'home',
+      'catalog',
+      'map',
+      'my-loans',
+      'want-to-read',
+      'reading',
+      'community',
+      'card',
+    ]);
   });
 
   it('gives librarians desk tools but not admin settings', () => {
@@ -24,6 +33,11 @@ describe('library navigation', () => {
         expect(sectionRoles[item.section]).toContain(role);
       }
     }
+  });
+
+  it('lands readers on their home and staff on the catalog', () => {
+    expect(landingSection('READER')).toBe('home');
+    expect(landingSection('LIBRARIAN')).toBe('catalog');
   });
 
   it('titles the breadcrumb from the URL', () => {
@@ -50,6 +64,12 @@ describe('notificationTarget', () => {
     for (const type of ['LOAN_OVERDUE_FINE', 'RESERVATION_READY_FOR_PICKUP', 'FINE_INCURRED', 'WALLET_TOPUP_SUCCESS']) {
       expect(notificationTarget(note(type, { libraryId: 'lib' }))).toBe('/l/lib/my-loans');
     }
+  });
+
+  it('opens the book that is back on the shelf', () => {
+    expect(notificationTarget(note('WISHLIST_BOOK_AVAILABLE', { libraryId: 'lib', payload: { bookId: 'b1' } }))).toBe(
+      '/l/lib/catalog/b1',
+    );
   });
 
   it('uses the payload or current library, and has no target without one', () => {

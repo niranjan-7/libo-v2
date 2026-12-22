@@ -21,6 +21,8 @@ import { useToast } from '../ui/Toast';
 import { ReviewCard } from '../ui/ReviewCard';
 import { CoverImage } from '../ui/CoverImage';
 import { AlsoBorrowed } from './AlsoBorrowed';
+import { usePlaceHold } from '../circulation/usePlaceHold';
+import { WishlistButton } from '../reading/WishlistButton';
 import {
   ArrowLeft,
   MapPin,
@@ -62,7 +64,6 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
   const book: BookWorkDto | null = bookQuery.data ?? null;
   const loading = bookQuery.isPending;
   const error = bookQuery.isError && !bookQuery.data ? bookQuery.error.message || 'Failed to load book details' : null;
-  const [reservingEditionId, setReservingEditionId] = useState<string | null>(null);
 
   // Reviews & Community state
   const { data: reviews, setData: setReviews, query: reviewsQuery } = useQueryState<ReviewDto[]>({
@@ -92,27 +93,9 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
 
   const isStaff = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN;
 
-  const handleReserveEdition = async (editionId: string, label: string) => {
-    if (!currentOrg || !currentLibrary) return;
-    setReservingEditionId(editionId);
-    try {
-      const res = await api.circulation.createReservation(
-        currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        { editionId },
-      );
-
-      if (res.status === 'ALLOCATED') {
-        showToast(`Hold placed for ${label}! An available physical copy has been allocated.`, 'success');
-      } else {
-        showToast(`Waitlisted for ${label}! You are #${res.queuePosition} in the reservation queue.`, 'info');
-      }
-    } catch (err: any) {
-      showToast(err.message || 'Failed to place reservation hold', 'error');
-    } finally {
-      setReservingEditionId(null);
-    }
-  };
+  const placeHold = usePlaceHold();
+  const reservingEditionId = placeHold.isPending ? placeHold.variables.editionId : null;
+  const handleReserveEdition = (editionId: string, label: string) => placeHold.mutate({ editionId, title: label });
 
   const fetchReviewsAndEligibility = () =>
     Promise.all([
@@ -337,15 +320,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
       </div>
 
       {/* Book Work Hero Card */}
-      <Card
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'auto 1fr',
-          gap: '32px',
-          padding: '32px',
-          alignItems: 'start',
-        }}
-      >
+      <Card className="book-hero">
         {/* Cover Art */}
         <div
           className={`cover-art ${palette}`}
@@ -405,10 +380,15 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
             </p>
           </div>
 
+          <div>
+            <WishlistButton bookId={book.bookId} title={book.title} />
+          </div>
+
           <div
             style={{
               display: 'flex',
-              gap: '20px',
+              flexWrap: 'wrap',
+              gap: '8px 20px',
               padding: '12px 16px',
               background: 'var(--canvas)',
               borderRadius: '10px',
@@ -452,7 +432,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
         <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', margin: '0 0 16px 0' }}>
           Published Editions ({book.editions?.length || 0})
         </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '16px' }}>
           {(book.editions || []).map((ed) => (
             <Card key={ed.editionId} style={{ padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '12px' }}>

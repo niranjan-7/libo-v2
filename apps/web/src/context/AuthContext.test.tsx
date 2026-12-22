@@ -44,6 +44,31 @@ describe('AuthProvider startup session check', () => {
     expect(getMe).toHaveBeenCalledTimes(2);
   });
 
+  it('is not signed in until the libraries have loaded, so the open page is not taken for one without access', async () => {
+    const seen: string[] = [];
+    const Watch = () => {
+      const { isAuthenticated, isLoading, organizations } = useAuth();
+      seen.push(`${isLoading}|${isAuthenticated}|${organizations.length}`);
+      return null;
+    };
+    const org = { organization: { organizationId: 'o', name: 'O' }, libraries: [], role: 'MEMBER' };
+    vi.spyOn(api.auth, 'getMe').mockRejectedValueOnce(new ApiError(MESSAGES.network, 'network')).mockResolvedValue(me);
+    vi.spyOn(api.organizations, 'getAll').mockResolvedValue([org] as never);
+    vi.spyOn(api.libraries, 'getMyLibraries').mockResolvedValue([]);
+    render(
+      <AuthProvider>
+        <Watch />
+        <Probe />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(state()).toBe(`out|${MESSAGES.network}`));
+    await act(async () => {
+      window.dispatchEvent(new Event(RECONNECTED_EVENT));
+    });
+    await waitFor(() => expect(state()).toBe('in|'));
+    expect(seen.filter((s) => s.includes('|true|0'))).toEqual([]);
+  });
+
   it('treats a 401 as signed out', async () => {
     vi.spyOn(api.auth, 'getMe').mockRejectedValue(new ApiError('Unauthorized', 'http', 401));
     render(

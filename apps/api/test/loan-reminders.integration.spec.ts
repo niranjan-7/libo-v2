@@ -205,9 +205,9 @@ describe('Due-date reminders', () => {
   });
 
   it('skips readers who switched reminders off, and resumes when they switch back on', async () => {
-    expect(await notificationsService.getPreferences(orgId, readerB)).toEqual({ dueDateReminders: true });
+    expect(await notificationsService.getPreferences(orgId, readerB)).toEqual({ dueDateReminders: true, wishlistAlerts: true });
     await notificationsService.updatePreferences(orgId, readerB, { dueDateReminders: false });
-    expect(await notificationsService.getPreferences(orgId, readerB)).toEqual({ dueDateReminders: false });
+    expect(await notificationsService.getPreferences(orgId, readerB)).toEqual({ dueDateReminders: false, wishlistAlerts: true });
 
     await setDue(loanIds[2], new Date(NOON_IST.getTime() + 20 * HOUR));
     const off = await circulation.reminders.sendDueDateReminders(orgId, libraryId, { now: NOON_IST });
@@ -215,7 +215,7 @@ describe('Due-date reminders', () => {
     expect(await reminders(readerB)).toHaveLength(0);
 
     // An empty update keeps the current choice.
-    expect(await notificationsService.updatePreferences(orgId, readerB, {})).toEqual({ dueDateReminders: false });
+    expect(await notificationsService.updatePreferences(orgId, readerB, {})).toEqual({ dueDateReminders: false, wishlistAlerts: true });
     await notificationsService.updatePreferences(orgId, readerB, { dueDateReminders: true });
     const on = await circulation.reminders.sendDueDateReminders(orgId, libraryId, { now: NOON_IST });
     expect(on.dueSoonSent).toBe(1);

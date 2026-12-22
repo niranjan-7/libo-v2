@@ -19,14 +19,18 @@ import {
   CatalogPage,
   CirculationPage,
   CommunityPage,
+  HomePage,
   InventoryPage,
   LibraryCardPage,
+  LibraryLanding,
   LibraryLayout,
   MapPage,
   MembersPage,
   MyLoansPage,
+  ReadingPage,
   RequireSection,
   SettingsPage,
+  WantToReadPage,
 } from './LibraryRoutes';
 
 // Older builds remembered "inside a library" here; the URL does that now.
@@ -119,7 +123,10 @@ export const AppRoutes: React.FC = () => (
       <Route path="api-explorer" element={<ApiExplorerScreen />} />
 
       <Route path="l/:libraryId" element={<LibraryLayout />}>
-        <Route index element={<Navigate to="catalog" replace />} />
+        <Route index element={<LibraryLanding />} />
+        <Route path="home" element={<HomePage />} />
+        <Route path="want-to-read" element={<WantToReadPage />} />
+        <Route path="reading" element={<ReadingPage />} />
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="catalog/:bookId" element={<BookPage />} />
         <Route path="map" element={<MapPage />} />
@@ -131,7 +138,7 @@ export const AppRoutes: React.FC = () => (
         <Route path="members" element={<RequireSection section="members"><MembersPage /></RequireSection>} />
         <Route path="analytics" element={<RequireSection section="analytics"><AnalyticsPage /></RequireSection>} />
         <Route path="settings" element={<RequireSection section="settings"><SettingsPage /></RequireSection>} />
-        <Route path="*" element={<Navigate to="catalog" replace />} />
+        <Route path="*" element={<LibraryLanding />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />

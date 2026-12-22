@@ -24,6 +24,8 @@ export interface SweepSummary {
  *   never double-charge; hourly runs pick up each library's new day promptly.
  * - Due-date reminders: hourly; each reminder goes out once, and only between
  *   9:00 and 21:00 library time.
+ * - Want-to-read alerts: every 5 minutes, between 9:00 and 21:00 library time.
+ * - Loan privacy: daily; old, settled loans lose their borrower.
  * - Notification delivery retries: every 5 minutes.
  */
 @Injectable()
@@ -56,6 +58,16 @@ export class JobsSchedulerService {
     if (this.enabled) await this.sweepAllLibraries('DUE_DATE_REMINDER_SWEEP');
   }
 
+  @Cron('*/5 * * * *', { name: 'wishlist-alert-sweep' })
+  async scheduledWishlistAlerts(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('WISHLIST_ALERT_SWEEP');
+  }
+
+  @Cron('40 21 * * *', { name: 'loan-privacy-sweep' })
+  async scheduledLoanPrivacy(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('LOAN_PRIVACY_SWEEP');
+  }
+
   @Cron('*/5 * * * *', { name: 'notification-delivery-sweep' })
   async scheduledNotificationDelivery(): Promise<void> {
     if (this.enabled) await this.sweepAllOrganizations();
@@ -66,7 +78,7 @@ export class JobsSchedulerService {
    * `onlyOrganizationIds` narrows the sweep (used by tests and manual runs).
    */
   async sweepAllLibraries(
-    jobName: 'HOLD_EXPIRY_SWEEP' | 'OVERDUE_FINE_SWEEP' | 'DUE_DATE_REMINDER_SWEEP',
+    jobName: Exclude<JobName, 'NOTIFICATION_DELIVERY_SWEEP'>,
     onlyOrganizationIds?: string[],
   ): Promise<SweepSummary> {
     const summary: SweepSummary = { jobName, ran: 0, skippedBusy: 0, failed: 0 };
@@ -85,6 +97,8 @@ export class JobsSchedulerService {
         await this.runOne(summary, `${orgId}/${libraryId}`, () => {
           if (jobName === 'HOLD_EXPIRY_SWEEP') return this.jobs.runHoldExpirySweep(orgId, libraryId);
           if (jobName === 'DUE_DATE_REMINDER_SWEEP') return this.jobs.runDueDateReminderSweep(orgId, libraryId);
+          if (jobName === 'WISHLIST_ALERT_SWEEP') return this.jobs.runWishlistAlertSweep(orgId, libraryId);
+          if (jobName === 'LOAN_PRIVACY_SWEEP') return this.jobs.runLoanPrivacySweep(orgId, libraryId);
           return this.jobs.runOverdueFineSweep(orgId, libraryId);
         });
       }

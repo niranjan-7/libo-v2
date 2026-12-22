@@ -61,6 +61,16 @@ export const formatDate = (value: DateInput, timeZone?: string) =>
 export const formatShortDate = (value: DateInput, timeZone?: string) =>
   format(value, { day: 'numeric', month: 'short' }, timeZone);
 
+/** "March 2026" */
+export const formatMonth = (value: DateInput, timeZone?: string) =>
+  format(value, { month: 'long', year: 'numeric' }, timeZone);
+
+/** The library's calendar day for an instant, as "2026-03-12". */
+export const localDay = (value: string | Date) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: displayTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    new Date(value),
+  );
+
 /** "4:05 pm" */
 export const formatTime = (value: DateInput, timeZone?: string) =>
   format(value, { hour: 'numeric', minute: '2-digit', hour12: true }, timeZone);

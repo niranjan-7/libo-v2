@@ -1,60 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { LibraryCardDto } from '@library/contracts';
-import { BookOpen, Printer, RefreshCw } from 'lucide-react';
-import { api, withSignal } from '../../api/client';
+import { Printer, RefreshCw } from 'lucide-react';
+import { api } from '../../api/client';
 import { useQueryState } from '../../lib/useQueryState';
 import { useAuth } from '../../context/AuthContext';
-import { BarcodeSvg } from '../labels/BarcodeSvg';
+import { cardQrDataUrl } from './cardQr';
+import { LibraryCardFace } from './LibraryCardFace';
+import { fetchCard, libraryCardKey, savedCards, useKeepCardForOffline } from './savedCards';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { formatDate } from '../../lib/dates';
-
-/** SVG data URL of a QR code for the card number (SVG keeps it sharp when printed). */
-export async function cardQrDataUrl(cardNumber: string): Promise<string> {
-  const svg = await QRCode.toString(cardNumber, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-/** The visual card. Also what gets printed. */
-export const LibraryCardFace: React.FC<{ card: LibraryCardDto; qrSrc: string | null }> = ({ card, qrSrc }) => (
-  <div className="library-card-face print-library-card" aria-label={`Library card for ${card.holderName}`}>
-    <div className="library-card-top">
-      <div className="library-card-brand">
-        <BookOpen size={18} aria-hidden="true" />
-        <span>{card.libraryName}</span>
-      </div>
-      <span className="library-card-kind">Library Card</span>
-    </div>
-
-    <div className="library-card-body">
-      <div className="library-card-qr">
-        {qrSrc ? (
-          <img src={qrSrc} alt={`QR code for card number ${card.cardNumber}`} width={132} height={132} />
-        ) : (
-          <div className="library-card-qr-placeholder" aria-hidden="true" />
-        )}
-      </div>
-      <div className="library-card-details">
-        <div className="library-card-holder">{card.holderName}</div>
-        <div className="library-card-meta">
-          {card.role.charAt(0) + card.role.slice(1).toLowerCase()} · Member since {formatDate(card.memberSince)}
-        </div>
-        <div className="library-card-number" aria-label="Card number">
-          {card.cardNumber}
-        </div>
-        {card.status !== 'ACTIVE' && <div className="library-card-status">Membership {card.status.toLowerCase()}</div>}
-      </div>
-    </div>
-
-    {/* Code 128 for the USB/handheld scanners most desks have, which can't read QR. */}
-    <div className="library-card-barcode">
-      <BarcodeSvg value={card.cardNumber} height="40px" />
-    </div>
-  </div>
-);
+import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 
 export const LibraryCardScreen: React.FC = () => {
   const { currentOrg, currentLibrary } = useAuth();
@@ -62,20 +20,16 @@ export const LibraryCardScreen: React.FC = () => {
   const orgId = currentOrg?.organization.organizationId;
   const libraryId = currentLibrary?.libraryId;
 
-  // null = this user has no card in this library (a manager who isn't a member).
-  const { data: card, setData: setCard, query: cardQuery } = useQueryState<LibraryCardDto | null | undefined>({
-    queryKey: ['libraryCard', orgId, libraryId],
-    queryFn: async ({ signal }) => {
-      try {
-        return await withSignal(signal, () => api.libraryCard.getMine(orgId!, libraryId!));
-      } catch (err) {
-        if (/no library card/i.test((err as Error).message || '')) return null;
-        throw err;
-      }
-    },
+  useKeepCardForOffline(orgId, libraryId);
+  // Until the card loads (or while it can't), show the copy kept on this device.
+  const [saved] = useState(() => (libraryId ? savedCards()[libraryId]?.card : undefined));
+  const { data: loadedCard, setData: setCard, query: cardQuery } = useQueryState<LibraryCardDto | null | undefined>({
+    queryKey: libraryCardKey(orgId, libraryId),
+    queryFn: ({ signal }) => fetchCard(orgId!, libraryId!, signal),
     enabled: !!orgId && !!libraryId,
     fallback: undefined,
   });
+  const card = loadedCard === undefined ? saved : loadedCard;
   const state: 'loading' | 'ready' | 'none' | 'error' =
     card === undefined ? (cardQuery.isError ? 'error' : 'loading') : card === null ? 'none' : 'ready';
   const error = cardQuery.error?.message || 'Could not load your library card.';
@@ -118,6 +72,7 @@ export const LibraryCardScreen: React.FC = () => {
         <div style={{ flex: 1 }}>
           <h1>My Library Card</h1>
           <p>Show this at the circulation desk. Staff scan the QR code or barcode (or type the number) to find your account.</p>
+          <OpeningHoursLine />
         </div>
         {state === 'ready' && (
           <div className="head-actions">

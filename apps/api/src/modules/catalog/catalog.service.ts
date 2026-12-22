@@ -37,7 +37,7 @@ export class CatalogService {
   ): Promise<CatalogSearchResponse> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
-    const { search, category, status, sort = 'relevance', limit = 20, offset = 0 } = query;
+    const { search, category, status, sort = 'relevance', addedWithinDays, limit = 20, offset = 0 } = query;
 
     // 1. Build Query
     const filterClauses: string[] = [`b.status = 'ACTIVE'`];
@@ -58,6 +58,18 @@ export class CatalogService {
       filterParams.push(category.toLowerCase());
       filterClauses.push(`LOWER(COALESCE(cat.name, '')) = $${pIdx}`);
       pIdx++;
+    }
+
+    if (addedWithinDays) {
+      filterParams.push(libraryId, addedWithinDays);
+      filterClauses.push(`b.book_id IN (
+        SELECT ed.book_id FROM "book_copies" c
+        JOIN "book_editions" ed ON ed.edition_id = c.edition_id
+        WHERE c.library_id = $${pIdx}
+        GROUP BY ed.book_id
+        HAVING MIN(c.created_at) >= NOW() - make_interval(days => $${pIdx + 1})
+      )`);
+      pIdx += 2;
     }
 
     let orderBy = 'b.created_at DESC';

@@ -5,13 +5,15 @@ import { api } from '../../../api/client';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { FormField, TextInput } from '../../ui/Input';
+import { Switch } from '../../ui/Switch';
 import { useToast } from '../../ui/Toast';
 import { useDeskIds, useRefreshDesk } from './queries';
 
 const DEFAULT_POLICY: CirculationPolicyDto = {
   loanPeriodDays: 21,
-  extensionIncrementDays: 7,
   maxExtensions: 2,
+  blockRenewalWhenWaiting: true,
+  renewalFineLimit: 100,
   maxActiveLoans: 5,
   maxPendingReservations: 3,
   pickupWindowHours: 72,
@@ -67,19 +69,18 @@ export const PolicyDialog: React.FC<{ isOpen: boolean; policy?: CirculationPolic
           <FormField label="Standard Loan Period (Days)" required>
             <TextInput type="number" min="1" max="90" value={String(form.loanPeriodDays)} onChange={num('loanPeriodDays', 21)} />
           </FormField>
-          <FormField label="Extension Increment (Days)" required>
-            <TextInput
-              type="number"
-              min="1"
-              max="30"
-              value={String(form.extensionIncrementDays)}
-              onChange={num('extensionIncrementDays', 7)}
-            />
+          <FormField label="Renewals per Loan" required hint="Each gives a full loan period from that day">
+            <TextInput type="number" min="0" max="10" value={String(form.maxExtensions)} onChange={num('maxExtensions', 0)} />
           </FormField>
         </div>
         <div style={row}>
-          <FormField label="Max Extensions Allowed" required>
-            <TextInput type="number" min="0" max="10" value={String(form.maxExtensions)} onChange={num('maxExtensions', 2)} />
+          <FormField label={`No Renewal Above Unpaid Fines (${form.currencyCode})`} required>
+            <TextInput
+              type="number"
+              min="0"
+              value={String(form.renewalFineLimit)}
+              onChange={(e) => setForm({ ...form, renewalFineLimit: parseFloat(e.target.value) || 0 })}
+            />
           </FormField>
           <FormField label="Pickup Window (Hours)" required hint="Default 72 hours">
             <TextInput
@@ -122,6 +123,12 @@ export const PolicyDialog: React.FC<{ isOpen: boolean; policy?: CirculationPolic
             />
           </FormField>
         </div>
+        <Switch
+          label="Block renewals while another reader is waiting"
+          description="Applies to readers. Staff can renew any loan at the desk."
+          checked={form.blockRenewalWhenWaiting}
+          onChange={(on) => setForm({ ...form, blockRenewalWhenWaiting: on })}
+        />
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
           <Button variant="secondary" onClick={onClose} type="button">
             Cancel

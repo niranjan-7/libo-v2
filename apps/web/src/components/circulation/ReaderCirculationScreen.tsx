@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { api, withSignal } from '../../api/client';
 import {
@@ -35,7 +35,9 @@ import {
   Plus,
   ShieldAlert,
 } from 'lucide-react';
-import { formatDate, formatTime } from '../../lib/dates';
+import { formatDate, formatDateTime, formatTime } from '../../lib/dates';
+import { queueText } from './holdWait';
+import { myCirculationKey, useMyCirculation } from './useMyCirculation';
 
 interface ReaderCirculationScreenProps {
   onBrowseCatalog?: () => void;
@@ -58,14 +60,10 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
 
   const queryClient = useQueryClient();
   const ready = !!orgId && !!libraryId;
-  const mine = ['myCirculation', orgId, libraryId] as const;
+  const mine = myCirculationKey(orgId, libraryId);
 
   // Loans and holds are the page; wallet, history and fines load (and can fail) separately.
-  const circQuery = useQuery({
-    queryKey: [...mine, 'loans'],
-    queryFn: ({ signal }) => withSignal(signal, () => api.circulation.getMyCirculation(orgId!, libraryId!)),
-    enabled: ready,
-  });
+  const circQuery = useMyCirculation();
   const walletQuery = useQuery({
     queryKey: [...mine, 'wallet'],
     queryFn: ({ signal }) => withSignal(signal, () => api.wallet.getMyWallet(orgId!, libraryId!)),
@@ -119,16 +117,13 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
   /** After a loan, hold, top-up or payment: reload everything on this page. */
   const loadData = () => queryClient.invalidateQueries({ queryKey: mine });
 
-  const handleExtendLoan = async (loanId: string, _title: string) => {
-    if (!orgId || !libraryId) return;
-    try {
-      const updated = await api.circulation.extendLoan(orgId, libraryId, loanId);
-      showToast(`Loan extended! New due date: ${formatDate(updated.dueAt)}`, 'success');
-      loadData();
-    } catch (err: any) {
-      showToast(err.message || 'Could not extend loan', 'error');
-    }
-  };
+  const renew = useMutation({
+    mutationFn: (loanId: string) => api.circulation.extendLoan(orgId!, libraryId!, loanId),
+    onSuccess: (loan) => showToast(`Renewed. Now due ${formatDate(loan.dueAt)}`, 'success'),
+    onError: (err: Error) => showToast(err.message || 'Could not renew this loan', 'error'),
+    // Also after a refusal: the page was out of date if it offered the button.
+    onSettled: loadData,
+  });
 
   const handleCancelReservation = async (reservationId: string) => {
     if (!orgId || !libraryId) return;
@@ -207,7 +202,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
             Track your borrowed physical books, manage renewals, hold deadlines, and wallet ledger
           </p>
         </div>
-        <div className="head-actions" style={{ display: 'flex', gap: '10px' }}>
+        <div className="head-actions">
           <Button
             variant="secondary"
             onClick={() => setShowTopUpModal(true)}
@@ -275,7 +270,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
               You have books ready for pickup!
             </div>
             <div style={{ fontSize: '12px', color: 'var(--text)', marginTop: '2px' }}>
-              Please visit the circulation desk before the 72-hour countdown expires to claim your copies.
+              Please visit the circulation desk before each book's pickup deadline.
             </div>
           </div>
         </Card>
@@ -303,14 +298,13 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))',
                   gap: '16px',
                 }}
               >
                 {activeLoans.map((loan) => {
                   const dueDate = new Date(loan.dueAt);
                   const isOverdue = loan.isOverdue || dueDate.getTime() < Date.now();
-                  const canRenew = !isOverdue && loan.extensionCount < 2;
 
                   return (
                     <Card
@@ -359,28 +353,29 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ color: 'var(--muted)' }}>Renewals Used:</span>
-                          <span>{loan.extensionCount} / 2</span>
+                          <span>{loan.extensionCount}</span>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'auto' }}>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          iconLeft={<RotateCcw size={14} />}
-                          disabled={!canRenew}
-                          onClick={() => handleExtendLoan(loan.loanId, loan.bookTitle)}
-                          title={
-                            isOverdue
-                              ? 'Overdue loans cannot be extended'
-                              : loan.extensionCount >= 2
-                              ? 'Maximum renewals reached'
-                              : 'Extend due date by 7 days'
-                          }
-                        >
-                          {canRenew ? 'Renew (+7 Days)' : loan.extensionCount >= 2 ? 'Max Renewals' : 'Overdue'}
-                        </Button>
-                      </div>
+                      {loan.renewal && (
+                        <div className="loan-renewal">
+                          <span id={`renewal-${loan.loanId}`}>
+                            {loan.renewal.allowed ? `Renew to keep it until ${formatDate(loan.renewal.dueAt)}.` : loan.renewal.reason}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            iconLeft={<RotateCcw size={14} />}
+                            disabled={!loan.renewal.allowed || renew.isPending}
+                            isLoading={renew.isPending && renew.variables === loan.loanId}
+                            aria-label={`Renew ${loan.bookTitle}`}
+                            aria-describedby={`renewal-${loan.loanId}`}
+                            onClick={() => renew.mutate(loan.loanId)}
+                          >
+                            Renew
+                          </Button>
+                        </div>
+                      )}
                     </Card>
                   );
                 })}
@@ -405,7 +400,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))',
                   gap: '16px',
                 }}
               >
@@ -438,7 +433,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                               ? 'Ready'
                               : res.status === ReservationStatus.ALLOCATED
                               ? 'Allocated'
-                              : `Waitlist #${res.queuePosition || 1}`
+                              : 'Waitlisted'
                           }
                         />
                       </div>
@@ -459,10 +454,24 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                           <span>{formatDate(res.createdAt)}</span>
                         </div>
 
+                        {queueText(res) && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span style={{ color: 'var(--muted)' }}>Estimated wait:</span>
+                            <span style={{ fontWeight: 700 }}>{queueText(res)}</span>
+                          </div>
+                        )}
+
+                        {isReady && res.pickupLocationName && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span style={{ color: 'var(--muted)' }}>Collect From:</span>
+                            <span>{res.pickupLocationName}</span>
+                          </div>
+                        )}
+
                         {isReady && hoursLeft !== null && (
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: 'var(--status-warning-text)' }}>
                             <span>Pickup Deadline:</span>
-                            <span>{hoursLeft > 0 ? `${hoursLeft} hours remaining` : 'EXPIRED'}</span>
+                            <span>{hoursLeft > 0 ? formatDateTime(res.pickupDeadlineAt) : 'Passed'}</span>
                           </div>
                         )}
 
@@ -516,6 +525,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                       style={{
                         padding: '16px 20px',
                         display: 'flex',
+                        flexWrap: 'wrap',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '16px',
@@ -588,7 +598,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                 description="Simulate a top-up to add funds for fines, reservation holds, and library fees."
               />
             ) : (
-              <Card style={{ padding: '0', overflow: 'hidden' }}>
+              <Card style={{ padding: '0', overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                   <thead>
                     <tr style={{ background: 'var(--canvas-subtle)', borderBottom: '1px solid var(--border)' }}>

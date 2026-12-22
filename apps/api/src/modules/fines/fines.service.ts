@@ -11,6 +11,7 @@ import { TenantConnectionService } from '../tenant-connection/tenant-connection.
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { WalletService } from '../wallet/wallet.service';
+import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import {
   FineDto,
   FineType,
@@ -255,6 +256,7 @@ export class FinesService {
     return tenantDs.transaction(async (manager) => {
       const policy = await this.getCirculationPolicy(manager, libraryId);
       const dailyRate = policy.dailyOverdueFineRate;
+      const calendar = await loadLibraryCalendar(manager, libraryId);
 
       // Find all active loans that are overdue (due_at < NOW())
       const overdueLoans = await manager.query(
@@ -288,6 +290,7 @@ export class FinesService {
         // Iterate through each overdue day up to today
         for (let dayOffset = 1; dayOffset <= dayDifference; dayOffset++) {
           const fineDateObj = new Date(dueDate.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+          if (calendar.isClosed(calendar.localDate(fineDateObj))) continue; // it couldn't be returned that day
           const fineDateStr = fineDateObj.toISOString().split('T')[0];
 
           // Idempotent insertion protected by idx_unique_daily_overdue_fine

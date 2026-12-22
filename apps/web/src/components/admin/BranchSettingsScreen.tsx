@@ -10,6 +10,7 @@ import { FormField, TextInput } from '../ui/Input';
 import { Switch } from '../ui/Switch';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
+import { OpeningHoursCard } from './OpeningHoursCard';
 import {
   Save,
   Clock,
@@ -28,8 +29,9 @@ export const BranchSettingsScreen: React.FC = () => {
   // Circulation Policy State
   const [circPolicy, setCircPolicy] = useState<CirculationPolicyDto>({
     loanPeriodDays: 21,
-    extensionIncrementDays: 7,
     maxExtensions: 2,
+    blockRenewalWhenWaiting: true,
+    renewalFineLimit: 100,
     maxActiveLoans: 5,
     maxPendingReservations: 3,
     pickupWindowHours: 72,
@@ -146,6 +148,8 @@ export const BranchSettingsScreen: React.FC = () => {
         </Button>
       </div>
 
+      <OpeningHoursCard canEdit={isStaff} />
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '24px', alignItems: 'start' }}>
         {/* Left: Circulation & Financial Lending Rules */}
         <Card style={{ padding: '24px' }}>
@@ -172,20 +176,19 @@ export const BranchSettingsScreen: React.FC = () => {
                 />
               </FormField>
 
-              <FormField label="Extension Increment (Days)">
+              <FormField label="No Renewal Above Unpaid Fines">
                 <TextInput
                   type="number"
-                  value={circPolicy.extensionIncrementDays}
-                  onChange={(e) => setCircPolicy({ ...circPolicy, extensionIncrementDays: parseInt(e.target.value, 10) || 1 })}
-                  min={1}
-                  max={60}
+                  value={circPolicy.renewalFineLimit}
+                  onChange={(e) => setCircPolicy({ ...circPolicy, renewalFineLimit: parseFloat(e.target.value) || 0 })}
+                  min={0}
                   disabled={!isStaff}
                 />
               </FormField>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <FormField label="Max Extensions Allowed">
+              <FormField label="Renewals per Loan">
                 <TextInput
                   type="number"
                   value={circPolicy.maxExtensions}

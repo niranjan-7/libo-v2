@@ -276,6 +276,8 @@ export interface CatalogQueryParams {
   sort?: 'relevance' | 'title' | 'year';
   limit?: number;
   offset?: number;
+  /** Only books whose first copy reached this library in the last N days. */
+  addedWithinDays?: number;
 }
 
 export interface CatalogSearchResponse {
@@ -528,9 +530,13 @@ export interface InventoryStatsResponse {
 // 6. CIRCULATION, LOANS & RESERVATIONS
 // ==========================================
 export interface CirculationPolicyDto {
+  /** Also how long a renewal lasts, counted from the day it's made. */
   loanPeriodDays: number;
-  extensionIncrementDays: number;
   maxExtensions: number;
+  /** Readers can't renew while someone is waiting for the book. */
+  blockRenewalWhenWaiting: boolean;
+  /** Readers can't renew while they owe more than this. */
+  renewalFineLimit: number;
   maxActiveLoans: number;
   maxPendingReservations: number;
   pickupWindowHours: number;
@@ -538,11 +544,63 @@ export interface CirculationPolicyDto {
   dailyOverdueFineRate: number;
 }
 
+/** Library-local times, "HH:MM". */
+export interface DayHoursDto {
+  opensAt: string;
+  closesAt: string;
+}
+
+/** A holiday or one-off closure. Days are library-local, YYYY-MM-DD, both ends included. */
+export interface ClosureDto {
+  name: string;
+  startDate: string;
+  endDate: string;
+  /** Repeats on the same dates every year from startDate on. */
+  yearly: boolean;
+}
+
+export interface OpeningDayDto {
+  date: string;
+  /** null when closed. */
+  hours: DayHoursDto | null;
+  /** The closure's name when a holiday, rather than the weekly hours, closes the day. */
+  closedFor: string | null;
+}
+
+export interface UpdateOpeningHoursRequest {
+  /** Seven entries, Sunday first; null is a day the library doesn't open. */
+  weekly: (DayHoursDto | null)[];
+  closures: ClosureDto[];
+}
+
+export interface OpeningHoursDto extends UpdateOpeningHoursRequest {
+  /** False until hours are saved; every day then counts as open and the lists are empty. */
+  configured: boolean;
+  timezone: string;
+  /** Today and the six days after it. */
+  nextDays: OpeningDayDto[];
+}
+
+export interface UpdateOpeningHoursResponse extends OpeningHoursDto {
+  /** Loans whose due date moved because it fell on a day that is now closed. */
+  movedLoans: number;
+}
+
+/** Whether the borrower may renew a loan right now. Staff can renew at the desk regardless. */
+export interface LoanRenewalDto {
+  allowed: boolean;
+  /** Why not, in words for the reader. */
+  reason?: string;
+  /** The due date a renewal made now would give. */
+  dueAt: string;
+}
+
 export interface LoanDto {
   loanId: string;
   libraryId: string;
   copyId: string;
-  readerUserId: string;
+  /** Null on old loans whose borrower has been forgotten. */
+  readerUserId: string | null;
   readerName?: string;
   readerEmail?: string;
   reservationId?: string | null;
@@ -557,6 +615,8 @@ export interface LoanDto {
   status: LoanStatus;
   extensionCount: number;
   isOverdue: boolean;
+  /** Only on lists of loans that are still out. */
+  renewal?: LoanRenewalDto;
   policySnapshot?: Record<string, any>;
 }
 
@@ -573,8 +633,12 @@ export interface ReservationDto {
   assignedCopyId?: string | null;
   assignedBarcode?: string | null;
   pickupLocationCode?: string | null;
+  pickupLocationName?: string | null;
   status: ReservationStatus;
+  /** 1 is next in line. Only while waitlisted. */
   queuePosition?: number;
+  /** A rough guess from past loans of this book; null when the library has no copy to lend. */
+  estimatedWaitDays?: number | null;
   createdAt: string;
   allocatedAt?: string | null;
   readyAt?: string | null;
@@ -724,6 +788,69 @@ export interface AlsoBorrowedBookDto {
 export interface NotificationPreferencesDto {
   /** Reminders 2 days before a loan is due and while it's overdue. */
   dueDateReminders: boolean;
+  /** An alert when a want-to-read book is back on the shelf. */
+  wishlistAlerts: boolean;
+}
+
+// ==========================================
+// Want to read, reading history and goals
+// ==========================================
+
+/** One book on a reader's private want-to-read list for a library. */
+export interface WishlistItemDto {
+  bookId: string;
+  title: string;
+  authorName: string | null;
+  categoryName: string | null;
+  coverUrl?: string;
+  addedAt: string;
+  /** Copies on the shelf in this library right now. */
+  availableCopies: number;
+  /** Copies this library can lend at all (lost, damaged and withdrawn ones left out). */
+  totalCopies: number;
+  /** The edition a one-tap hold is placed on: one on the shelf if possible. Null with no copies. */
+  holdEditionId: string | null;
+  /** What the reader already has going on with this book. */
+  mine: 'ON_LOAN' | 'ON_HOLD' | null;
+}
+
+export interface WishlistSweepResult {
+  alertsSent: number;
+  /** True when alerts were held back because it's outside 9:00-21:00 library time. */
+  quietHours: boolean;
+}
+
+export interface ReadingHistoryItemDto {
+  loanId: string;
+  bookId: string;
+  title: string;
+  authorName: string | null;
+  categoryName: string | null;
+  coverUrl?: string;
+  libraryName: string;
+  checkedOutAt: string;
+  returnedAt: string;
+}
+
+export interface ReadingGoalDto {
+  target: number;
+  /** Different books returned this year. */
+  finished: number;
+}
+
+/** A reader's own reading for one year, across the organization's libraries. Never shown to staff. */
+export interface ReadingYearDto {
+  year: number;
+  currentYear: number;
+  /** Years with something to show, newest first; always includes the current one. */
+  years: number[];
+  /** When off, nothing is listed and books returned meanwhile are left out for good. */
+  keepHistory: boolean;
+  goal: ReadingGoalDto | null;
+  booksFinished: number;
+  genres: { name: string; books: number }[];
+  /** Newest first. */
+  items: ReadingHistoryItemDto[];
 }
 
 /** What one due-date reminder run sent. */

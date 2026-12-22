@@ -303,10 +303,13 @@ export class NotificationsService {
   async getPreferences(organizationId: string, userId: string): Promise<NotificationPreferencesDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
     const rows = await tenantDs.query(
-      `SELECT "due_date_reminders" FROM "notification_preferences" WHERE "user_id" = $1`,
+      `SELECT "due_date_reminders", "wishlist_alerts" FROM "notification_preferences" WHERE "user_id" = $1`,
       [userId],
     );
-    return { dueDateReminders: rows[0]?.due_date_reminders ?? true };
+    return {
+      dueDateReminders: rows[0]?.due_date_reminders ?? true,
+      wishlistAlerts: rows[0]?.wishlist_alerts ?? true,
+    };
   }
 
   async updatePreferences(
@@ -316,15 +319,16 @@ export class NotificationsService {
   ): Promise<NotificationPreferencesDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
     const rows = await tenantDs.query(
-      `INSERT INTO "notification_preferences" ("user_id", "due_date_reminders", "updated_at")
-       VALUES ($1, COALESCE($2, TRUE), NOW())
+      `INSERT INTO "notification_preferences" ("user_id", "due_date_reminders", "wishlist_alerts", "updated_at")
+       VALUES ($1, COALESCE($2, TRUE), COALESCE($3, TRUE), NOW())
        ON CONFLICT ("user_id") DO UPDATE
          SET "due_date_reminders" = COALESCE($2, "notification_preferences"."due_date_reminders"),
+             "wishlist_alerts" = COALESCE($3, "notification_preferences"."wishlist_alerts"),
              "updated_at" = NOW()
-       RETURNING "due_date_reminders"`,
-      [userId, changes.dueDateReminders ?? null],
+       RETURNING "due_date_reminders", "wishlist_alerts"`,
+      [userId, changes.dueDateReminders ?? null, changes.wishlistAlerts ?? null],
     );
-    return { dueDateReminders: rows[0].due_date_reminders };
+    return { dueDateReminders: rows[0].due_date_reminders, wishlistAlerts: rows[0].wishlist_alerts };
   }
 
   private mapNotification(row: any, deliveries: any[]): NotificationDto {

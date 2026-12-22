@@ -56,4 +56,8 @@ export class UpdateNotificationPreferencesDto {
   @IsBoolean()
   @IsOptional()
   dueDateReminders?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  wishlistAlerts?: boolean;
 }

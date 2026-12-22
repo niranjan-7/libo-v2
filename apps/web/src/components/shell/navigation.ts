@@ -6,6 +6,9 @@ import {
   BookOpen,
   Clock,
   FolderHeart,
+  Heart,
+  History,
+  Home,
   IdCard,
   MapPin,
   Settings,
@@ -28,6 +31,9 @@ export const paths = {
 };
 
 export type LibrarySection =
+  | 'home'
+  | 'want-to-read'
+  | 'reading'
   | 'catalog'
   | 'inventory'
   | 'map'
@@ -50,6 +56,9 @@ const ADMINS: LibraryRole[] = ['OWNER', 'ADMIN'];
 
 /** Which roles may open each library section. The API enforces this too; this only shapes the UI. */
 export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
+  home: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  'want-to-read': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  reading: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   catalog: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   map: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   community: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
@@ -66,9 +75,12 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
 export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
   if (role === 'READER') {
     return [
+      { section: 'home', label: 'Home', icon: Home },
       { section: 'catalog', label: 'Catalog & Search', icon: BookOpen },
       { section: 'map', label: 'Floor Map & Shelves', icon: MapPin },
       { section: 'my-loans', label: 'My Loans & Holds', icon: Clock },
+      { section: 'want-to-read', label: 'Want to Read', icon: Heart },
+      { section: 'reading', label: 'My Reading', icon: History },
       { section: 'community', label: 'Community & Lists', icon: FolderHeart },
       { section: 'card', label: 'My Library Card', icon: IdCard },
     ];
@@ -85,6 +97,7 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
       { section: 'members', label: 'Reader Access Requests', icon: Users },
       { section: 'community', label: 'Community & Collections', icon: FolderHeart },
       { section: 'card', label: 'My Library Card', icon: IdCard },
+      { section: 'home', label: 'My Loans & Reading', icon: History },
     ];
   }
   return [
@@ -94,10 +107,17 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
     { section: 'settings', label: 'Branch Settings', icon: Settings },
     { section: 'community', label: 'Community & Collections', icon: FolderHeart },
     { section: 'card', label: 'My Library Card', icon: IdCard },
+    { section: 'home', label: 'My Loans & Reading', icon: History },
   ];
 }
 
+/** Where opening a library lands: readers on their own page, staff on the catalog they manage. */
+export const landingSection = (role: LibraryRole): LibrarySection => (role === 'READER' ? 'home' : 'catalog');
+
 const SECTION_TITLES: Record<LibrarySection, string> = {
+  home: 'Home',
+  'want-to-read': 'Want to Read',
+  reading: 'My Reading',
   catalog: 'Catalog & Search',
   inventory: 'Copy Inventory',
   map: 'Floor Map & Shelves',

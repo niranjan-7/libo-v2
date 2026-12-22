@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { LoanDto, LoanStatus } from '@library/contracts';
 import { User } from 'lucide-react';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
@@ -8,7 +9,9 @@ import { TextInput } from '../../ui/Input';
 import { StatusBadge } from '../../ui/Pill';
 import { EmptyState } from '../../ui/StateIndicators';
 import { SectionStatus } from '../../ui/SectionStatus';
-import { LoanFilter, useLoans } from './queries';
+import { useToast } from '../../ui/Toast';
+import { api } from '../../../api/client';
+import { LoanFilter, useCirculationPolicy, useDeskIds, useLoans, useRefreshDesk } from './queries';
 import { readerLabel } from './readerLabel';
 import { formatDate } from '../../../lib/dates';
 
@@ -61,7 +64,26 @@ export const LoansTab: React.FC<{ onReturn: (barcode: string) => void }> = ({ on
   );
 };
 
-const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => void }> = ({ loans, onReturn }) => (
+const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => void }> = ({ loans, onReturn }) => {
+  const { orgId, libraryId } = useDeskIds();
+  const refresh = useRefreshDesk();
+  const { showToast } = useToast();
+  const maxRenewals = useCirculationPolicy().data?.maxExtensions;
+  const renew = useMutation({
+    mutationFn: (loan: LoanDto) => api.circulation.extendLoan(orgId!, libraryId!, loan.loanId),
+    onSuccess: (loan) => {
+      showToast(`Renewed. Now due ${formatDate(loan.dueAt)}`, 'success');
+      refresh();
+    },
+    onError: (err: Error) => showToast(err.message || 'Could not renew this loan', 'error'),
+  });
+  // The desk may renew against the readers' rules, but is told which one it's setting aside.
+  const askToRenew = (loan: LoanDto) => {
+    const reason = loan.renewal && !loan.renewal.allowed ? loan.renewal.reason : null;
+    if (!reason || confirm(`The reader is told: "${reason}"\n\nRenew it for them anyway?`)) renew.mutate(loan);
+  };
+
+  return (
   <Card style={{ padding: '0', overflow: 'hidden' }}>
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
@@ -90,7 +112,7 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
                 <td style={td}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <User size={14} color="var(--muted)" />
-                    <span style={{ fontWeight: 600 }} title={loan.readerUserId}>
+                    <span style={{ fontWeight: 600 }} title={loan.readerUserId ?? undefined}>
                       {readerLabel(loan)}
                     </span>
                   </div>
@@ -113,12 +135,19 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
                     status={loan.status === LoanStatus.RETURNED ? 'Returned' : isOverdue ? 'Overdue' : 'Active'}
                   />
                 </td>
-                <td style={{ ...td, color: 'var(--muted)' }}>{loan.extensionCount} / 2</td>
+                <td style={{ ...td, color: 'var(--muted)' }}>{loan.extensionCount}
+                  {maxRenewals !== undefined && ` / ${maxRenewals}`}
+                </td>
                 <td style={{ ...td, textAlign: 'right' }}>
                   {isActive && (
-                    <Button size="sm" variant="secondary" onClick={() => onReturn(loan.barcode)}>
-                      Return
-                    </Button>
+                    <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                      <Button size="sm" variant="ghost" disabled={renew.isPending} onClick={() => askToRenew(loan)}>
+                        Renew
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => onReturn(loan.barcode)}>
+                        Return
+                      </Button>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -128,4 +157,5 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
       </table>
     </div>
   </Card>
-);
+  );
+};

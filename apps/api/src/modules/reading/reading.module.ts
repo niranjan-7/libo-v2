@@ -1,0 +1,18 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { OrgMembershipEntity } from '../../database/control-plane/entities/org-membership.entity';
+import { OrgRoleGuard } from '../../common/guards/org-role.guard';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { TenantConnectionModule } from '../tenant-connection/tenant-connection.module';
+import { ReadingController, WishlistController } from './reading.controller';
+import { ReadingService } from './reading.service';
+import { WishlistService } from './wishlist.service';
+
+/** What a reader wants to read, has read and aims to read. */
+@Module({
+  imports: [TypeOrmModule.forFeature([OrgMembershipEntity]), TenantConnectionModule, NotificationsModule],
+  controllers: [WishlistController, ReadingController],
+  providers: [WishlistService, ReadingService, OrgRoleGuard],
+  exports: [WishlistService, ReadingService],
+})
+export class ReadingModule {}

@@ -24,7 +24,8 @@ interface Candidate {
 /**
  * "Readers also borrowed": for a book, the other books most often borrowed by
  * the same readers in this library over the last year. Books those readers
- * rated highly move up a little, low-rated ones down a little.
+ * rated highly move up a little, low-rated ones down a little, and so do books
+ * more of them have on their want-to-read list. A list alone never adds a book.
  *
  * Only book-level results leave the database query: never who borrowed what.
  * The library-wide ranking is cached for an hour per book; the per-viewer
@@ -97,7 +98,7 @@ export class AlsoBorrowedService {
     if (hit && hit.expiresAt > now) return hit.candidates;
 
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
-    const rows: Array<{ book_id: string; readers: number; avg_rating: number | null }> = await tenantDs.query(
+    const rows: Array<{ book_id: string; readers: number; wanting: number; avg_rating: number | null }> = await tenantDs.query(
       `WITH recent AS (
          SELECT DISTINCT l.reader_user_id, e.book_id
          FROM "loans" l
@@ -123,14 +124,17 @@ export class AlsoBorrowedService {
          WHERE rv.status = 'PUBLISHED'
          GROUP BY rv.book_id
        )
-       SELECT s.book_id, s.readers, rated.avg_rating
+       SELECT s.book_id, s.readers, rated.avg_rating,
+         (SELECT COUNT(*)::int FROM "wishlist_items" w
+          JOIN borrowers b ON b.reader_user_id = w.user_id
+          WHERE w.library_id = $1 AND w.book_id = s.book_id) AS wanting
        FROM shared s
        LEFT JOIN rated ON rated.book_id = s.book_id`,
       [libraryId, bookId, LOOKBACK_DAYS, MIN_SHARED_READERS],
     );
 
     const candidates = rows
-      .map((r) => ({ bookId: r.book_id, score: score(r.readers, r.avg_rating) }))
+      .map((r) => ({ bookId: r.book_id, score: score(r.readers, r.avg_rating, r.wanting) }))
       .sort((a, b) => b.score - a.score || a.bookId.localeCompare(b.bookId))
       .slice(0, CANDIDATES_KEPT);
 
@@ -146,9 +150,11 @@ export class AlsoBorrowedService {
 
 /**
  * Shared readers, nudged by how those readers rated the book: 5 stars is worth
- * 20% more, 1 star 20% less, no ratings leaves it as is.
+ * 20% more, 1 star 20% less, no ratings leaves it as is. One of them wanting to
+ * read it counts for half a reader.
  */
-export function score(sharedReaders: number, averageRating: number | null): number {
-  if (averageRating == null) return sharedReaders;
-  return sharedReaders * (1 + 0.1 * (averageRating - 3));
+export function score(sharedReaders: number, averageRating: number | null, wanting = 0): number {
+  const readers = sharedReaders + wanting / 2;
+  if (averageRating == null) return readers;
+  return readers * (1 + 0.1 * (averageRating - 3));
 }

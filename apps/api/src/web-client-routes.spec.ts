@@ -7,7 +7,8 @@
  * noticed because the page swallowed the 404s. This test would have.
  *
  * Routes come from NestJS's own decorator metadata (no database or server
- * needed); client calls are read from the request(`...`) template literals.
+ * needed); client calls are read from the request(`...`) and downloadFile(`...`)
+ * template literals.
  */
 import 'reflect-metadata';
 import * as fs from 'fs';
@@ -62,7 +63,7 @@ function apiRoutes(): Route[] {
 function clientCalls(): Array<{ method: string; url: string; raw: string }> {
   const source = fs.readFileSync(path.resolve(__dirname, '../../web/src/api/client.ts'), 'utf8');
   const calls: Array<{ method: string; url: string; raw: string }> = [];
-  const re = /request(?:<[^>]*>)?\(\s*`([^`]+)`(?:\s*,\s*\{[^}]*?method:\s*'([A-Z]+)')?/gs;
+  const re = /(?:request|downloadFile)(?:<[^>]*>)?\(\s*`([^`]+)`(?:\s*,\s*\{[^}]*?method:\s*'([A-Z]+)')?/gs;
   let m: RegExpExecArray | null;
   while ((m = re.exec(source))) {
     const url = m[1]

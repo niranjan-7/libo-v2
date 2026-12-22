@@ -3,13 +3,13 @@ import { Navigate, Outlet, useLocation, useNavigate, useParams, useSearchParams 
 import { useAuth } from '../context/AuthContext';
 import { useShell } from '../components/shell/ShellContext';
 import { useLibraryModel } from '../components/shell/useLibraryModel';
-import { LibrarySection, paths, sectionRoles } from '../components/shell/navigation';
+import { LibrarySection, landingSection, paths, sectionRoles } from '../components/shell/navigation';
 import { LoadingState } from '../components/ui/StateIndicators';
 import { useToast } from '../components/ui/Toast';
 import { CatalogScreen } from '../components/catalog/CatalogScreen';
 import { lazyScreen } from '../lib/lazyScreens';
 
-// The catalog is the landing page and ships with the app; every other screen loads when first opened.
+// The catalog is where staff land and ships with the app; every other screen loads when first opened.
 const BookDetailsScreen = lazyScreen(() => import('../components/catalog/BookDetailsScreen'), 'BookDetailsScreen');
 const FloorPlanScreen = lazyScreen(() => import('../components/locations/FloorPlanScreen'), 'FloorPlanScreen');
 const InventoryScreen = lazyScreen(() => import('../components/inventory/InventoryScreen'), 'InventoryScreen');
@@ -19,6 +19,9 @@ const CommunityScreen = lazyScreen(() => import('../components/community/Communi
 const MembersScreen = lazyScreen(() => import('../components/admin/MembersScreen'), 'MembersScreen');
 const BranchSettingsScreen = lazyScreen(() => import('../components/admin/BranchSettingsScreen'), 'BranchSettingsScreen');
 const AnalyticsScreen = lazyScreen(() => import('../components/admin/AnalyticsScreen'), 'AnalyticsScreen');
+const HomeScreen = lazyScreen(() => import('../components/home/HomeScreen'), 'HomeScreen');
+const WishlistScreen = lazyScreen(() => import('../components/reading/WishlistScreen'), 'WishlistScreen');
+const ReadingScreen = lazyScreen(() => import('../components/reading/ReadingScreen'), 'ReadingScreen');
 const LibraryCardScreen = lazyScreen(() => import('../components/library-card/LibraryCardScreen'), 'LibraryCardScreen');
 
 /** The `:libraryId` of the current route. Only use under LibraryLayout. */
@@ -62,6 +65,13 @@ export const LibraryLayout: React.FC = () => {
       <Outlet />
     </React.Fragment>
   );
+};
+
+/** `/l/:libraryId` itself, and any address in it that doesn't exist. */
+export const LibraryLanding: React.FC = () => {
+  const libraryId = useLibraryId();
+  const { effectiveRole } = useLibraryModel();
+  return <Navigate to={paths.librarySection(libraryId, landingSection(effectiveRole))} replace />;
 };
 
 /** Sends users without the right role for a section back to the catalog (the API enforces this too). */
@@ -148,3 +158,6 @@ export const CirculationPage: React.FC = () => <CirculationDeskScreen />;
 export const AnalyticsPage: React.FC = () => <AnalyticsScreen />;
 export const SettingsPage: React.FC = () => <BranchSettingsScreen />;
 export const LibraryCardPage: React.FC = () => <LibraryCardScreen />;
+export const HomePage: React.FC = () => <HomeScreen />;
+export const WantToReadPage: React.FC = () => <WishlistScreen />;
+export const ReadingPage: React.FC = () => <ReadingScreen />;

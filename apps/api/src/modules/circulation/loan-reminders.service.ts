@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DueDateReminderResult } from '@library/contracts';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { formatLibraryDate as formatDate } from '../../common/library-date';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -55,11 +56,8 @@ export class LoanRemindersService {
     ]);
     const timeZone = validTimeZone(library?.timezone);
 
-    if (respectQuietHours) {
-      const hour = localHour(now, timeZone);
-      if (hour < SEND_FROM_HOUR || hour >= SEND_UNTIL_HOUR) {
-        return { dueSoonSent: 0, overdueSent: 0, quietHours: true };
-      }
+    if (respectQuietHours && inQuietHours(now, timeZone)) {
+      return { dueSoonSent: 0, overdueSent: 0, quietHours: true };
     }
 
     const loans: Array<{
@@ -132,7 +130,13 @@ export class LoanRemindersService {
   }
 }
 
-function validTimeZone(tz: string | undefined): string {
+/** Whether a scheduled message would arrive at a decent hour. */
+export function inQuietHours(at: Date, timeZone: string): boolean {
+  const hour = localHour(at, timeZone);
+  return hour < SEND_FROM_HOUR || hour >= SEND_UNTIL_HOUR;
+}
+
+export function validTimeZone(tz: string | undefined): string {
   if (!tz) return FALLBACK_TIME_ZONE;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: tz });
@@ -145,10 +149,6 @@ function validTimeZone(tz: string | undefined): string {
 function localHour(at: Date, timeZone: string): number {
   const hour = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(at);
   return parseInt(hour, 10);
-}
-
-function formatDate(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-IN', { timeZone, day: 'numeric', month: 'short', year: 'numeric' }).format(at);
 }
 
 function formatMoney(amount: number, currency: string): string {
