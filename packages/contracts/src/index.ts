@@ -1171,3 +1171,72 @@ export interface ClientErrorReport {
   organizationId?: string;
   libraryId?: string;
 }
+
+// ==========================================
+// Desk efficiency: batch actions and quick-find
+// ==========================================
+
+/** Most copies or fines one batch action accepts. */
+export const BATCH_LIMIT = 200;
+
+/** One change applied to every copy in the batch. Set exactly one of the three. */
+export interface UpdateCopiesRequest {
+  copyIds: string[];
+  /** AVAILABLE puts lost, damaged or withdrawn copies back in circulation. */
+  status?: CopyStatus.AVAILABLE | CopyStatus.LOST | CopyStatus.WITHDRAWN;
+  condition?: CopyCondition;
+  /** New home shelf */
+  homeLocationId?: string;
+  reason?: string;
+}
+
+export interface UpdateCopiesResponse {
+  updated: number;
+  /** Copies that already were as asked */
+  unchanged: number;
+}
+
+export interface ShelfOptionDto {
+  locationId: string;
+  code: string;
+  name: string;
+}
+
+export interface WaiveFinesRequest {
+  fineIds: string[];
+  reason: string;
+}
+
+export interface WaiveFinesResponse {
+  waived: number;
+  totalWaived: number;
+}
+
+export interface QuickFindReaderDto {
+  userId: string;
+  name: string;
+  email: string | null;
+  cardNumber: string;
+  role: string;
+}
+
+export interface QuickFindBookDto {
+  bookId: string;
+  title: string;
+  authorName: string | null;
+  isbn: string | null;
+}
+
+export interface QuickFindCopyDto {
+  copyId: string;
+  bookId: string;
+  barcode: string;
+  bookTitle: string;
+  status: CopyStatus;
+}
+
+export interface QuickFindResponse {
+  copies: QuickFindCopyDto[];
+  readers: QuickFindReaderDto[];
+  books: QuickFindBookDto[];
+}

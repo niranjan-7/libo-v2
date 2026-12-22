@@ -3,15 +3,21 @@ import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 export type ToastVariant = 'success' | 'error' | 'info' | 'warning';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastItem {
   id: string;
   message: string;
   variant?: ToastVariant;
   duration?: number;
+  action?: ToastAction;
 }
 
 interface ToastContextType {
-  showToast: (message: string, variant?: ToastVariant, duration?: number) => void;
+  showToast: (message: string, variant?: ToastVariant, duration?: number, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -24,9 +30,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const showToast = useCallback(
-    (message: string, variant: ToastVariant = 'info', duration: number = 3500) => {
+    (message: string, variant: ToastVariant = 'info', duration: number = 3500, action?: ToastAction) => {
       const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      setToasts((prev) => [...prev, { id, message, variant, duration }]);
+      setToasts((prev) => [...prev, { id, message, variant, duration, action }]);
 
       if (duration > 0) {
         setTimeout(() => {
@@ -82,6 +88,18 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           >
             {getIcon(t.variant)}
             <span style={{ flex: 1, fontSize: '13px' }}>{t.message}</span>
+            {t.action && (
+              <button
+                type="button"
+                className="toast-action"
+                onClick={() => {
+                  removeToast(t.id);
+                  t.action!.onClick();
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
             <button
               onClick={() => removeToast(t.id)}
               aria-label="Dismiss notification"

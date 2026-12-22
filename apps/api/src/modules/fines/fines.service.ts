@@ -4,12 +4,14 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  ConflictException,
 } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { findUndoable } from '../audit/undo-window';
 import { WalletService } from '../wallet/wallet.service';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import {
@@ -17,12 +19,14 @@ import {
   FineType,
   FineStatus,
   GenerateOverdueFinesResponse,
+  WaiveFinesResponse,
 } from '@library/contracts';
 import {
   FinesQueryDto,
   CreateManualFineDto,
   PayFineDto,
   WaiveFineDto,
+  WaiveFinesDto,
 } from './dto/fines.dto';
 
 const DEFAULT_POLICY = {
@@ -495,7 +499,6 @@ export class FinesService {
   /**
    * Waives an outstanding fine debt.
    * Requirement: Fine waivers must record the actor, reason, timestamp, and ledger effects.
-   * Updates fine status to WAIVED, outstanding to 0, and writes immutable audit entry.
    */
   async waiveFine(
     organizationId: string,
@@ -504,99 +507,144 @@ export class FinesService {
     fineId: string,
     dto: WaiveFineDto,
   ): Promise<FineDto> {
-    if (!dto.reason || !dto.reason.trim()) {
+    await this.waiveFines(organizationId, libraryId, staffUserId, { fineIds: [fineId], reason: dto.reason });
+    return this.getFineById(organizationId, libraryId, fineId);
+  }
+
+  /** Waives several fines for one reason: all of them, or none if any is already settled. */
+  async waiveFines(
+    organizationId: string,
+    libraryId: string,
+    staffUserId: string,
+    dto: WaiveFinesDto,
+  ): Promise<WaiveFinesResponse> {
+    const reason = dto.reason?.trim();
+    if (!reason) {
       throw new BadRequestException('A non-empty waiver reason is required to waive library fines');
     }
-
+    const fineIds = [...new Set(dto.fineIds)];
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
     return tenantDs.transaction(async (manager) => {
-      // 1. Lock Fine FOR UPDATE
-      const fineRows = await manager.query(
-        `SELECT * FROM "fines" WHERE "fine_id" = $1 AND "library_id" = $2 FOR UPDATE`,
-        [fineId, libraryId],
-      );
-
-      if (fineRows.length === 0) {
-        throw new NotFoundException(`Fine '${fineId}' not found`);
-      }
-      const fine = fineRows[0];
-
-      if ([FineStatus.PAID, FineStatus.WAIVED].includes(fine.status)) {
-        throw new BadRequestException(`Cannot waive fine: current status is already ${fine.status}`);
+      const fines = await this.lockFines(manager, libraryId, fineIds);
+      const settled = fines.find((f) => [FineStatus.PAID, FineStatus.WAIVED].includes(f.status));
+      if (settled) {
+        throw new BadRequestException(
+          fines.length === 1
+            ? `Cannot waive fine: current status is already ${settled.status}`
+            : 'Nothing was waived: some of these fines are already paid or waived. Refresh and try again.',
+        );
       }
 
-      const previousOutstanding = parseFloat(fine.outstanding_amount);
+      // Each reader gets one message about all their fines in this batch.
+      const byReader = new Map<string, any[]>();
+      for (const fine of fines) byReader.set(fine.reader_user_id, [...(byReader.get(fine.reader_user_id) ?? []), fine]);
+      let totalWaived = 0;
+      for (const [readerUserId, theirs] of byReader) {
+        const amount = theirs.reduce((sum, f) => sum + parseFloat(f.outstanding_amount), 0);
+        totalWaived += amount;
+        const notificationKey = `notif-fines-waived-${randomUUID()}`;
+        for (const fine of theirs) {
+          const outstanding = parseFloat(fine.outstanding_amount);
+          await manager.query(
+            `UPDATE "fines" SET "status" = 'WAIVED', "outstanding_amount" = 0.00, "updated_at" = NOW() WHERE "fine_id" = $1`,
+            [fine.fine_id],
+          );
+          await this.auditService.log(
+            organizationId,
+            {
+              libraryId,
+              actorUserId: staffUserId,
+              action: 'WAIVE_FINE',
+              entityType: 'FINE',
+              entityId: fine.fine_id,
+              oldValue: { status: fine.status, outstanding_amount: outstanding },
+              newValue: {
+                status: 'WAIVED',
+                outstanding_amount: 0.0,
+                waivedAmount: outstanding,
+                reason,
+                waivedByStaffUserId: staffUserId,
+                waivedAt: new Date().toISOString(),
+                notificationKey,
+              },
+            },
+            manager,
+          );
+        }
+        await this.notificationsService.createNotification(
+          organizationId,
+          {
+            userId: readerUserId,
+            libraryId,
+            eventType: 'FINE_WAIVED',
+            title: theirs.length === 1 ? `Fine Waived: ${theirs[0].fine_type}` : `${theirs.length} Fines Waived`,
+            body: `Your ${theirs.length === 1 ? 'fine' : 'fines'} of ${amount.toFixed(2)} ${theirs.length === 1 ? 'was' : 'were'} waived by staff. Reason: "${reason}".`,
+            dedupeKey: notificationKey,
+            payload: { fineIds: theirs.map((f) => f.fine_id), waivedAmount: amount, reason },
+          },
+          manager,
+        );
+      }
 
-      // 2. Update Fine status to WAIVED and outstanding to 0
-      const updatedFine = this.extractRow(
-        await manager.query(
-          `UPDATE "fines"
-           SET "status" = 'WAIVED', "outstanding_amount" = 0.00, "updated_at" = NOW()
-           WHERE "fine_id" = $1
-           RETURNING *`,
-          [fineId],
-        ),
-      );
+      this.logger.log(`${fines.length} fine(s) waived by staff ${staffUserId}. Reason: "${reason}"`);
+      return { waived: fines.length, totalWaived };
+    });
+  }
 
-      // 3. Record Immutable Audit Log with actor, reason, timestamp, and ledger effects
-      await this.auditService.log(
-        organizationId,
-        {
+  /** Takes back waivers the same staff member made moments ago: the fines are owed again. */
+  async undoWaive(
+    organizationId: string,
+    libraryId: string,
+    staffUserId: string,
+    ids: string[],
+  ): Promise<{ undone: boolean }> {
+    const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
+    return tenantDs.transaction(async (manager) => {
+      const fines = await this.lockFines(manager, libraryId, [...new Set(ids)]);
+      for (const fine of fines) {
+        const { oldValue, newValue } = await findUndoable(manager, {
           libraryId,
           actorUserId: staffUserId,
           action: 'WAIVE_FINE',
-          entityType: 'FINE',
-          entityId: fineId,
-          oldValue: {
-            status: fine.status,
-            outstanding_amount: previousOutstanding,
+          entityId: fine.fine_id,
+        });
+        if (fine.status !== FineStatus.WAIVED) throw new ConflictException('This waiver has already been undone.');
+        await manager.query(
+          `UPDATE "fines" SET "status" = $2, "outstanding_amount" = $3, "updated_at" = NOW() WHERE "fine_id" = $1`,
+          [fine.fine_id, oldValue.status, oldValue.outstanding_amount],
+        );
+        await manager.query(`DELETE FROM "notifications" WHERE "dedupe_key" = $1`, [newValue.notificationKey]);
+        await this.auditService.log(
+          organizationId,
+          {
+            libraryId,
+            actorUserId: staffUserId,
+            action: 'UNDO_WAIVE_FINE',
+            entityType: 'FINE',
+            entityId: fine.fine_id,
+            oldValue: { status: 'WAIVED', outstanding_amount: 0 },
+            newValue: oldValue,
           },
-          newValue: {
-            status: 'WAIVED',
-            outstanding_amount: 0.0,
-            waivedAmount: previousOutstanding,
-            reason: dto.reason.trim(),
-            waivedByStaffUserId: staffUserId,
-            waivedAt: new Date().toISOString(),
-          },
-        },
-        manager,
-      );
-
-      // 4. Emit Notification to reader
-      await this.notificationsService.createNotification(
-        organizationId,
-        {
-          userId: fine.reader_user_id,
-          libraryId,
-          eventType: 'FINE_WAIVED',
-          title: `Fine Waived: ${fine.fine_type}`,
-          body: `Your fine of ${previousOutstanding.toFixed(2)} was waived by staff. Reason: "${dto.reason.trim()}".`,
-          dedupeKey: `notif-fine-waived-${fineId}`,
-          payload: { fineId, waivedAmount: previousOutstanding, reason: dto.reason.trim() },
-        },
-        manager,
-      );
-
-      this.logger.log(
-        `Fine ${fineId} waived by staff ${staffUserId} for reader ${fine.reader_user_id}. Reason: "${dto.reason.trim()}"`,
-      );
-
-      return {
-        fineId: updatedFine.fine_id,
-        libraryId: updatedFine.library_id,
-        readerUserId: updatedFine.reader_user_id,
-        loanId: updatedFine.loan_id,
-        fineType: updatedFine.fine_type,
-        fineDate: updatedFine.fine_date ?? null,
-        amount: parseFloat(updatedFine.amount),
-        outstandingAmount: 0.0,
-        status: FineStatus.WAIVED,
-        createdAt: new Date(updatedFine.created_at).toISOString(),
-        updatedAt: new Date(updatedFine.updated_at).toISOString(),
-      };
+          manager,
+        );
+      }
+      return { undone: true };
     });
+  }
+
+  /** In a fixed order, so two batches can't each hold a fine the other needs. */
+  private async lockFines(manager: EntityManager, libraryId: string, fineIds: string[]): Promise<any[]> {
+    const fines = await manager.query(
+      `SELECT * FROM "fines" WHERE "fine_id" = ANY($1::uuid[]) AND "library_id" = $2 ORDER BY "fine_id" FOR UPDATE`,
+      [fineIds, libraryId],
+    );
+    if (fines.length !== fineIds.length) {
+      throw new NotFoundException(
+        fineIds.length === 1 ? `Fine '${fineIds[0]}' not found` : 'Some of these fines are not in this library.',
+      );
+    }
+    return fines;
   }
 
   /**

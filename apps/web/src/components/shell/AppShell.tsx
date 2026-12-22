@@ -1,7 +1,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { PageSkeleton } from '../ui/StateIndicators';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
-import { preloadScreens } from '../../lib/lazyScreens';
+import { lazyScreen, preloadScreens } from '../../lib/lazyScreens';
 import { Outlet, matchPath, useLocation, useSearchParams } from 'react-router-dom';
 import { CreateOrgModal } from '../CreateOrgModal';
 import { CreateLibraryModal } from '../CreateLibraryModal';
@@ -18,6 +18,8 @@ import { ShellActions, ShellProvider } from './ShellContext';
 import { titleForPath } from './navigation';
 import { useAuth } from '../../context/AuthContext';
 
+const QuickFind = lazyScreen(() => import('./QuickFind'), 'QuickFind');
+
 /** Signed-in layout: sidebar (library or hub), top bar, page outlet, shared dialogs. */
 export const AppShell: React.FC = () => {
   const location = useLocation();
@@ -31,6 +33,7 @@ export const AppShell: React.FC = () => {
   const [acceptInvite, setAcceptInvite] = useState<{ open: boolean; token: string }>({ open: false, token: '' });
   const [showAppearance, setShowAppearance] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showQuickFind, setShowQuickFind] = useState(false);
   const notifications = useNotifications();
 
   // Invite links (/?invite=TOKEN) open the accept dialog, then drop the token from the URL.
@@ -55,6 +58,19 @@ export const AppShell: React.FC = () => {
   useEffect(() => {
     document.title = [titleForPath(location.pathname), libraryName ?? 'Library Platform'].join(' · ');
   }, [location.pathname, libraryName]);
+
+  const canQuickFind = isOpenLibrary && effectiveRole !== 'READER';
+  useEffect(() => {
+    if (!canQuickFind) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault(); // the browser's own search shortcut
+        setShowQuickFind(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canQuickFind]);
 
   // Close the mobile menu whenever the page changes.
   useEffect(() => setIsMobileOpen(false), [location.pathname]);
@@ -93,6 +109,7 @@ export const AppShell: React.FC = () => {
             onToggleMobileNav={() => setIsMobileOpen((open) => !open)}
             onOpenAppearance={() => setShowAppearance(true)}
             onOpenNotifications={() => setShowNotifications(true)}
+            onOpenQuickFind={canQuickFind ? () => setShowQuickFind(true) : undefined}
           />
           <main className="app-content">
             {/* Re-keyed per path so the enter animation plays on every navigation. */}
@@ -109,6 +126,15 @@ export const AppShell: React.FC = () => {
 
         {isReader && <MobileTabBar libraryId={libraryId} onMore={() => setIsMobileOpen(true)} />}
 
+        {showQuickFind && canQuickFind && currentOrg && (
+          <Suspense fallback={null}>
+            <QuickFind
+              orgId={currentOrg.organization.organizationId}
+              libraryId={libraryId!}
+              onClose={() => setShowQuickFind(false)}
+            />
+          </Suspense>
+        )}
         <CreateOrgModal isOpen={showCreateOrg} onClose={() => setShowCreateOrg(false)} />
         <CreateLibraryModal isOpen={showCreateLibrary} onClose={() => setShowCreateLibrary(false)} />
         <InviteMemberModal isOpen={showInvite} onClose={() => setShowInvite(false)} />

@@ -8,6 +8,7 @@ import { FormField, Select, TextInput } from '../../ui/Input';
 import { useToast } from '../../ui/Toast';
 import { CameraScanButton } from '../../scanner/CameraScanner';
 import { useDeskIds, useRefreshDesk } from './queries';
+import { useUndoToast } from './useUndoToast';
 
 export const ReturnDialog: React.FC<{ isOpen: boolean; barcode: string; onClose: () => void }> = ({
   isOpen,
@@ -17,6 +18,7 @@ export const ReturnDialog: React.FC<{ isOpen: boolean; barcode: string; onClose:
   const { orgId, libraryId } = useDeskIds();
   const refresh = useRefreshDesk();
   const { showToast } = useToast();
+  const showUndo = useUndoToast();
   const [barcode, setBarcode] = useState('');
   const [condition, setCondition] = useState<CopyCondition>(CopyCondition.GOOD);
 
@@ -27,13 +29,20 @@ export const ReturnDialog: React.FC<{ isOpen: boolean; barcode: string; onClose:
   const returnCopy = useMutation({
     mutationFn: () => api.circulation.returnCopy(orgId!, libraryId!, { barcode: barcode.trim(), condition }),
     onSuccess: (res) => {
-      if (res.nextReservation) {
-        showToast(
-          `Book returned! Copy assigned to waitlisted reservation #${res.nextReservation.reservationId.slice(0, 8)}. Ready to place on hold shelf.`,
-          'info',
+      const message = res.nextReservation
+        ? `Book returned! Copy assigned to waitlisted reservation #${res.nextReservation.reservationId.slice(0, 8)}. Ready to place on hold shelf.`
+        : `Book returned successfully. Status: ${res.copyStatus}`;
+      const variant = res.nextReservation ? 'info' : 'success';
+      const loan = res.loan;
+      if (loan) {
+        showUndo(
+          message,
+          variant,
+          () => api.circulation.undoReturn(orgId!, libraryId!, loan.loanId),
+          `Return undone. "${loan.bookTitle}" is on loan again.`,
         );
       } else {
-        showToast(`Book returned successfully. Status: ${res.copyStatus}`, 'success');
+        showToast(message, variant); // it wasn't on loan, so there is nothing to undo
       }
       onClose();
       refresh();

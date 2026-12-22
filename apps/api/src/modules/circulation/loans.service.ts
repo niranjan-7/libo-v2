@@ -12,6 +12,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { extractRow } from './circulation-sql';
+import { releaseCopy } from './release-copy';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import { formatLibraryDate } from '../../common/library-date';
 import { RenewalFacts, renewalFor } from './loan-renewal';
@@ -219,7 +220,13 @@ export class LoansService {
       );
 
       // 7. Fulfill linked reservation if present
+      let reservationBefore: Record<string, any> | null = null;
       if (linkedReservationId) {
+        [reservationBefore] = await manager.query(
+          `SELECT "reservation_id" as "reservationId", "status", "assigned_copy_id" as "assignedCopyId"
+           FROM "reservations" WHERE "reservation_id" = $1`,
+          [linkedReservationId],
+        );
         await manager.query(
           `UPDATE "reservations"
            SET "status" = 'FULFILLED', "fulfilled_at" = NOW(), "assigned_copy_id" = $1
@@ -229,9 +236,11 @@ export class LoansService {
       }
 
       // The book has left the reader's want-to-read list: they have it now.
-      await manager.query(
-        `DELETE FROM "wishlist_items" WHERE "library_id" = $1 AND "user_id" = $2 AND "book_id" = $3`,
-        [libraryId, dto.readerUserId, copy.bookId],
+      const wished = extractRow(
+        await manager.query(
+          `DELETE FROM "wishlist_items" WHERE "library_id" = $1 AND "user_id" = $2 AND "book_id" = $3 RETURNING *`,
+          [libraryId, dto.readerUserId, copy.bookId],
+        ),
       );
 
       // 8. Notifications and Audit Logging
@@ -245,7 +254,15 @@ export class LoansService {
             title: `Book Checked Out: ${copy.bookTitle}`,
             body: `You checked out "${copy.bookTitle}" (${copy.barcode}). Due on ${formatLibraryDate(dueAt, calendar.timeZone)}.`,
             dedupeKey: `notif-loan-${newLoan.loan_id}`,
-            payload: { loanId: newLoan.loan_id, barcode: copy.barcode, dueAt: dueAt.toISOString() },
+            payload: {
+              loanId: newLoan.loan_id,
+              barcode: copy.barcode,
+              dueAt: dueAt.toISOString(),
+              // For undoing the checkout. Kept here, not in the audit log: only the reader may see their list.
+              ...(wished.book_id
+                ? { wishlist: { bookId: wished.book_id, waiting: wished.waiting, createdAt: wished.created_at } }
+                : {}),
+            },
           },
           manager,
         );
@@ -260,6 +277,12 @@ export class LoansService {
             action: 'CHECKOUT_BOOK',
             entityType: 'LOAN',
             entityId: newLoan.loan_id,
+            // What DeskUndoService puts back
+            oldValue: {
+              copyStatus: copy.status,
+              copyLocationId: copy.current_location_id,
+              reservation: reservationBefore,
+            },
             newValue: { readerUserId: dto.readerUserId, barcode: copy.barcode, dueAt: dueAt.toISOString() },
           },
           manager,
@@ -388,41 +411,15 @@ export class LoansService {
         );
       }
 
-      // 4. Check for next FIFO waitlisted reservation
-      const waitlistRows = await manager.query(
-        `SELECT * FROM "reservations"
-         WHERE "library_id" = $1 AND "edition_id" = $2 AND "status" = 'WAITLISTED'
-         ORDER BY "created_at" ASC
-         LIMIT 1
-         FOR UPDATE`,
-        [libraryId, copy.edition_id],
-      );
-
+      // 4. Set it aside for the next reader waiting, or put it back on the shelf
+      const allocatedRes = await releaseCopy(manager, {
+        copyId: copy.copy_id,
+        editionId: copy.edition_id,
+        libraryId,
+      });
+      const finalCopyStatus = allocatedRes ? CopyStatus.ON_HOLD : CopyStatus.AVAILABLE;
       let nextReservation: ReservationDto | undefined;
-      let finalCopyStatus: CopyStatus = CopyStatus.AVAILABLE;
-
-      if (waitlistRows.length > 0) {
-        const nextRes = waitlistRows[0];
-        // Allocate copy to next reservation (pickup countdown does NOT start until physically ready)
-        const allocatedRes = extractRow(
-          await manager.query(
-            `UPDATE "reservations"
-             SET "status" = 'ALLOCATED', "assigned_copy_id" = $1, "allocated_at" = NOW()
-             WHERE "reservation_id" = $2
-             RETURNING *`,
-            [copy.copy_id, nextRes.reservation_id],
-          ),
-        );
-
-        // Put copy on hold at its home location
-        await manager.query(
-          `UPDATE "book_copies"
-           SET "status" = 'ON_HOLD', "current_location_id" = "home_location_id", "updated_at" = NOW()
-           WHERE "copy_id" = $1`,
-          [copy.copy_id],
-        );
-        finalCopyStatus = CopyStatus.ON_HOLD;
-
+      if (allocatedRes) {
         nextReservation = {
           reservationId: allocatedRes.reservation_id,
           libraryId,
@@ -441,15 +438,6 @@ export class LoansService {
           fulfilledAt: null,
           cancelledAt: null,
         };
-      } else {
-        // No waitlist: return copy to available
-        await manager.query(
-          `UPDATE "book_copies"
-           SET "status" = 'AVAILABLE', "current_location_id" = "home_location_id", "updated_at" = NOW()
-           WHERE "copy_id" = $1`,
-          [copy.copy_id],
-        );
-        finalCopyStatus = CopyStatus.AVAILABLE;
       }
 
       this.logger.log(
@@ -483,6 +471,13 @@ export class LoansService {
               action: 'RETURN_BOOK',
               entityType: 'LOAN',
               entityId: closedLoan.loanId,
+              // What DeskUndoService puts back
+              oldValue: {
+                loanStatus: loanRows[0].status,
+                inReaderHistory: loanRows[0].in_reader_history,
+                condition: copy.condition,
+                nextReservationId: nextReservation?.reservationId ?? null,
+              },
               newValue: { barcode: copy.barcode, condition: dto.condition, nextStatus: finalCopyStatus },
             },
             manager,

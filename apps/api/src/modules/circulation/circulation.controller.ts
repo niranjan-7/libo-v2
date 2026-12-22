@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
   ForbiddenException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   CirculationPolicyDto,
@@ -20,6 +21,7 @@ import {
 } from '@library/contracts';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { LoansService } from './loans.service';
+import { DeskUndoService } from './desk-undo.service';
 import { ReservationsService } from './reservations.service';
 import { CirculationOverviewService } from './circulation-overview.service';
 import {
@@ -45,6 +47,7 @@ export class CirculationController {
   constructor(
     private readonly policyService: CirculationPolicyService,
     private readonly loansService: LoansService,
+    private readonly deskUndoService: DeskUndoService,
     private readonly reservationsService: ReservationsService,
     private readonly overviewService: CirculationOverviewService,
   ) {}
@@ -75,6 +78,32 @@ export class CirculationController {
     @Body() dto: ReturnDto,
   ) {
     return this.loansService.returnCopy(orgId, libraryId, user.userId, dto);
+  }
+
+  /** Take back a checkout made moments ago by the same staff member */
+  @Post('loans/:loanId/undo-checkout')
+  @RequireLibraryStaff()
+  @HttpCode(HttpStatus.OK)
+  async undoCheckout(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId', new ParseUUIDPipe()) loanId: string,
+  ): Promise<{ undone: boolean }> {
+    return this.deskUndoService.undoCheckout(orgId, libraryId, user.userId, loanId);
+  }
+
+  /** Take back a return made moments ago by the same staff member */
+  @Post('loans/:loanId/undo-return')
+  @RequireLibraryStaff()
+  @HttpCode(HttpStatus.OK)
+  async undoReturn(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('loanId', new ParseUUIDPipe()) loanId: string,
+  ): Promise<{ undone: boolean }> {
+    return this.deskUndoService.undoReturn(orgId, libraryId, user.userId, loanId);
   }
 
   /**

@@ -77,6 +77,12 @@ import {
   CatalogImportRequest,
   CatalogImportResponse,
   CoverRefreshResponse,
+  QuickFindResponse,
+  ShelfOptionDto,
+  UpdateCopiesRequest,
+  UpdateCopiesResponse,
+  WaiveFinesRequest,
+  WaiveFinesResponse,
   ErrorEventSummaryDto,
   ErrorEventDetailDto,
 } from '@library/contracts';
@@ -359,7 +365,16 @@ export const api = {
       return downloadFile(`/organizations/${orgId}/libraries/${libraryId}/reports/${kind}.csv${qs}`, `${kind}.csv`);
     },
   },
+  quickFind: async (orgId: string, libraryId: string, q: string): Promise<QuickFindResponse> =>
+    request<QuickFindResponse>(`/organizations/${orgId}/libraries/${libraryId}/quick-find?q=${encodeURIComponent(q)}`),
   inventory: {
+    getShelves: async (orgId: string, libraryId: string): Promise<ShelfOptionDto[]> =>
+      request<ShelfOptionDto[]>(`/organizations/${orgId}/libraries/${libraryId}/locations/shelves`),
+    updateCopies: async (orgId: string, libraryId: string, body: UpdateCopiesRequest): Promise<UpdateCopiesResponse> =>
+      request<UpdateCopiesResponse>(`/organizations/${orgId}/libraries/${libraryId}/inventory/batch`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     getInventory: async (
       orgId: string,
       libraryId: string,
@@ -545,6 +560,10 @@ export const api = {
         body: JSON.stringify(body),
       });
     },
+    undoCheckout: async (orgId: string, libraryId: string, loanId: string): Promise<{ undone: boolean }> =>
+      request(`/organizations/${orgId}/libraries/${libraryId}/circulation/loans/${loanId}/undo-checkout`, { method: 'POST' }),
+    undoReturn: async (orgId: string, libraryId: string, loanId: string): Promise<{ undone: boolean }> =>
+      request(`/organizations/${orgId}/libraries/${libraryId}/circulation/loans/${loanId}/undo-return`, { method: 'POST' }),
     createReservation: async (
       orgId: string,
       libraryId: string,
@@ -788,6 +807,16 @@ export const api = {
         body: JSON.stringify(body || {}),
       });
     },
+    waiveFines: async (orgId: string, libraryId: string, body: WaiveFinesRequest): Promise<WaiveFinesResponse> =>
+      request<WaiveFinesResponse>(`/organizations/${orgId}/libraries/${libraryId}/fines/batch-waive`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    undoWaive: async (orgId: string, libraryId: string, fineIds: string[]): Promise<{ undone: boolean }> =>
+      request(`/organizations/${orgId}/libraries/${libraryId}/fines/undo-waive`, {
+        method: 'POST',
+        body: JSON.stringify({ fineIds }),
+      }),
     waiveFine: async (
       orgId: string,
       libraryId: string,

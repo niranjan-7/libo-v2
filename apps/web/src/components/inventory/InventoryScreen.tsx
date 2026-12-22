@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../context/AuthContext';
 import { api, withSignal } from '../../api/client';
 import {
+  BATCH_LIMIT,
   BookCopyDto,
   InventoryStatsResponse,
   CopyStatus,
@@ -18,6 +20,8 @@ import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Dialog } from '../ui/Dialog';
 import { CopyLabelsDialog } from '../labels/CopyLabelsDialog';
+import type { DeskLinkState } from '../shell/QuickFind';
+import { CopyBatchDialog } from './CopyBatchDialog';
 import { LabelData } from '../labels/labelTemplates';
 import {
   Barcode,
@@ -25,6 +29,7 @@ import {
   Plus,
   RefreshCw,
   MapPin,
+  PencilLine,
   Printer,
 } from 'lucide-react';
 
@@ -48,10 +53,20 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
 
 
   // Filters
-  const [searchTerm, setSearchTerm] = useState('');
+  const location = useLocation();
+  const linkedBarcode = (location.state as DeskLinkState | null)?.barcode;
+  const [searchTerm, setSearchTerm] = useState(linkedBarcode ?? '');
   const debouncedSearch = useDebouncedValue(searchTerm.trim());
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [conditionFilter, setConditionFilter] = useState<string>('all');
+
+  // Quick-find opened this page, or was used again while on it: show just that copy.
+  useEffect(() => {
+    if (!linkedBarcode) return;
+    setSearchTerm(linkedBarcode);
+    setStatusFilter('all');
+    setConditionFilter('all');
+  }, [linkedBarcode, location.key]);
 
   // Register Copy Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -62,9 +77,10 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
   const [newStatus, setNewStatus] = useState<CopyStatus>(CopyStatus.AVAILABLE);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Copies picked for label printing. Kept by id so a pick survives changing the filters.
+  // Copies picked for label printing or a batch change. Kept by id so a pick survives changing the filters.
   const [selected, setSelected] = useState<Map<string, BookCopyDto>>(new Map());
   const [showLabels, setShowLabels] = useState(false);
+  const [showBatch, setShowBatch] = useState(false);
 
   const libraryId = currentLibrary?.libraryId;
   useEffect(() => {
@@ -148,16 +164,11 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
         setSelectedEditionId(editionsList[0].editionId);
       }
 
-      // Fetch Rack A Shelves to extract shelf location IDs
-      const rackRes = await api.floorPlan.getRackShelves(
+      const shelves = await api.inventory.getShelves(
         currentOrg.organization.organizationId,
-        currentLibrary.libraryId,
-        'A',
+        currentLibrary.libraryId
       );
-      const shelvesList = rackRes.shelves.map((s) => ({
-        locationId: s.shelfLocationId,
-        label: `Rack A - Shelf ${s.shelfNumber} (${s.shelfCode})`,
-      }));
+      const shelvesList = shelves.map((s) => ({ locationId: s.locationId, label: `${s.code} · ${s.name}` }));
       setShelfLocations(shelvesList);
       if (shelvesList.length > 0 && !selectedLocationId) {
         setSelectedLocationId(shelvesList[0].locationId);
@@ -226,7 +237,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
           <Button
             variant="secondary"
             size="sm"
@@ -235,6 +246,23 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
             iconLeft={<RefreshCw size={14} className={inventoryQuery.isFetching ? 'spin' : ''} />}
           >
             Refresh
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowBatch(true)}
+            disabled={selected.size === 0 || selected.size > BATCH_LIMIT}
+            iconLeft={<PencilLine size={14} />}
+            title={
+              selected.size === 0
+                ? 'Select copies in the table to change them together'
+                : selected.size > BATCH_LIMIT
+                  ? `Select up to ${BATCH_LIMIT} copies at a time`
+                  : undefined
+            }
+          >
+            Change copies{selected.size > 0 ? ` (${selected.size})` : ''}
           </Button>
 
           <Button
@@ -290,7 +318,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
       </div>
 
       {/* Filters Card */}
-      <Card style={{ padding: '20px', display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '12px', alignItems: 'center' }}>
+      <Card className="catalog-filters" style={{ padding: '20px' }}>
         <TextInput
           placeholder="Search by barcode, work title, or location name..."
           value={searchTerm}
@@ -298,7 +326,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
           prefixIcon={<Search size={16} />}
         />
 
-        <div style={{ width: '180px' }}>
+        <div>
           <Select
             value={statusFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
@@ -309,11 +337,12 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
               { value: CopyStatus.ON_HOLD, label: 'On Hold' },
               { value: CopyStatus.LOST, label: 'Lost' },
               { value: CopyStatus.DAMAGED, label: 'Damaged' },
+              { value: CopyStatus.WITHDRAWN, label: 'Withdrawn' },
             ]}
           />
         </div>
 
-        <div style={{ width: '180px' }}>
+        <div>
           <Select
             value={conditionFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setConditionFilter(e.target.value)}
@@ -360,7 +389,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
                 <th style={{ padding: '14px 0 14px 16px', width: '1%' }}>
                   <input
                     type="checkbox"
-                    aria-label="Select all copies shown for labels"
+                    aria-label="Select all copies shown"
                     checked={allVisibleSelected}
                     onChange={toggleAllVisible}
                   />
@@ -384,7 +413,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
                     <td style={{ padding: '14px 0 14px 16px' }}>
                       <input
                         type="checkbox"
-                        aria-label={`Select ${copy.barcode} for labels`}
+                        aria-label={`Select ${copy.barcode}`}
                         checked={selected.has(copy.copyId)}
                         onChange={() => toggleSelected(copy)}
                       />
@@ -466,6 +495,16 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
         onClose={() => setShowLabels(false)}
         labels={Array.from(selected.values(), toLabel)}
         libraryName={currentLibrary?.name}
+      />
+
+      <CopyBatchDialog
+        isOpen={showBatch}
+        copies={Array.from(selected.values())}
+        onClose={() => setShowBatch(false)}
+        onDone={() => {
+          setShowBatch(false);
+          setSelected(new Map());
+        }}
       />
 
       {/* Register Physical Copy Modal */}

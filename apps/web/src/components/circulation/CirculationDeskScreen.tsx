@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import { FineDto, ReservationDto } from '@library/contracts';
 import {
   AlertTriangle,
@@ -30,6 +31,7 @@ import { ReturnDialog } from './desk/ReturnDialog';
 import { AssessFineDialog, WaiveFineDialog } from './desk/FineDialogs';
 import { PolicyDialog } from './desk/PolicyDialog';
 import { readerLabel } from './desk/readerLabel';
+import type { DeskLinkState } from '../shell/QuickFind';
 
 type DeskTab = 'loans' | 'reservations' | 'fines' | 'audit';
 
@@ -46,7 +48,9 @@ export const CirculationDeskScreen: React.FC = () => {
   const [checkout, setCheckout] = useState<CheckoutPrefill | null>(null);
   const [returnBarcode, setReturnBarcode] = useState<string | null>(null);
   const [assessReaderId, setAssessReaderId] = useState<string | null>(null);
-  const [waiveFine, setWaiveFine] = useState<FineDto | null>(null);
+  const [waiveFines, setWaiveFines] = useState<FineDto[]>(NO_FINES);
+  const location = useLocation();
+  const linkedCard = (location.state as DeskLinkState | null)?.cardNumber;
   const [showPolicy, setShowPolicy] = useState(false);
 
   const stats = useCirculationStats();
@@ -223,7 +227,7 @@ export const CirculationDeskScreen: React.FC = () => {
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <Button size="sm" variant="secondary" onClick={() => openAssess()} iconLeft={<Receipt size={14} />}>
             Assess Fine
           </Button>
@@ -240,6 +244,8 @@ export const CirculationDeskScreen: React.FC = () => {
       <CardLookupPanel
         orgId={orgId}
         libraryId={libraryId}
+        openCard={linkedCard}
+        openKey={location.key}
         onCheckoutForReader={(reader) =>
           openCheckout({ readerId: reader.userId, readerLabel: `${reader.name} · card ${reader.cardNumber}` })
         }
@@ -280,7 +286,7 @@ export const CirculationDeskScreen: React.FC = () => {
           }
         />
       )}
-      {activeTab === 'fines' && <FinesTab currency={currency} onAssess={() => openAssess()} onWaive={setWaiveFine} />}
+      {activeTab === 'fines' && <FinesTab currency={currency} onAssess={() => openAssess()} onWaive={setWaiveFines} />}
       {activeTab === 'audit' && <AuditTab />}
 
       <CheckoutDialog isOpen={checkout !== null} prefill={checkout ?? NO_PREFILL} onClose={() => setCheckout(null)} />
@@ -291,10 +297,11 @@ export const CirculationDeskScreen: React.FC = () => {
         currency={currency}
         onClose={() => setAssessReaderId(null)}
       />
-      <WaiveFineDialog fine={waiveFine} currency={currency} onClose={() => setWaiveFine(null)} />
+      <WaiveFineDialog fines={waiveFines} currency={currency} onClose={() => setWaiveFines(NO_FINES)} />
       <PolicyDialog isOpen={showPolicy} policy={policy.data} onClose={() => setShowPolicy(false)} />
     </div>
   );
 };
 
 const NO_PREFILL: CheckoutPrefill = {};
+const NO_FINES: FineDto[] = [];

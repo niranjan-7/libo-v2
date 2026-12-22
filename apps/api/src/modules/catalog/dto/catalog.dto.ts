@@ -2,6 +2,7 @@ import {
   IsString,
   IsOptional,
   IsEnum,
+  IsIn,
   IsUUID,
   IsInt,
   Min,
@@ -17,7 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CopyCondition, CopyStatus } from '@library/contracts';
+import { BATCH_LIMIT, CopyCondition, CopyStatus } from '@library/contracts';
 
 export class CatalogQueryDto {
   @IsOptional()
@@ -101,6 +102,31 @@ export class InventoryQueryDto {
   @IsInt()
   @Min(0)
   offset?: number = 0;
+}
+
+export class UpdateCopiesDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(BATCH_LIMIT)
+  @IsUUID(undefined, { each: true })
+  copyIds!: string[];
+
+  @IsOptional()
+  @IsIn([CopyStatus.AVAILABLE, CopyStatus.LOST, CopyStatus.WITHDRAWN])
+  status?: CopyStatus.AVAILABLE | CopyStatus.LOST | CopyStatus.WITHDRAWN;
+
+  @IsOptional()
+  @IsEnum(CopyCondition)
+  condition?: CopyCondition;
+
+  @IsOptional()
+  @IsUUID()
+  homeLocationId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }
 
 export class CatalogImportRowDto {
