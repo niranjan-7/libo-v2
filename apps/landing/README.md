@@ -3,7 +3,8 @@
 Live at https://libo-library.vercel.app (Vercel project `libo-library`). Plain TypeScript and CSS built with Vite.
 
 - Run it: `npm run dev -w @library/landing` (port 5175)
-- Deploy it: `npx vercel deploy --prod` from this folder
+- Deploy it: with the Vercel project connected to GitHub, merging to `master` publishes it and pull requests get a preview.
+  By hand, run `npx vercel deploy --prod` from the repository root (the project builds `apps/landing` itself).
 
 ## The opening film
 
