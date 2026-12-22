@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { CopyStatus, ShelfOptionDto, UpdateCopiesResponse } from '@library/contracts';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { AuditService } from '../audit/audit.service';
+import { recordCondition } from '../copy-care/copy-history';
 import { releaseCopy } from '../circulation/release-copy';
 import { UpdateCopiesDto } from './dto/catalog.dto';
 
@@ -94,6 +95,11 @@ export class CopyBatchService {
             copy.copy_id,
             value,
           ]);
+        }
+        if (dto.condition) {
+          await recordCondition(manager, {
+            libraryId, copyId: copy.copy_id, actorUserId, from: copy.condition, to: dto.condition,
+          });
         }
         await this.auditService.log(
           organizationId,

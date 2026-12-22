@@ -14,6 +14,8 @@ import { AuditService } from '../audit/audit.service';
 import { findUndoable } from '../audit/undo-window';
 import { WalletService } from '../wallet/wallet.service';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
+import { startAmnesties } from './fine-events';
+import { loadAmnesties, loadFineRules, OverdueDay, overdueCharges } from './fine-rules';
 import {
   FineDto,
   FineType,
@@ -261,10 +263,12 @@ export class FinesService {
       const policy = await this.getCirculationPolicy(manager, libraryId);
       const dailyRate = policy.dailyOverdueFineRate;
       const calendar = await loadLibraryCalendar(manager, libraryId);
+      const rules = await loadFineRules(manager, libraryId);
+      const amnesties = await loadAmnesties(manager, libraryId);
 
       // Find all active loans that are overdue (due_at < NOW())
       const overdueLoans = await manager.query(
-        `SELECT l.*, c.barcode, b.title as "bookTitle"
+        `SELECT l.*, c.barcode, b.title as "bookTitle", e.format, e.replacement_cost::float as "replacementCost"
          FROM "loans" l
          JOIN "book_copies" c ON c.copy_id = l.copy_id
          JOIN "book_editions" e ON e.edition_id = c.edition_id
@@ -289,13 +293,30 @@ export class FinesService {
 
         if (dayDifference <= 0) continue;
 
-        let loanNewFines = 0;
-
-        // Iterate through each overdue day up to today
+        const days: OverdueDay[] = [];
         for (let dayOffset = 1; dayOffset <= dayDifference; dayOffset++) {
           const fineDateObj = new Date(dueDate.getTime() + dayOffset * 24 * 60 * 60 * 1000);
-          if (calendar.isClosed(calendar.localDate(fineDateObj))) continue; // it couldn't be returned that day
-          const fineDateStr = fineDateObj.toISOString().split('T')[0];
+          days.push({ localDate: calendar.localDate(fineDateObj), fineDate: fineDateObj.toISOString().split('T')[0] });
+        }
+        const existing: { date: string; amount: number }[] = await manager.query(
+          `SELECT "fine_date"::text AS "date", "amount"::float AS "amount" FROM "fines"
+           WHERE "loan_id" = $1 AND "fine_type" = 'OVERDUE_DAILY'`,
+          [loan.loan_id],
+        );
+        const charges = overdueCharges({
+          days,
+          format: loan.format,
+          replacementCost: loan.replacementCost,
+          normalRate: dailyRate,
+          rules,
+          amnesties,
+          isClosed: (date) => calendar.isClosed(date),
+          charged: { dates: new Set(existing.map((f) => f.date)), total: existing.reduce((sum, f) => sum + f.amount, 0) },
+        });
+
+        let loanNewFines = 0;
+        let loanNewAmount = 0;
+        for (const { fineDate, amount } of charges) {
 
           // Idempotent insertion protected by idx_unique_daily_overdue_fine
           const insertRes = await manager.query(
@@ -305,13 +326,14 @@ export class FinesService {
             ) VALUES ($1, $2, $3, 'OVERDUE_DAILY', $4, $5, $5, 'UNPAID', NOW(), NOW())
             ON CONFLICT ("loan_id", "fine_date", "fine_type") WHERE "fine_date" IS NOT NULL DO NOTHING
             RETURNING "fine_id"`,
-            [libraryId, loan.reader_user_id, loan.loan_id, fineDateStr, dailyRate.toFixed(2)],
+            [libraryId, loan.reader_user_id, loan.loan_id, fineDate, amount.toFixed(2)],
           );
 
           if (insertRes.length > 0) {
             finesGeneratedCount++;
             loanNewFines++;
-            totalFineAmount += dailyRate;
+            loanNewAmount += amount;
+            totalFineAmount += amount;
           }
         }
 
@@ -325,14 +347,22 @@ export class FinesService {
               libraryId,
               eventType: 'LOAN_OVERDUE_FINE',
               title: `Overdue Fine Assessed: ${loan.bookTitle}`,
-              body: `Your loan for "${loan.bookTitle}" (${loan.barcode}) is overdue. Accrued daily fine: ${policy.currencyCode} ${(loanNewFines * dailyRate).toFixed(2)}.`,
+              body: `Your loan for "${loan.bookTitle}" (${loan.barcode}) is overdue. New late fines: ${policy.currencyCode} ${loanNewAmount.toFixed(2)}.`,
               dedupeKey: `notif-overdue-${loan.loan_id}-${todayStr}`,
-              payload: { loanId: loan.loan_id, newFinesCount: loanNewFines, dailyRate },
+              payload: { loanId: loan.loan_id, newFinesCount: loanNewFines, amount: loanNewAmount },
             },
             manager,
           );
         }
       }
+
+      await startAmnesties(
+        { audit: this.auditService, notifications: this.notificationsService },
+        manager,
+        organizationId,
+        libraryId,
+        calendar.localDate(now),
+      );
 
       this.logger.log(
         `Overdue fine generator for library ${libraryId}: checked ${overdueLoans.length} overdue loans, generated ${finesGeneratedCount} fines (${policy.currencyCode} ${totalFineAmount.toFixed(2)}).`,

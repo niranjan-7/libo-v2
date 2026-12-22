@@ -34,6 +34,11 @@ export class ReturnDto {
   @IsEnum(CopyCondition)
   @IsOptional()
   condition?: CopyCondition;
+
+  /** Also ask for this copy to be replaced */
+  @IsBoolean()
+  @IsOptional()
+  requestReplacement?: boolean;
 }
 
 export class CreateReservationDto {

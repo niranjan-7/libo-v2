@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { findUndoable } from '../audit/undo-window';
 import { extractRow } from './circulation-sql';
 import { releaseCopy } from './release-copy';
+import { takeBackCredit } from '../fines/fine-events';
 
 /**
  * Takes back a checkout or return the same staff member made moments ago, unless
@@ -52,6 +53,7 @@ export class DeskUndoService {
         throw new ConflictException("This loan has changed since the checkout, so it can't be undone.");
       }
 
+      if (before.releasedCopy) await this.setAsideAgain(manager, before.releasedCopy);
       await manager.query(`DELETE FROM "loans" WHERE "loan_id" = $1`, [loanId]);
       if (before.reservation) {
         await manager.query(
@@ -99,6 +101,39 @@ export class DeskUndoService {
     });
   }
 
+  /** The reader had taken a different copy than the one on hold for them; that one goes back on hold. */
+  private async setAsideAgain(
+    manager: EntityManager,
+    released: { copyId: string; locationId: string | null; nextReservationId: string | null },
+  ) {
+    const [copy] = await manager.query(`SELECT "status" FROM "book_copies" WHERE "copy_id" = $1 FOR UPDATE`, [released.copyId]);
+    const [hold] = await manager.query(
+      `SELECT "reservation_id", "status" FROM "reservations"
+       WHERE "assigned_copy_id" = $1 AND "status" IN ('ALLOCATED', 'READY_FOR_PICKUP') FOR UPDATE`,
+      [released.copyId],
+    );
+    const untouched =
+      copy?.status === (released.nextReservationId ? CopyStatus.ON_HOLD : CopyStatus.AVAILABLE) &&
+      (hold?.reservation_id ?? null) === released.nextReservationId &&
+      hold?.status !== 'READY_FOR_PICKUP';
+    if (!untouched) {
+      throw new ConflictException("The copy that was on hold has been used since, so the checkout can't be undone.");
+    }
+    if (hold) await this.backToWaitlist(manager, hold.reservation_id);
+    await manager.query(
+      `UPDATE "book_copies" SET "status" = 'ON_HOLD', "current_location_id" = $2, "updated_at" = NOW() WHERE "copy_id" = $1`,
+      [released.copyId, released.locationId],
+    );
+  }
+
+  private backToWaitlist(manager: EntityManager, reservationId: string) {
+    return manager.query(
+      `UPDATE "reservations" SET "status" = 'WAITLISTED', "assigned_copy_id" = NULL, "allocated_at" = NULL
+       WHERE "reservation_id" = $1`,
+      [reservationId],
+    );
+  }
+
   /** Reopens the loan. Whoever the copy was set aside for goes back to their place in the queue. */
   async undoReturn(organizationId: string, libraryId: string, actorUserId: string, loanId: string) {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
@@ -125,13 +160,18 @@ export class DeskUndoService {
         throw new ConflictException("Something has happened to this copy since the return, so it can't be undone.");
       }
 
-      if (hold) {
-        await manager.query(
-          `UPDATE "reservations" SET "status" = 'WAITLISTED', "assigned_copy_id" = NULL, "allocated_at" = NULL
-           WHERE "reservation_id" = $1`,
-          [hold.reservation_id],
+      if (before.replacementId) {
+        const [, removed] = await manager.query(
+          `DELETE FROM "copy_replacements" WHERE "replacement_id" = $1 AND "status" = 'REQUESTED'`,
+          [before.replacementId],
         );
+        if (!removed) {
+          throw new ConflictException("The replacement request has moved on since the return, so it can't be undone.");
+        }
       }
+      await manager.query(`DELETE FROM "copy_history" WHERE "loan_id" = $1`, [loanId]);
+      if (before.credit) await takeBackCredit(manager, loanId, before.credit);
+      if (hold) await this.backToWaitlist(manager, hold.reservation_id);
       await manager.query(
         `UPDATE "loans" SET "status" = $2, "returned_at" = NULL, "in_reader_history" = $3 WHERE "loan_id" = $1`,
         [loanId, before.loanStatus, before.inReaderHistory],

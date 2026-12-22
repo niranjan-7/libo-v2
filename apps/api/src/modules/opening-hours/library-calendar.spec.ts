@@ -67,6 +67,14 @@ describe('LibraryCalendar', () => {
     const at = new Date('2026-12-20T06:00:00Z');
     expect(calendar(version('2026-01-01', { weekly: Array(7).fill(null) })).nextOpen(at)).toEqual(at);
   });
+
+  it("doesn't count closed days towards a number of hours", () => {
+    const friday = new Date('2026-12-18T06:00:00Z');
+    expect(calendar(version('2026-01-01')).addOpenHours(friday, 24)).toEqual(new Date('2026-12-19T06:00:00Z'));
+    expect(calendar(version('2026-01-01')).addOpenHours(friday, 72)).toEqual(new Date('2026-12-22T06:00:00Z'));
+    const closed = { name: 'Holiday', startDate: '2026-12-21', endDate: '2026-12-22', yearly: false };
+    expect(calendar(version('2026-01-01', { closures: [closed] })).addOpenHours(friday, 72)).toEqual(new Date('2026-12-24T06:00:00Z'));
+  });
 });
 
 describe('cleanOpeningHours', () => {

@@ -13,6 +13,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { SYSTEM_ACTOR_ID } from '../../common/system-actor';
 import { CirculationPolicyService } from './circulation-policy.service';
+import { loadLibraryCalendar } from '../opening-hours/library-calendar';
+import { formatLibraryDate } from '../../common/library-date';
 import { extractRow } from './circulation-sql';
 import { estimateWaitDays, MIN_LOANS_FOR_MEDIAN } from './hold-wait';
 import { CirculationPolicyDto, ReservationDto, ReservationStatus } from '@library/contracts';
@@ -267,8 +269,9 @@ export class ReservationsService {
         );
       }
 
-      // 3. Set Ready and start pickup countdown (default 72 hours from confirmation)
-      const pickupDeadline = new Date(Date.now() + policy.pickupWindowHours * 60 * 60 * 1000);
+      // 3. Set Ready and start pickup countdown (default 72 hours from confirmation, not counting closed days)
+      const calendar = await loadLibraryCalendar(manager, libraryId);
+      const pickupDeadline = calendar.addOpenHours(new Date(), policy.pickupWindowHours);
 
       const updated = extractRow(
         await manager.query(
@@ -294,7 +297,7 @@ export class ReservationsService {
             libraryId,
             eventType: 'RESERVATION_READY_FOR_PICKUP',
             title: `Ready for Pickup: ${reservation.bookTitle}`,
-            body: `Your reserved copy of "${reservation.bookTitle}" (${reservation.assignedBarcode || ''}) is ready for pickup. Please collect it within ${policy.pickupWindowHours} hours (by ${pickupDeadline.toLocaleDateString()}).`,
+            body: `Your reserved copy of "${reservation.bookTitle}" (${reservation.assignedBarcode || ''}) is ready for pickup. Please collect it by ${formatLibraryDate(pickupDeadline, calendar.timeZone)}.`,
             dedupeKey: `notif-res-ready-${reservationId}`,
             payload: {
               reservationId,
