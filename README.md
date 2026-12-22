@@ -166,3 +166,12 @@ The React frontend (`apps/web`) features a built-in **System Scaffold Connectivi
    - Central control plane stores global users, organizations, invitations, and routing metadata.
    - Dynamic `TenantConnectionService` manages an LRU cache of isolated PostgreSQL `DataSource` instances for each organization with a 10-minute idle eviction policy.
 3. **Strict Library Isolation:** Each organization supports up to 3 independent library branches. Inventory, loans, reservations, branch wallets, and settings never cross library boundaries.
+
+---
+
+## 7. License
+
+Copyright (C) 2026 Niranjan K
+
+Licensed under the [GNU Affero General Public License v3.0](LICENSE). You may use, change and host this software. If you
+run a changed version for other people over a network, you must offer them its source code under the same license.

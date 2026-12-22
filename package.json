@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Multi-tenant Library Platform with isolated tenant databases and social reading layer",
+  "license": "AGPL-3.0-only",
   "workspaces": [
     "packages/*",
     "apps/*"
