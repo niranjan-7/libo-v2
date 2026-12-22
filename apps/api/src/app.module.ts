@@ -27,6 +27,9 @@ import { OpeningHoursModule } from './modules/opening-hours/opening-hours.module
 import { ReadingModule } from './modules/reading/reading.module';
 import { CopyCareModule } from './modules/copy-care/copy-care.module';
 import { QuickFindModule } from './modules/quick-find/quick-find.module';
+import { SuggestionsModule } from './modules/suggestions/suggestions.module';
+import { TransfersModule } from './modules/transfers/transfers.module';
+import { KioskModule } from './modules/kiosk/kiosk.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -65,6 +68,9 @@ import { AppController } from './app.controller';
     ReadingModule,
     QuickFindModule,
     CopyCareModule,
+    SuggestionsModule,
+    TransfersModule,
+    KioskModule,
     HealthModule,
   ],
   controllers: [AppController],

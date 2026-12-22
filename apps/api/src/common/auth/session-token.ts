@@ -1,4 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
+import { CookieOptions } from 'express';
 import * as jwt from 'jsonwebtoken';
 import { AuthenticatedUser } from '../decorators/current-user.decorator';
 
@@ -48,6 +49,34 @@ export function assertCsrfSafe(request: any, extracted: ExtractedToken): void {
 }
 
 export function verifySessionToken(token: string, secret: string): AuthenticatedUser {
-  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { sub: string; email: string };
+  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { sub: string; email: string; kiosk?: string };
+  // A device in kiosk mode is nobody's session: only the kiosk's own routes take its token.
+  if (payload.kiosk || !payload.sub) throw new Error('Not a user session');
   return { userId: payload.sub, email: payload.email };
+}
+
+/** The session cookie's settings; without a lifetime, for clearing it. */
+export const sessionCookie = (days?: number): CookieOptions => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: '/',
+  ...(days ? { maxAge: days * 24 * 60 * 60 * 1000 } : {}),
+});
+
+/** How long a device stays in kiosk mode before a librarian has to turn it on again. */
+export const KIOSK_DAYS = 90;
+
+export interface KioskClaims {
+  kioskId: string;
+  organizationId: string;
+}
+
+export const signKioskToken = ({ kioskId, organizationId }: KioskClaims, secret: string): string =>
+  jwt.sign({ kiosk: kioskId, org: organizationId }, secret, { expiresIn: `${KIOSK_DAYS}d` });
+
+export function verifyKioskToken(token: string, secret: string): KioskClaims {
+  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { kiosk?: string; org?: string };
+  if (!payload.kiosk || !payload.org) throw new Error('Not a kiosk session');
+  return { kioskId: payload.kiosk, organizationId: payload.org };
 }

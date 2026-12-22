@@ -713,7 +713,7 @@ export class ReservationsService {
       `SELECT c.edition_id, EXTRACT(EPOCH FROM NOW() - l.checked_out_at)::float / 86400 AS days_out
        FROM "book_copies" c
        LEFT JOIN "loans" l ON l.copy_id = c.copy_id AND l.status IN ('ACTIVE', 'OVERDUE')
-       WHERE c.library_id = $1 AND c.edition_id = ANY($2) AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN')`,
+       WHERE c.library_id = $1 AND c.edition_id = ANY($2) AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN', 'IN_TRANSIT')`,
       [libraryId, editionIds],
     );
     const medians: { edition_id: string; days: number }[] = await manager.query(

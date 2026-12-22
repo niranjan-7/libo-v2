@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import {
   BookLookupResult,
@@ -9,6 +9,8 @@ import {
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { AuditService } from '../audit/audit.service';
 import { BookLookupService, normalizeIsbn } from './book-lookup.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { receiveSuggestions } from '../suggestions/receive-suggestions';
 import { CatalogImportDto, CatalogImportRowDto } from './dto/catalog.dto';
 
 /** Open Library calls in flight at once, so a big import doesn't hammer it. */
@@ -44,6 +46,7 @@ export class CatalogImportService {
     private readonly tenantConnectionService: TenantConnectionService,
     private readonly bookLookup: BookLookupService,
     private readonly auditService: AuditService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   /** Open Library details for each ISBN, flagging those already in the catalog. */
@@ -96,7 +99,16 @@ export class CatalogImportService {
       }
       const shelfId = row.shelfCode ? shelfByCode.get(row.shelfCode.trim().toUpperCase())! : shelves[0].location_id;
       try {
-        const outcome = await tenantDs.transaction((em) => this.importRow(em, libraryId, row, shelfId));
+        const outcome = await tenantDs.transaction(async (em) => {
+          const saved = await this.importRow(em, libraryId, row, shelfId);
+          await receiveSuggestions(em, this.notificationsService, organizationId, {
+            libraryId,
+            bookId: saved.bookId,
+            isbn: normalizeIsbn(row.isbn),
+            suggestionId: row.suggestionId,
+          });
+          return saved;
+        });
         results.push({ ...base, ...outcome });
         if (outcome.status === 'created' && !row.coverUrl) {
           newBooks.push({ bookId: outcome.bookId, isbn: row.isbn, title: row.title.trim(), author: row.authors[0] });

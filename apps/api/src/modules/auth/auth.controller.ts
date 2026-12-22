@@ -11,6 +11,7 @@ import {
 import { Response } from 'express';
 import { AuthResponse } from '@library/contracts';
 import { AuthService } from './auth.service';
+import { AUTH_COOKIE_NAME, sessionCookie } from '../../common/auth/session-token';
 import { RegisterDto, LoginDto } from './dto/auth.dto';
 import { AuthRateLimitGuard, LoginRateLimit, RegisterRateLimit } from '../../common/guards/auth-rate-limit.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -48,12 +49,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Res({ passthrough: true }) response: Response) {
-    response.clearCookie('auth_token', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
+    response.clearCookie(AUTH_COOKIE_NAME, sessionCookie());
     return { success: true, message: 'Logged out successfully' };
   }
 
@@ -64,12 +60,6 @@ export class AuthController {
   }
 
   private setAuthCookie(response: Response, token: string) {
-    response.cookie('auth_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      path: '/',
-    });
+    response.cookie(AUTH_COOKIE_NAME, token, sessionCookie(7));
   }
 }

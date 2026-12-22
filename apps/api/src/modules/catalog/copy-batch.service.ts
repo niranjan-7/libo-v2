@@ -77,6 +77,11 @@ export class CopyBatchService {
         }
       }
 
+      const moving = changing.filter((c: any) => c.status === CopyStatus.IN_TRANSIT);
+      if (moving.length > 0) {
+        throw new ConflictException(`Nothing was changed. On the way to another branch: ${listBarcodes(moving)}.`);
+      }
+
       for (const copy of changing) {
         if (dto.status === CopyStatus.AVAILABLE) {
           await releaseCopy(manager, { copyId: copy.copy_id, editionId: copy.edition_id, libraryId });
