@@ -1,0 +1,25 @@
+{
+  "name": "@library/landing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public landing page for Libo",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/anek-latin": "^5.2.0",
+    "@fontsource-variable/literata": "^5.2.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^6.0.1",
+    "vitest": "^3.2.7"
+  }
+}

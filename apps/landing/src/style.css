@@ -1,0 +1,862 @@
+@import '@fontsource-variable/anek-latin/standard.css';
+@import '@fontsource-variable/literata/index.css';
+
+:root {
+  --ground: #266144; /* the rendered floor around the model */
+  --ink: #0e3224;
+  --marigold: #f7b924;
+  --mint: #d3e5da;
+  --leaf: #86b399;
+  --white: #ffffff;
+  --stamp: #4a3aa7; /* stamp-pad violet, used for nothing else */
+  --sans: 'Anek Latin Variable', 'Arial Narrow', sans-serif;
+  --serif: 'Literata Variable', Georgia, serif;
+  --edge: clamp(1.25rem, 5vw, 6rem);
+  --h2: clamp(2.5rem, 5.4vw, 5.25rem);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html {
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 clamp(1.0625rem, 0.95rem + 0.4vw, 1.25rem) / 1.55 var(--serif);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+h1,
+h2 {
+  font-family: var(--sans);
+  font-stretch: 75%;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 0.95;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: var(--h2);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 3px;
+}
+
+.loan :focus-visible,
+.find :focus-visible,
+.index :focus-visible {
+  outline-color: var(--ink);
+}
+
+.skip {
+  position: fixed;
+  z-index: 10;
+  left: 1rem;
+  top: -5rem;
+  padding: 0.6rem 1rem;
+  background: var(--white);
+  font-family: var(--sans);
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+/* --- Header --- */
+.top {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1rem, 2.4vw, 1.9rem) var(--edge);
+  color: var(--white);
+  font-family: var(--sans);
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 1.9rem;
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.mark svg {
+  height: 1.55rem;
+  margin-top: -0.3rem;
+}
+
+.mark-pale {
+  fill: var(--mint);
+}
+.mark-mid {
+  fill: var(--leaf);
+}
+.mark-one {
+  fill: var(--marigold);
+}
+
+.top nav {
+  display: flex;
+  gap: clamp(1rem, 2.4vw, 2.25rem);
+}
+
+.top nav a {
+  padding: 0.4rem 0;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.top nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+/* --- Buttons --- */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.6rem;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.85rem 1.35rem 0.75rem;
+  border: 0;
+  border-radius: 3px;
+  background: var(--marigold);
+  color: var(--ink);
+  font: 650 1.1875rem/1.2 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #ffcb4a;
+}
+
+.link {
+  padding: 0.5rem 0;
+  font: 500 1.125rem/1.2 var(--sans);
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 1px;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* --- Film: stills first, so it reads without scripts or motion --- */
+.film {
+  position: relative;
+  background: var(--ground);
+  color: var(--white);
+}
+
+.stage {
+  position: relative;
+}
+
+.poster img {
+  width: 100%;
+  height: 100svh;
+  object-fit: contain;
+  object-position: 100% 50%;
+}
+
+.film canvas,
+.film .cover {
+  display: none;
+}
+
+.hero {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: var(--edge);
+  width: 27vw;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  pointer-events: none;
+}
+
+.hero > * {
+  pointer-events: auto;
+}
+
+.hero h1 {
+  font-size: min(6.3vw, 17svh);
+  line-height: 0.88;
+}
+
+.hero p {
+  max-width: 27em;
+}
+
+.signs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 2rem;
+  padding: 3rem var(--edge) 5rem;
+}
+
+.sign img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.sign figcaption {
+  padding: 1.1rem 1.3rem 1.2rem;
+  background: var(--ink);
+}
+
+.sign strong {
+  display: block;
+  margin-bottom: 0.35rem;
+  font: 650 1.65rem/1.1 var(--sans);
+  font-stretch: 82%;
+}
+
+/* With the film playing */
+.has-film .film {
+  height: 620svh;
+}
+
+.has-film .stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.has-film .film canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+
+.has-film .playing canvas {
+  visibility: visible;
+}
+
+.has-film .film .cover {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  background: var(--marigold);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.has-film .signs {
+  display: block;
+  padding: 0;
+}
+
+.has-film .sign {
+  position: absolute;
+  left: var(--edge);
+  bottom: clamp(1.5rem, 9svh, 6rem);
+  width: min(27rem, 100vw - 2 * var(--edge));
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.25s,
+    visibility 0s 0.25s;
+}
+
+.has-film .sign.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s;
+}
+
+/* The first one keeps clear of the door, where the line starts. */
+.has-film .sign:first-child {
+  top: clamp(1.5rem, 11svh, 7rem);
+  bottom: auto;
+}
+
+.has-film .sign img {
+  display: none;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .poster img {
+    object-position: 50% 100%;
+  }
+
+  .hero {
+    right: var(--edge);
+    width: auto;
+    height: auto;
+    top: clamp(4.75rem, 11svh, 8rem);
+    gap: clamp(0.7rem, 1.8svh, 1.4rem);
+  }
+
+  .hero h1 {
+    font-size: min(16.5vw, 9.4svh);
+  }
+}
+
+/* --- The loan slip --- */
+.loan {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(2rem, 6vw, 7rem);
+  align-items: start;
+  padding: clamp(4rem, 11vw, 10rem) var(--edge) clamp(5rem, 12vw, 11rem);
+  background: var(--marigold);
+}
+
+.loan-intro {
+  position: sticky;
+  top: clamp(2rem, 14svh, 9rem);
+}
+
+.loan-intro p {
+  max-width: 25em;
+  margin-top: 1.5rem;
+}
+
+.loan-intro .aside {
+  font-size: 0.9em;
+}
+
+.slip {
+  padding: clamp(1.4rem, 3vw, 2.75rem) clamp(1.1rem, 3vw, 2.75rem) clamp(1.6rem, 3vw, 3rem);
+  background: var(--white);
+  /* the glued edge at the top, and the page it is stuck to */
+  border-top: 0.7rem solid #f3ead0;
+}
+
+.slip-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 2px solid var(--ink);
+  font: 650 1.375rem/1.3 var(--sans);
+}
+
+.slip-title span {
+  font-weight: 450;
+}
+
+.slip ol {
+  padding: 0;
+  list-style: none;
+}
+
+.slip li {
+  display: grid;
+  grid-template-columns: clamp(7.6rem, 13vw, 11.5rem) 1fr;
+  gap: 0 clamp(1rem, 2.2vw, 2rem);
+  padding: 1.5rem 0 1.4rem;
+  border-bottom: 1px solid var(--leaf);
+}
+
+.slip li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.slip time {
+  justify-self: start;
+  align-self: start;
+  color: var(--stamp);
+  font: 700 clamp(1.5rem, 2.3vw, 2.25rem) / 1 var(--sans);
+  font-stretch: 78%;
+  white-space: nowrap;
+  transform: rotate(var(--tilt, -3deg)) translateY(var(--drop, 0));
+}
+
+.slip li:nth-child(2) {
+  --tilt: 2deg;
+  --drop: 0.2rem;
+}
+.slip li:nth-child(3) {
+  --tilt: -1deg;
+  --drop: 0.35rem;
+}
+.slip li:nth-child(4) {
+  --tilt: -5deg;
+}
+.slip li:nth-child(5) {
+  --tilt: 3deg;
+  --drop: 0.15rem;
+}
+
+.slip h3 {
+  font: 650 1.375rem/1.2 var(--sans);
+}
+
+.slip li p {
+  margin-top: 0.3rem;
+  font-size: 0.95em;
+}
+
+.unstamped time {
+  opacity: 0;
+}
+
+.unstamped .stamped time {
+  opacity: 1;
+  animation: stamp 0.32s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: rotate(var(--tilt, -3deg)) translateY(var(--drop, 0)) scale(1.9);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(var(--tilt, -3deg)) translateY(var(--drop, 0)) scale(0.95);
+  }
+}
+
+/* --- Search --- */
+.find {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(2rem, 5vw, 6rem);
+  align-items: start;
+  padding: clamp(4rem, 10vw, 9rem) var(--edge);
+  background: var(--mint);
+}
+
+.find-words > p {
+  max-width: 27em;
+  margin-top: 1.4rem;
+}
+
+.find form {
+  margin-top: 2rem;
+}
+
+.find label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font: 550 1.0625rem/1.2 var(--sans);
+}
+
+.find input {
+  width: 100%;
+  padding: 0.85rem 1rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--white);
+  color: var(--ink);
+  font: 500 1.5rem/1.2 var(--sans);
+  appearance: none;
+}
+
+.find .tries,
+.find .count {
+  margin-top: 0.8rem;
+  font: 450 1.0625rem/1.4 var(--sans);
+}
+
+.tries button {
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.find .count {
+  margin-top: 1.6rem;
+  font-weight: 600;
+}
+
+.results {
+  min-height: 21rem;
+  margin-top: 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.results button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1rem;
+  width: 100%;
+  padding: 0.8rem 0.9rem 0.7rem;
+  border: 0;
+  border-left: 0.5rem solid transparent;
+  border-top: 1px solid var(--leaf);
+  background: none;
+  color: inherit;
+  font: 450 1.0625rem/1.35 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.results button:hover {
+  background: #e4f0e8;
+}
+
+.results button[aria-pressed='true'] {
+  border-left-color: var(--marigold);
+  background: var(--white);
+}
+
+.results strong {
+  grid-column: 1 / -1;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.map {
+  position: sticky;
+  top: 8svh;
+}
+
+.map svg {
+  width: 100%;
+  height: auto;
+}
+
+.floor {
+  fill: var(--ground);
+}
+.walls {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 9;
+}
+.thing {
+  fill: #3f7c5e;
+}
+.rack rect {
+  fill: var(--mint);
+}
+.rack text {
+  fill: var(--ink);
+  font: 700 25px var(--sans);
+}
+.rack.lit rect {
+  fill: var(--marigold);
+}
+.way {
+  fill: none;
+  stroke: var(--marigold);
+  stroke-width: 9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.start {
+  fill: var(--marigold);
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .way.draw {
+    stroke-dasharray: 1;
+    animation: draw 0.9s ease-out both;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.map-note {
+  margin-top: 0.9rem;
+  font: 550 1.1875rem/1.35 var(--sans);
+}
+
+/* --- Index --- */
+.index {
+  padding: clamp(4rem, 10vw, 9rem) var(--edge);
+  background: var(--white);
+}
+
+.index-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.75rem 3rem;
+  margin-bottom: clamp(2.25rem, 5vw, 4.5rem);
+}
+
+.index-head h2 {
+  max-width: 9em;
+}
+
+.index fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding: 0;
+  border: 0;
+  font: 500 1.125rem/1.2 var(--sans);
+}
+
+.index legend {
+  float: left;
+  padding: 0.6rem 0;
+}
+
+.index label {
+  position: relative;
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+
+.index input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.index label span {
+  border-bottom: 3px solid transparent;
+}
+
+.index label:hover span {
+  border-color: var(--leaf);
+}
+
+.index input:checked + span {
+  border-color: var(--ink);
+  font-weight: 700;
+}
+
+.index input:focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.entries {
+  columns: 19rem 3;
+  column-gap: clamp(2rem, 4vw, 4.5rem);
+}
+
+.entries dl {
+  break-inside: avoid;
+  padding: 0 0 0.95rem 1.4rem;
+  line-height: 1.4;
+}
+
+.entries dt,
+.entries dd {
+  display: inline;
+  margin: 0;
+}
+
+.entries dt {
+  margin-left: -1.4rem;
+  font: 650 1.1875rem/1.3 var(--sans);
+}
+
+.entries dt::after {
+  content: ', ';
+}
+
+.entries dd {
+  font-size: 0.95em;
+}
+
+.entries dt,
+.entries dd {
+  transition: color 0.2s;
+}
+
+.entries.picking dl:not(.picked) :is(dt, dd) {
+  color: #5f7469;
+}
+
+.entries.picking .picked dt {
+  background: var(--marigold);
+  box-shadow:
+    -0.25em 0 var(--marigold),
+    0.1em 0 var(--marigold);
+}
+
+/* --- Trust --- */
+.trust {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(3rem, 7vw, 8rem);
+  padding: clamp(4rem, 9vw, 8rem) var(--edge);
+  background: var(--ink);
+  color: var(--white);
+}
+
+.trust h2 {
+  font-size: clamp(2.1rem, 3.7vw, 3.6rem);
+}
+
+.trust p,
+.trust ul {
+  max-width: 30em;
+  margin-top: 1.4rem;
+}
+
+.trust ul {
+  padding-left: 1.1em;
+}
+
+.trust li + li {
+  margin-top: 0.7rem;
+}
+
+.trust li::marker {
+  color: var(--marigold);
+}
+
+/* --- Close --- */
+.close {
+  position: relative;
+  background: var(--ground);
+  color: var(--white);
+}
+
+.close img {
+  width: 100%;
+  height: auto;
+}
+
+.close h2 {
+  font-size: clamp(2.5rem, 5vw, 6rem);
+}
+
+.close > div {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--edge);
+  width: 27vw;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .close > div {
+    right: var(--edge);
+    bottom: auto;
+    top: clamp(3rem, 9vw, 6rem);
+    width: auto;
+    gap: 1.1rem;
+  }
+}
+
+/* --- Narrow windows --- */
+@media (max-width: 860px) {
+  .loan,
+  .find,
+  .trust {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .loan-intro,
+  .map {
+    position: static;
+  }
+
+  .results {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .top nav a:not(:last-child) {
+    display: none;
+  }
+
+  .slip li {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  .slip time {
+    transform-origin: left;
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .hero {
+    width: 30vw;
+    gap: 0.6rem;
+    padding-top: 2.5rem;
+    font-size: 0.875rem;
+  }
+
+  .hero .link {
+    display: none;
+  }
+
+  .hero .button {
+    padding: 0.7rem 1rem 0.6rem;
+    font-size: 1rem;
+  }
+
+  .has-film .sign {
+    bottom: 1rem;
+    width: 17rem;
+    font-size: 0.875rem;
+  }
+
+  .sign strong {
+    font-size: 1.25rem;
+  }
+}
