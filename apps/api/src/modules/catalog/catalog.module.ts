@@ -7,6 +7,7 @@ import { CatalogImportService } from './catalog-import.service';
 import { BookLookupService } from './book-lookup.service';
 import { AlsoBorrowedService } from './also-borrowed.service';
 import { BookAudienceService } from './book-audience.service';
+import { CatalogDiscoveryService } from './catalog-discovery.service';
 import { CopyBatchService } from './copy-batch.service';
 import { AuditModule } from '../audit/audit.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -21,7 +22,7 @@ import { OrgRoleGuard } from '../../common/guards/org-role.guard';
     NotificationsModule,
   ],
   controllers: [CatalogController],
-  providers: [CatalogService, CatalogImportService, BookLookupService, AlsoBorrowedService, CopyBatchService, BookAudienceService, OrgRoleGuard],
+  providers: [CatalogService, CatalogImportService, BookLookupService, AlsoBorrowedService, CopyBatchService, BookAudienceService, CatalogDiscoveryService, OrgRoleGuard],
   exports: [CatalogService],
 })
 export class CatalogModule {}

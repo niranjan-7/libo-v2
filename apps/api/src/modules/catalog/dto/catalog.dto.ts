@@ -20,9 +20,16 @@ import {
 import { Type } from 'class-transformer';
 import { Audience, AUDIENCES, BATCH_LIMIT, CopyCondition, CopyStatus } from '@library/contracts';
 
+export class CatalogSuggestDto {
+  @IsString()
+  @MaxLength(200)
+  q!: string;
+}
+
 export class CatalogQueryDto {
   @IsOptional()
   @IsString()
+  @MaxLength(200)
   search?: string;
 
   @IsOptional()
@@ -49,6 +56,30 @@ export class CatalogQueryDto {
   @Min(1)
   @Max(365)
   addedWithinDays?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  language?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  format?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(9998)
+  yearFrom?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(9998)
+  yearTo?: number;
 
   @IsOptional()
   @Type(() => Number)

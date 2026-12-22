@@ -23,6 +23,11 @@ export class RequestTransferDto extends WithNote {
   reservationId?: string;
 }
 
+export class SendHereDto {
+  @IsUUID()
+  editionId!: string;
+}
+
 export class SendTransferDto {
   @Transform(trim)
   @IsString()

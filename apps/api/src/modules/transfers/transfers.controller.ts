@@ -10,6 +10,7 @@ import {
   ReceiveTransferDto,
   RequestTransferDto,
   SendCopyDto,
+  SendHereDto,
   SendTransferDto,
   TransfersQueryDto,
 } from './transfers.dto';
@@ -86,5 +87,34 @@ export class TransfersController {
     @Body() { reason }: CancelTransferDto,
   ) {
     return this.transfers.cancel(org, lib, user.userId, id, reason);
+  }
+}
+
+/** For readers, on a book's page */
+@Controller('organizations/:orgId/libraries/:libraryId/catalog/:bookId/branches')
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
+export class BranchCopiesController {
+  constructor(private readonly transfersService: TransfersService) {}
+
+  @Get()
+  branches(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @Param('bookId', new ParseUUIDPipe()) bookId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.transfersService.branchesWith(orgId, libraryId, user.userId, bookId);
+  }
+
+  /** A hold here, on a copy the other branch is asked to send */
+  @Post(':branchId/send-here')
+  sendHere(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @Param('branchId', new ParseUUIDPipe()) branchId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: SendHereDto,
+  ) {
+    return this.transfersService.sendHere(orgId, libraryId, user.userId, branchId, dto.editionId);
   }
 }

@@ -336,6 +336,12 @@ export interface CatalogQueryParams {
   offset?: number;
   /** Only books whose first copy reached this library in the last N days. */
   addedWithinDays?: number;
+  author?: string;
+  /** These describe one edition: a French hardcover from the 1990s is not a French paperback and an English hardcover. */
+  language?: string;
+  format?: string;
+  yearFrom?: number;
+  yearTo?: number;
 }
 
 export interface CatalogSearchResponse {
@@ -343,6 +349,35 @@ export interface CatalogSearchResponse {
   total: number;
   limit: number;
   offset: number;
+  /** Nothing matched, but this title or author is close to what was typed */
+  didYouMean?: string;
+}
+
+/** What the catalog can be filtered by, most common first */
+export interface CatalogFacetsDto {
+  genres: string[];
+  languages: string[];
+  formats: string[];
+  years: { from: number; to: number } | null;
+}
+
+export type CatalogSuggestionDto =
+  | { kind: 'BOOK'; bookId: string; text: string; detail: string | null }
+  | { kind: 'AUTHOR' | 'GENRE'; text: string };
+
+/** Another branch with a copy on the shelf, for a reader */
+export interface BranchCopiesDto {
+  libraryId: string;
+  libraryName: string;
+  /** The reader is a member there, so they can place a hold and collect it there */
+  member: boolean;
+  editions: { editionId: string; editionLabel: string; available: number }[];
+}
+
+export interface SendHereResponse {
+  hold: ReservationDto;
+  /** False: the hold is placed, but nobody could be asked for a copy */
+  asked: boolean;
 }
 
 /** Book details found on Open Library for one ISBN. `found: false` means nothing matched. */
