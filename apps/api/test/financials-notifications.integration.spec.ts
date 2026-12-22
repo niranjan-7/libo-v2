@@ -119,6 +119,8 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
       circulationService.reminders,
       new WishlistService(connectionService, notificationsService),
       new ReadingService(connectionService),
+      undefined as any, // saved searches: not used here
+      undefined as any, // scheduled reports: not used here
     );
 
     // Setup Staff & Reader Users

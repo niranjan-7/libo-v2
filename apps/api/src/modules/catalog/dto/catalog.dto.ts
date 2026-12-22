@@ -29,6 +29,11 @@ export class CatalogQueryDto {
   @IsString()
   category?: string;
 
+  /** Part of an author's name */
+  @IsOptional()
+  @IsString()
+  author?: string;
+
   @IsOptional()
   @IsString()
   status?: string;

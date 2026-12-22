@@ -25,6 +25,8 @@ export interface SweepSummary {
  * - Due-date reminders: hourly; each reminder goes out once, and only between
  *   9:00 and 21:00 library time.
  * - Want-to-read alerts: every 5 minutes, between 9:00 and 21:00 library time.
+ * - Saved searches and scheduled reports: hourly, but each goes out once on its
+ *   day, from 9:00 library time.
  * - Loan privacy: daily; old, settled loans lose their borrower.
  * - Notification delivery retries: every 5 minutes.
  */
@@ -68,6 +70,16 @@ export class JobsSchedulerService {
     if (this.enabled) await this.sweepAllLibraries('LOAN_PRIVACY_SWEEP');
   }
 
+  @Cron('25 * * * *', { name: 'saved-search-sweep' })
+  async scheduledSavedSearches(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('SAVED_SEARCH_SWEEP');
+  }
+
+  @Cron('35 * * * *', { name: 'report-email-sweep' })
+  async scheduledReportEmails(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('REPORT_EMAIL_SWEEP');
+  }
+
   @Cron('*/5 * * * *', { name: 'notification-delivery-sweep' })
   async scheduledNotificationDelivery(): Promise<void> {
     if (this.enabled) await this.sweepAllOrganizations();
@@ -99,6 +111,8 @@ export class JobsSchedulerService {
           if (jobName === 'DUE_DATE_REMINDER_SWEEP') return this.jobs.runDueDateReminderSweep(orgId, libraryId);
           if (jobName === 'WISHLIST_ALERT_SWEEP') return this.jobs.runWishlistAlertSweep(orgId, libraryId);
           if (jobName === 'LOAN_PRIVACY_SWEEP') return this.jobs.runLoanPrivacySweep(orgId, libraryId);
+          if (jobName === 'SAVED_SEARCH_SWEEP') return this.jobs.runSavedSearchSweep(orgId, libraryId);
+          if (jobName === 'REPORT_EMAIL_SWEEP') return this.jobs.runReportEmailSweep(orgId, libraryId);
           return this.jobs.runOverdueFineSweep(orgId, libraryId);
         });
       }

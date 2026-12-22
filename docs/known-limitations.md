@@ -38,7 +38,8 @@ This document provides transparent disclosure of current system boundaries, appr
 ## 5. Notification Transports
 
 - **Behavior:** Notifications support in-app inbox delivery records, unread counters, notification types (`RESERVATION_READY`, `RESERVATION_EXPIRED`, `LOAN_DUE_SOON`, `OVERDUE_FINE`), delivery attempts, and retry tracking.
-- **Limitation:** External delivery gateways (SendGrid/SMTP for email, Twilio for SMS, WebPush) are not bundled by default; notifications are recorded in `notification_deliveries` with simulated successful dispatch or configurable dispatch webhooks.
+- **Email:** Sent through any provider's SMTP server once `SMTP_HOST` and `EMAIL_FROM` are set (see `.env.example`). Until then emails are only written to the server log, and scheduled reports wait.
+- **Limitation:** SMS and WebPush are not included.
 
 ---
 

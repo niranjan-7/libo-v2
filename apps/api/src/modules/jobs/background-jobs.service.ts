@@ -8,7 +8,9 @@ import { ReservationsService } from '../circulation/reservations.service';
 import { LoanRemindersService } from '../circulation/loan-reminders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ReadingService } from '../reading/reading.service';
+import { SavedSearchesService } from '../reading/saved-searches.service';
 import { WishlistService } from '../reading/wishlist.service';
+import { ReportSchedulesService } from '../reports/report-schedules.service';
 import { AuditService } from '../audit/audit.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { JobRunResultDto, NotificationChannel } from '@library/contracts';
@@ -21,6 +23,8 @@ export type JobName =
   | 'DUE_DATE_REMINDER_SWEEP'
   | 'WISHLIST_ALERT_SWEEP'
   | 'LOAN_PRIVACY_SWEEP'
+  | 'SAVED_SEARCH_SWEEP'
+  | 'REPORT_EMAIL_SWEEP'
   | 'NOTIFICATION_DELIVERY_SWEEP';
 
 /**
@@ -46,6 +50,8 @@ export class BackgroundJobsService {
     private readonly loanRemindersService: LoanRemindersService,
     private readonly wishlistService: WishlistService,
     private readonly readingService: ReadingService,
+    private readonly savedSearchesService: SavedSearchesService,
+    private readonly reportSchedulesService: ReportSchedulesService,
   ) {}
 
   /** Lock key inside the tenant database (one database per organization). */
@@ -207,6 +213,26 @@ export class BackgroundJobsService {
     return this.withJobLock(organizationId, jobName, libraryId, () =>
       this.timed(jobName, async () => ({
         ...(await this.wishlistService.sendBackOnShelfAlerts(organizationId, libraryId)),
+      })),
+    );
+  }
+
+  /** Once a day per library, tells readers about new books matching their saved searches. */
+  async runSavedSearchSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'SAVED_SEARCH_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({
+        ...(await this.savedSearchesService.sendNewBookAlerts(organizationId, libraryId)),
+      })),
+    );
+  }
+
+  /** Emails the scheduled reports whose day has come. */
+  async runReportEmailSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'REPORT_EMAIL_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({
+        ...(await this.reportSchedulesService.sendDue(organizationId, libraryId)),
       })),
     );
   }

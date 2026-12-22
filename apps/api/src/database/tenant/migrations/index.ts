@@ -5,6 +5,7 @@ import { AddForeignKeyIndexes1700000000004 } from './1700000000004-AddForeignKey
 import { AddNotificationPreferences1700000000005 } from './1700000000005-AddNotificationPreferences';
 import { AddWishlistAndReading1700000000006 } from './1700000000006-AddWishlistAndReading';
 import { AddCopyCareAndFineRules1700000000007 } from './1700000000007-AddCopyCareAndFineRules';
+import { AddSavedSearchesAndReportSchedules1700000000008 } from './1700000000008-AddSavedSearchesAndReportSchedules';
 
 /**
  * Every tenant-database migration, in order. The single list used for
@@ -19,4 +20,5 @@ export const TENANT_MIGRATIONS = [
   AddNotificationPreferences1700000000005,
   AddWishlistAndReading1700000000006,
   AddCopyCareAndFineRules1700000000007,
+  AddSavedSearchesAndReportSchedules1700000000008,
 ];

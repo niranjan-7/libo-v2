@@ -42,6 +42,27 @@ export class EnvironmentVariables {
   @IsOptional()
   SCHEDULED_JOBS_ENABLED?: string;
 
+  // Email over any provider's SMTP server. Off until SMTP_HOST and EMAIL_FROM are set.
+  @IsString()
+  @IsOptional()
+  SMTP_HOST?: string;
+
+  @IsNumber()
+  @IsOptional()
+  SMTP_PORT?: number;
+
+  @IsString()
+  @IsOptional()
+  SMTP_USER?: string;
+
+  @IsString()
+  @IsOptional()
+  SMTP_PASSWORD?: string;
+
+  @IsString()
+  @IsOptional()
+  EMAIL_FROM?: string;
+
   // Express "trust proxy" setting: unset when the API is reached directly,
   // e.g. 1 when behind one reverse proxy. Needed for correct client IPs.
   @IsString()

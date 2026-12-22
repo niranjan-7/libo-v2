@@ -37,7 +37,7 @@ To maintain engineering integrity, the following boundaries are clearly distingu
 
 ### Intentionally Simulated Boundaries (By Approved Design)
 - **Payment Processing:** Wallet top-ups (`POST /wallet/topup`) simulate payment gateway fulfillment without an external Stripe/Razorpay webhook dependency.
-- **Email/SMS Transports:** Notifications are dispatched and stored in `notification_deliveries` with retry states, but external SMTP/Twilio drivers are externalized.
+- **Email/SMS Transports:** Notifications are dispatched and stored in `notification_deliveries` with retry states, and emailed when an SMTP server is configured (`SMTP_HOST`, `EMAIL_FROM`). There is no SMS driver.
 - **Floor Navigation:** Readers view published floor plans and click spatial racks to inspect real shelf inventories; shortest-path Dijkstra graph routing is deferred beyond Release 1.0.
 
 ---

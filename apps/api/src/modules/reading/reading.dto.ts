@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsOptional, Max, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 export class ReadingYearQueryDto {
   @IsOptional()
@@ -22,4 +22,27 @@ export class UpdateReadingGoalDto {
 export class UpdateReadingPreferencesDto {
   @IsBoolean()
   keepHistory!: boolean;
+}
+
+/** What to look for; the service asks for at least one. */
+export class CreateSavedSearchDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  keywords?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  author?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  genre?: string;
+}
+
+export class UpdateSavedSearchDto {
+  @IsBoolean()
+  alertsOn!: boolean;
 }

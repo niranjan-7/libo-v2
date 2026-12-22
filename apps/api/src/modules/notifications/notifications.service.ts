@@ -8,7 +8,11 @@ import {
   NotificationPreferencesDto,
 } from '@library/contracts';
 import { CreateNotificationDto, NotificationsQueryDto } from './dto/notifications.dto';
+import { EmailServerUnavailableError } from '../email/email.service';
 import { LogNotificationSender, NOTIFICATION_SENDER, NotificationSender } from './notification-sender';
+
+/** After this long, news like "due tomorrow" is out of date: better not sent than sent late. */
+const STALE_AFTER_DAYS = 3;
 
 @Injectable()
 export class NotificationsService {
@@ -229,74 +233,68 @@ export class NotificationsService {
   ): Promise<{ processedCount: number; sentCount: number; failedCount: number }> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
-    return tenantDs.transaction(async (manager) => {
-      // Find pending deliveries or failed deliveries that haven't reached max 3 attempts
-      const deliveries = await manager.query(
-        `SELECT d.*, n.title, n.body, n.event_type, n.user_id
-         FROM "notification_deliveries" d
-         JOIN "notifications" n ON n.notification_id = d.notification_id
-         WHERE d.status IN ('PENDING', 'FAILED') AND d.attempt_count < 3
-         ORDER BY d.delivery_id ASC
-         LIMIT 100
-         FOR UPDATE OF d`,
-      );
+    // The delivery job's lock keeps two runs apart. No transaction: a slow mail server
+    // mustn't hold one open, and what was sent must stay marked as sent if a later one fails.
+    const deliveries = await tenantDs.query(
+      `SELECT d.*, n.title, n.body, n.event_type, n.user_id, l.name AS library_name
+       FROM "notification_deliveries" d
+       JOIN "notifications" n ON n.notification_id = d.notification_id
+       LEFT JOIN "libraries" l ON l.library_id = n.library_id
+       WHERE d.status IN ('PENDING', 'FAILED') AND d.attempt_count < 3
+         AND n.created_at > NOW() - make_interval(days => ${STALE_AFTER_DAYS})
+       ORDER BY n.created_at ASC, d.delivery_id ASC
+       LIMIT 100`,
+    );
 
-      let sentCount = 0;
-      let failedCount = 0;
+    let sentCount = 0;
+    let failedCount = 0;
 
-      for (const d of deliveries) {
-        const attempt = d.attempt_count + 1;
-        const willSimulateFailure = simulateFailuresForChannels.includes(d.channel as NotificationChannel);
-
-        if (willSimulateFailure) {
-          // Observable failure recorded with message
-          const newStatus = attempt >= 3 ? NotificationDeliveryStatus.FAILED : NotificationDeliveryStatus.FAILED;
-          await manager.query(
-            `UPDATE "notification_deliveries"
-             SET "status" = $1, "attempt_count" = $2, "error_message" = $3
-             WHERE "delivery_id" = $4`,
-            [newStatus, attempt, `SMTP Connection Timeout (Simulated Attempt ${attempt}/3)`, d.delivery_id],
-          );
-          failedCount++;
-        } else {
-          try {
-            await this.sender.send({
-              channel: d.channel as NotificationChannel,
-              userId: d.user_id,
-              eventType: d.event_type,
-              title: d.title,
-              body: d.body,
-            });
-          } catch (err: any) {
-            await manager.query(
-              `UPDATE "notification_deliveries"
-               SET "status" = 'FAILED', "attempt_count" = $1, "error_message" = $2
-               WHERE "delivery_id" = $3`,
-              [attempt, String(err?.message || err).slice(0, 500), d.delivery_id],
-            );
-            failedCount++;
-            continue;
-          }
-          await manager.query(
-            `UPDATE "notification_deliveries"
-             SET "status" = 'SENT', "attempt_count" = $1, "sent_at" = NOW(), "error_message" = NULL
-             WHERE "delivery_id" = $2`,
-            [attempt, d.delivery_id],
-          );
-          sentCount++;
+    for (const d of deliveries) {
+      const attempt = d.attempt_count + 1;
+      try {
+        if (simulateFailuresForChannels.includes(d.channel as NotificationChannel)) {
+          throw new Error(`SMTP Connection Timeout (Simulated Attempt ${attempt}/3)`);
         }
+        await this.sender.send({
+          channel: d.channel as NotificationChannel,
+          userId: d.user_id,
+          eventType: d.event_type,
+          title: d.title,
+          body: d.body,
+          libraryName: d.library_name ?? undefined,
+        });
+      } catch (err: any) {
+        failedCount++;
+        const serverDown = err instanceof EmailServerUnavailableError;
+        await tenantDs.query(
+          `UPDATE "notification_deliveries"
+           SET "status" = $1, "attempt_count" = $2, "error_message" = $3
+           WHERE "delivery_id" = $4`,
+          [
+            serverDown ? d.status : NotificationDeliveryStatus.FAILED,
+            serverDown ? d.attempt_count : attempt,
+            String(err?.message || err).slice(0, 500),
+            d.delivery_id,
+          ],
+        );
+        if (!serverDown) continue;
+        this.logger.warn(`The email server is unavailable (${err.message}); the rest will wait for the next run.`);
+        break;
       }
-
-      this.logger.log(
-        `Processed ${deliveries.length} notification deliveries: ${sentCount} sent, ${failedCount} failed/retrying.`,
+      await tenantDs.query(
+        `UPDATE "notification_deliveries"
+         SET "status" = 'SENT', "attempt_count" = $1, "sent_at" = NOW(), "error_message" = NULL
+         WHERE "delivery_id" = $2`,
+        [attempt, d.delivery_id],
       );
+      sentCount++;
+    }
 
-      return {
-        processedCount: deliveries.length,
-        sentCount,
-        failedCount,
-      };
-    });
+    this.logger.log(
+      `Processed ${deliveries.length} notification deliveries: ${sentCount} sent, ${failedCount} failed/retrying.`,
+    );
+
+    return { processedCount: sentCount + failedCount, sentCount, failedCount };
   }
 
   /** The user's notification choices; a user who never changed them gets the defaults. */

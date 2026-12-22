@@ -1438,3 +1438,67 @@ export interface DecideWaiverRequest {
   /** Required to reject; the reader sees it */
   note?: string;
 }
+
+// ==========================================
+// Saved searches and scheduled reports
+// ==========================================
+
+/** A reader's saved search. At least one of the three is set; a book has to match all that are. */
+export interface SavedSearchCriteria {
+  /** Part of a title, author name or ISBN */
+  keywords: string | null;
+  author: string | null;
+  genre: string | null;
+}
+
+export interface SavedSearchDto extends SavedSearchCriteria {
+  searchId: string;
+  /** Tell the reader when a new book matches */
+  alertsOn: boolean;
+  createdAt: string;
+}
+
+export interface SavedSearchesResponse {
+  items: SavedSearchDto[];
+  /** Most a reader can save in one library */
+  limit: number;
+  /** Genres in use in the catalog, to choose from */
+  genres: string[];
+}
+
+export type ReportKind = 'loans' | 'fines' | 'inventory' | 'members' | 'weeding' | 'replacements';
+/** Daily; every Monday; or on the 1st of the month. */
+export type ReportFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+/** Someone on the library's staff, who may be sent its reports. */
+export interface ReportRecipientDto {
+  userId: string;
+  name: string;
+  email: string;
+}
+
+export interface ReportScheduleDto {
+  scheduleId: string;
+  kind: ReportKind;
+  frequency: ReportFrequency;
+  /** Only those who are still staff; anyone who has left gets nothing. */
+  recipients: ReportRecipientDto[];
+  active: boolean;
+  /** Date (YYYY-MM-DD) in the library's time zone */
+  nextRunOn: string;
+  lastSentAt: string | null;
+  lastError: string | null;
+}
+
+export interface ReportSchedulesResponse {
+  items: ReportScheduleDto[];
+  staff: ReportRecipientDto[];
+  /** False when this server has no email set up, so nothing can be sent. */
+  emailConfigured: boolean;
+}
+
+export interface CreateReportScheduleRequest {
+  kind: ReportKind;
+  frequency: ReportFrequency;
+  recipientUserIds: string[];
+}

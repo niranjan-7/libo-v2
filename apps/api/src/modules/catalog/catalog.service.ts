@@ -37,7 +37,7 @@ export class CatalogService {
   ): Promise<CatalogSearchResponse> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
-    const { search, category, status, sort = 'relevance', addedWithinDays, limit = 20, offset = 0 } = query;
+    const { search, category, author, status, sort = 'relevance', addedWithinDays, limit = 20, offset = 0 } = query;
 
     // 1. Build Query
     const filterClauses: string[] = [`b.status = 'ACTIVE'`];
@@ -57,6 +57,15 @@ export class CatalogService {
     if (category && category !== 'all') {
       filterParams.push(category.toLowerCase());
       filterClauses.push(`LOWER(COALESCE(cat.name, '')) = $${pIdx}`);
+      pIdx++;
+    }
+
+    if (author?.trim()) {
+      filterParams.push(author.trim().toLowerCase());
+      filterClauses.push(`EXISTS (
+        SELECT 1 FROM "book_authors" xba JOIN "authors" xa ON xa.author_id = xba.author_id
+        WHERE xba.book_id = b.book_id AND POSITION($${pIdx} IN LOWER(xa.name)) > 0
+      )`);
       pIdx++;
     }
 
