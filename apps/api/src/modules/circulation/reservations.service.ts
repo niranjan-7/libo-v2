@@ -7,13 +7,15 @@ import {
   ForbiddenException,
   Optional,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { SYSTEM_ACTOR_ID } from '../../common/system-actor';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { extractRow } from './circulation-sql';
-import { ReservationDto, ReservationStatus } from '@library/contracts';
+import { estimateWaitDays, MIN_LOANS_FOR_MEDIAN } from './hold-wait';
+import { CirculationPolicyDto, ReservationDto, ReservationStatus } from '@library/contracts';
 import {
   CreateReservationDto,
   ReadyForPickupDto,
@@ -165,6 +167,12 @@ export class ReservationsService {
         );
         queuePos = Math.max(1, parseInt(queueRes[0]?.count || '1', 10));
       }
+      const waits =
+        initialStatus === ReservationStatus.WAITLISTED
+          ? await this.waitEstimates(manager, libraryId, policy, [
+              { reservationId: res.reservation_id, editionId: dto.editionId, position: queuePos },
+            ])
+          : null;
 
       return {
         reservationId: res.reservation_id,
@@ -178,6 +186,7 @@ export class ReservationsService {
         assignedBarcode,
         status: initialStatus,
         queuePosition: queuePos,
+        estimatedWaitDays: waits?.get(res.reservation_id),
         createdAt: new Date(res.created_at).toISOString(),
         allocatedAt: res.allocated_at ? new Date(res.allocated_at).toISOString() : null,
         readyAt: null,
@@ -611,6 +620,7 @@ export class ReservationsService {
       JOIN "book_editions" e ON e.edition_id = r.edition_id
       JOIN "books" b ON b.book_id = e.book_id
       LEFT JOIN "book_copies" c ON c.copy_id = r.assigned_copy_id
+      LEFT JOIN "locations" pl ON pl.location_id = c.current_location_id AND r.status = 'READY_FOR_PICKUP'
       LEFT JOIN "reader_profiles" rp ON rp.user_id = r.reader_user_id
       WHERE ${where.join(' AND ')}
     `;
@@ -624,7 +634,14 @@ export class ReservationsService {
         e.edition_label as "editionLabel",
         b.title as "bookTitle",
         c.barcode as "assignedBarcode",
+        pl.code as "pickupLocationCode",
+        pl.name as "pickupLocationName",
         rp.display_name as "readerName",
+        CASE WHEN r.status = 'WAITLISTED' THEN (
+          SELECT COUNT(*)::int FROM "reservations" q
+          WHERE q.library_id = r.library_id AND q.edition_id = r.edition_id AND q.status = 'WAITLISTED'
+            AND q.created_at <= r.created_at
+        ) END as "queuePosition",
         (
           SELECT a.name FROM "authors" a
           JOIN "book_authors" ba ON ba.author_id = a.author_id
@@ -639,6 +656,18 @@ export class ReservationsService {
     params.push(limit, offset);
     const rows = await tenantDs.query(selectSql, params);
 
+    const waitlisted = rows
+      .filter((r: any) => r.queuePosition)
+      .map((r: any) => ({ reservationId: r.reservation_id, editionId: r.edition_id, position: r.queuePosition }));
+    const waits = waitlisted.length
+      ? await this.waitEstimates(
+          tenantDs.manager,
+          libraryId,
+          await this.policyService.getCirculationPolicyWithManager(tenantDs.manager, libraryId),
+          waitlisted,
+        )
+      : null;
+
     const items: ReservationDto[] = rows.map((r: any) => ({
       reservationId: r.reservation_id,
       libraryId: r.library_id,
@@ -650,7 +679,11 @@ export class ReservationsService {
       editionLabel: r.editionLabel,
       assignedCopyId: r.assigned_copy_id,
       assignedBarcode: r.assignedBarcode,
+      pickupLocationCode: r.pickupLocationCode,
+      pickupLocationName: r.pickupLocationName,
       status: r.status as ReservationStatus,
+      queuePosition: r.queuePosition ?? undefined,
+      estimatedWaitDays: waits?.get(r.reservation_id),
       createdAt: new Date(r.created_at).toISOString(),
       allocatedAt: r.allocated_at ? new Date(r.allocated_at).toISOString() : null,
       readyAt: r.ready_at ? new Date(r.ready_at).toISOString() : null,
@@ -662,4 +695,46 @@ export class ReservationsService {
     return { items, total };
   }
 
+  /**
+   * How long each waitlisted hold has left to wait, from how long this library's
+   * readers usually keep the book (or the loan period, for a book with little history).
+   */
+  private async waitEstimates(
+    manager: EntityManager,
+    libraryId: string,
+    policy: CirculationPolicyDto,
+    holds: { reservationId: string; editionId: string; position: number }[],
+  ): Promise<Map<string, number | null>> {
+    const editionIds = [...new Set(holds.map((h) => h.editionId))];
+    const copies: { edition_id: string; days_out: number | null }[] = await manager.query(
+      `SELECT c.edition_id, EXTRACT(EPOCH FROM NOW() - l.checked_out_at)::float / 86400 AS days_out
+       FROM "book_copies" c
+       LEFT JOIN "loans" l ON l.copy_id = c.copy_id AND l.status IN ('ACTIVE', 'OVERDUE')
+       WHERE c.library_id = $1 AND c.edition_id = ANY($2) AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN')`,
+      [libraryId, editionIds],
+    );
+    const medians: { edition_id: string; days: number }[] = await manager.query(
+      `SELECT wanted.edition_id,
+         PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM l.returned_at - l.checked_out_at) / 86400)::float AS days
+       FROM "book_editions" wanted
+       JOIN "book_editions" e ON e.book_id = wanted.book_id
+       JOIN "book_copies" c ON c.edition_id = e.edition_id AND c.library_id = $1
+       JOIN "loans" l ON l.copy_id = c.copy_id AND l.status = 'RETURNED' AND l.returned_at > l.checked_out_at
+       WHERE wanted.edition_id = ANY($2)
+       GROUP BY wanted.edition_id
+       HAVING COUNT(*) >= $3`,
+      [libraryId, editionIds, MIN_LOANS_FOR_MEDIAN],
+    );
+    const usualDays = new Map(medians.map((m) => [m.edition_id, m.days]));
+    return new Map(
+      holds.map((h) => [
+        h.reservationId,
+        estimateWaitDays(
+          h.position,
+          copies.filter((c) => c.edition_id === h.editionId).map((c) => c.days_out),
+          usualDays.get(h.editionId) ?? policy.loanPeriodDays,
+        ),
+      ]),
+    );
+  }
 }

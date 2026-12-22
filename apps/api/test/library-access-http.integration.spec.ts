@@ -3,6 +3,7 @@
  * per-reader ownership. Boots the real app so the guards actually run.
  * Requires the local PostgreSQL from .env.
  */
+import { TenantConnectionService } from '../src/modules/tenant-connection/tenant-connection.service';
 import { createHttpFixture, HttpFixture } from './helpers/http-fixture';
 
 describe('Library access control over HTTP', () => {
@@ -183,6 +184,9 @@ describe('Library access control over HTTP', () => {
     });
 
     it('lets a reader extend their own loan', async () => {
+      // Renewing counts from today, so a loan taken out today has nothing to gain.
+      const db = await fx.app.get(TenantConnectionService).getTenantConnection(fx.orgId);
+      await db.query(`UPDATE "loans" SET "due_at" = NOW() + INTERVAL '2 days' WHERE "loan_id" = $1`, [readerALoanId]);
       const res = await api()
         .post(lib(orgId, lib1, `/circulation/loans/${readerALoanId}/extend`))
         .set(auth(readerAToken))

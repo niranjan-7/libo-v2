@@ -13,6 +13,8 @@ import { AuditService } from '../audit/audit.service';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { extractRow } from './circulation-sql';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
+import { formatLibraryDate } from '../../common/library-date';
+import { RenewalFacts, renewalFor } from './loan-renewal';
 import {
   LoanDto,
   ReservationDto,
@@ -25,6 +27,28 @@ import {
   ReturnDto,
   LoansQueryDto,
 } from './dto/circulation.dto';
+
+/** Columns renewalFor needs, for a query over "loans" l joined to its "book_copies" c. */
+const RENEWAL_FACTS = `
+  EXISTS (
+    SELECT 1 FROM "reservations" w
+    WHERE w.library_id = l.library_id AND w.edition_id = c.edition_id AND w.status = 'WAITLISTED'
+  ) as "othersWaiting",
+  (
+    SELECT COALESCE(SUM(f.outstanding_amount), 0) FROM "fines" f
+    WHERE f.library_id = l.library_id AND f.reader_user_id = l.reader_user_id
+      AND f.status IN ('UNPAID', 'PARTIALLY_PAID')
+  ) as "unpaidFines"`;
+
+const isOut = (status: string) => status === LoanStatus.ACTIVE || status === LoanStatus.OVERDUE;
+
+const renewalFacts = (row: any): RenewalFacts => ({
+  dueAt: new Date(row.due_at),
+  overdue: row.status === LoanStatus.OVERDUE || new Date(row.due_at).getTime() < Date.now(),
+  renewalsUsed: row.extension_count,
+  othersWaiting: row.othersWaiting,
+  unpaidFines: parseFloat(row.unpaidFines),
+});
 
 /**
  * Checkouts, returns, renewals and loan lists.
@@ -162,7 +186,6 @@ export class LoansService {
       const dueAt = calendar.nextOpen(new Date(Date.now() + policy.loanPeriodDays * 24 * 60 * 60 * 1000));
       const policySnapshot = {
         loanPeriodDays: policy.loanPeriodDays,
-        extensionIncrementDays: policy.extensionIncrementDays,
         maxExtensions: policy.maxExtensions,
         dailyOverdueFineRate: policy.dailyOverdueFineRate,
         currencyCode: policy.currencyCode,
@@ -205,6 +228,12 @@ export class LoansService {
         );
       }
 
+      // The book has left the reader's want-to-read list: they have it now.
+      await manager.query(
+        `DELETE FROM "wishlist_items" WHERE "library_id" = $1 AND "user_id" = $2 AND "book_id" = $3`,
+        [libraryId, dto.readerUserId, copy.bookId],
+      );
+
       // 8. Notifications and Audit Logging
       if (this.notificationsService) {
         await this.notificationsService.createNotification(
@@ -214,7 +243,7 @@ export class LoansService {
             libraryId,
             eventType: 'LOAN_CHECKED_OUT',
             title: `Book Checked Out: ${copy.bookTitle}`,
-            body: `You checked out "${copy.bookTitle}" (${copy.barcode}). Due on ${dueAt.toLocaleDateString()}.`,
+            body: `You checked out "${copy.bookTitle}" (${copy.barcode}). Due on ${formatLibraryDate(dueAt, calendar.timeZone)}.`,
             dedupeKey: `notif-loan-${newLoan.loan_id}`,
             payload: { loanId: newLoan.loan_id, barcode: copy.barcode, dueAt: dueAt.toISOString() },
           },
@@ -320,7 +349,11 @@ export class LoansService {
         const updatedLoan = extractRow(
           await manager.query(
             `UPDATE "loans"
-             SET "status" = 'RETURNED', "returned_at" = NOW()
+             SET "status" = 'RETURNED', "returned_at" = NOW(),
+                 "in_reader_history" = COALESCE(
+                   (SELECT p."keep_history" FROM "reading_preferences" p WHERE p."user_id" = "loans"."reader_user_id"),
+                   TRUE
+                 )
              WHERE "loan_id" = $1
              RETURNING *`,
             [activeLoan.loan_id],
@@ -429,7 +462,7 @@ export class LoansService {
           await this.notificationsService.createNotification(
             organizationId,
             {
-              userId: closedLoan.readerUserId,
+              userId: closedLoan.readerUserId!,
               libraryId,
               eventType: 'LOAN_RETURNED',
               title: `Book Returned: ${closedLoan.bookTitle}`,
@@ -466,23 +499,22 @@ export class LoansService {
   }
 
   /**
-   * Extends an active loan according to library rules:
-   * Default increment 7 days, max 2 extensions.
-   * Prohibits extension if loan is overdue or if another reader has reserved this title on hold.
+   * Renews a loan for a full loan period from today. Readers follow the library's
+   * rules (see renewalFor); staff may renew any other reader's loan regardless of them.
    */
   async extendLoan(
     organizationId: string,
     libraryId: string,
     actorUserId: string,
     loanId: string,
-    restrictToReaderUserId?: string,
+    { asStaff = false }: { asStaff?: boolean } = {},
   ): Promise<LoanDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
     return tenantDs.transaction(async (manager) => {
       const policy = await this.policyService.getCirculationPolicyWithManager(manager, libraryId);
 
-      // 1. Lock Loan FOR UPDATE
+      // 1. Lock the loan
       const loanRows = await manager.query(
         `SELECT
           l.*,
@@ -496,13 +528,14 @@ export class LoansService {
             JOIN "book_authors" ba ON ba.author_id = a.author_id
             WHERE ba.book_id = b.book_id
             LIMIT 1
-          ) as "authorName"
+          ) as "authorName",
+          ${RENEWAL_FACTS}
          FROM "loans" l
          JOIN "book_copies" c ON c.copy_id = l.copy_id
          JOIN "book_editions" e ON e.edition_id = c.edition_id
          JOIN "books" b ON b.book_id = e.book_id
          WHERE l.library_id = $1 AND l.loan_id = $2
-         FOR UPDATE`,
+         FOR UPDATE OF l`,
         [libraryId, loanId],
       );
 
@@ -510,53 +543,32 @@ export class LoansService {
         throw new NotFoundException(`Loan '${loanId}' not found`);
       }
       const loan = loanRows[0];
+      const ownLoan = loan.reader_user_id === actorUserId;
 
-      if (restrictToReaderUserId && loan.reader_user_id !== restrictToReaderUserId) {
+      if (!asStaff && !ownLoan) {
         throw new ForbiddenException('Access denied: You can only extend your own loans');
       }
-
-      if (loan.status !== LoanStatus.ACTIVE) {
+      if (!isOut(loan.status)) {
         throw new BadRequestException(`Cannot extend loan: status is ${loan.status}`);
       }
 
-      // Check Overdue: Prohibit extending overdue loan
-      if (new Date(loan.due_at).getTime() < Date.now()) {
-        throw new BadRequestException(
-          'Cannot extend an overdue loan. Please return the book or settle overdue fees at the circulation desk.',
-        );
-      }
-
-      // Check Max Extensions
-      if (loan.extension_count >= policy.maxExtensions) {
-        throw new BadRequestException(
-          `Maximum allowed extensions (${policy.maxExtensions}) reached for this loan`,
-        );
-      }
-
-      // Check if title has waitlisted reservations from other readers
-      const waitlistRes = await manager.query(
-        `SELECT COUNT(*) as count FROM "reservations"
-         WHERE "library_id" = $1 AND "edition_id" = $2 AND "status" = 'WAITLISTED'`,
-        [libraryId, loan.editionId],
-      );
-      if (parseInt(waitlistRes[0]?.count || '0', 10) > 0) {
-        throw new ConflictException(
-          'Cannot extend loan: another reader is waiting in the reservation queue for this title',
-        );
-      }
-
-      // Compute new due date
-      const currentDue = new Date(loan.due_at).getTime();
       const calendar = await loadLibraryCalendar(manager, libraryId);
-      const newDueAt = calendar.nextOpen(
-        new Date(currentDue + policy.extensionIncrementDays * 24 * 60 * 60 * 1000),
-      );
+      const renewal = renewalFor(renewalFacts(loan), policy, calendar, new Date());
+      const overridden = asStaff && !ownLoan && !renewal.allowed;
+      if (!renewal.allowed && !overridden) {
+        throw new ConflictException(renewal.reason);
+      }
+      const newDueAt = new Date(renewal.dueAt);
+      if (newDueAt <= new Date(loan.due_at)) {
+        throw new BadRequestException('This loan is already due later than a renewal made today would be.');
+      }
 
       const updatedLoan = extractRow(
         await manager.query(
           `UPDATE "loans"
            SET "extension_count" = "extension_count" + 1,
-               "due_at" = $1
+               "due_at" = $1,
+               "status" = 'ACTIVE'
            WHERE "loan_id" = $2
            RETURNING *`,
           [newDueAt.toISOString(), loanId],
@@ -564,7 +576,7 @@ export class LoansService {
       );
 
       this.logger.log(
-        `Loan ${loanId} extended (+${policy.extensionIncrementDays}d). New due date: ${newDueAt.toISOString()}`,
+        `Loan ${loanId} renewed. New due date: ${newDueAt.toISOString()}`,
       );
 
       if (this.notificationsService) {
@@ -575,7 +587,7 @@ export class LoansService {
             libraryId,
             eventType: 'LOAN_EXTENDED',
             title: `Loan Extended: ${loan.bookTitle}`,
-            body: `Your loan for "${loan.bookTitle}" has been extended. New due date is ${newDueAt.toLocaleDateString()}.`,
+            body: `Your loan for "${loan.bookTitle}" has been extended. New due date is ${formatLibraryDate(newDueAt, calendar.timeZone)}.`,
             dedupeKey: `notif-loan-extend-${loan.loan_id}-${updatedLoan.extension_count}`,
             payload: {
               loanId: loan.loan_id,
@@ -599,6 +611,8 @@ export class LoansService {
             newValue: {
               newDueAt: newDueAt.toISOString(),
               extensionCount: updatedLoan.extension_count,
+              // Staff renewed it although the reader couldn't have.
+              ...(overridden ? { overrode: renewal.reason } : {}),
             },
           },
           manager,
@@ -694,7 +708,8 @@ export class LoansService {
           JOIN "book_authors" ba ON ba.author_id = a.author_id
           WHERE ba.book_id = b.book_id
           LIMIT 1
-        ) as "authorName"
+        ) as "authorName",
+        ${RENEWAL_FACTS}
       ${baseSql}
       ORDER BY (l.status IN ('ACTIVE', 'OVERDUE')) DESC, l.due_at ASC
       LIMIT $${pIdx} OFFSET $${pIdx + 1}
@@ -704,6 +719,13 @@ export class LoansService {
     const rows = await tenantDs.query(selectSql, params);
 
     const now = Date.now();
+    const anyOut = rows.some((r: any) => isOut(r.status));
+    const [policy, calendar] = anyOut
+      ? await Promise.all([
+          this.policyService.getCirculationPolicyWithManager(tenantDs.manager, libraryId),
+          loadLibraryCalendar(tenantDs, libraryId),
+        ])
+      : [];
     const items: LoanDto[] = rows.map((r: any) => ({
       loanId: r.loan_id,
       libraryId: r.library_id,
@@ -723,6 +745,8 @@ export class LoansService {
       readerName: r.readerName || undefined,
       isOverdue:
         r.status === LoanStatus.OVERDUE || (r.status === LoanStatus.ACTIVE && new Date(r.due_at).getTime() < now),
+      renewal:
+        policy && calendar && isOut(r.status) ? renewalFor(renewalFacts(r), policy, calendar, new Date(now)) : undefined,
     }));
 
     return { items, total };

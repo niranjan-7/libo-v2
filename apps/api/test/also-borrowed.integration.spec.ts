@@ -170,6 +170,7 @@ describe('Readers also borrowed', () => {
     expect(score(4, null)).toBe(4);
     expect(score(4, 1)).toBeCloseTo(3.2);
     expect(score(3, 5)).toBeCloseTo(3.6);
+    expect(score(3, null, 2)).toBe(4);
   });
 
   it('suggests books shared by at least 3 readers in the last year, best-rated first', async () => {

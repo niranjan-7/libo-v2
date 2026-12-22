@@ -24,6 +24,7 @@ import { LibraryCardModule } from './modules/library-card/library-card.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { ErrorEventsModule } from './modules/error-events/error-events.module';
 import { OpeningHoursModule } from './modules/opening-hours/opening-hours.module';
+import { ReadingModule } from './modules/reading/reading.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -59,6 +60,7 @@ import { AppController } from './app.controller';
     ReportsModule,
     ErrorEventsModule,
     OpeningHoursModule,
+    ReadingModule,
     HealthModule,
   ],
   controllers: [AppController],

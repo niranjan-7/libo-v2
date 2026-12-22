@@ -18,6 +18,8 @@ import { OrganizationsService } from '../src/modules/organizations/organizations
 import { CatalogService } from '../src/modules/catalog/catalog.service';
 import { CirculationServices, createCirculationServices } from './helpers/circulation';
 import { AuditService } from '../src/modules/audit/audit.service';
+import { ReadingService } from '../src/modules/reading/reading.service';
+import { WishlistService } from '../src/modules/reading/wishlist.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { WalletService } from '../src/modules/wallet/wallet.service';
 import { FinesService } from '../src/modules/fines/fines.service';
@@ -115,6 +117,8 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
       auditService,
       connectionService,
       circulationService.reminders,
+      new WishlistService(connectionService, notificationsService),
+      new ReadingService(connectionService),
     );
 
     // Setup Staff & Reader Users

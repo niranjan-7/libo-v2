@@ -36,6 +36,14 @@ export class CatalogQueryDto {
   @IsString()
   sort?: 'relevance' | 'title' | 'year';
 
+  /** Only books whose first copy reached this library in the last N days. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  addedWithinDays?: number;
+
   @IsOptional()
   @Type(() => Number)
   @IsInt()

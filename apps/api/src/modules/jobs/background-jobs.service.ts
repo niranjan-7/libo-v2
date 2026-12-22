@@ -7,6 +7,8 @@ import { FinesService } from '../fines/fines.service';
 import { ReservationsService } from '../circulation/reservations.service';
 import { LoanRemindersService } from '../circulation/loan-reminders.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ReadingService } from '../reading/reading.service';
+import { WishlistService } from '../reading/wishlist.service';
 import { AuditService } from '../audit/audit.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { JobRunResultDto, NotificationChannel } from '@library/contracts';
@@ -17,6 +19,8 @@ export type JobName =
   | 'OVERDUE_FINE_SWEEP'
   | 'HOLD_EXPIRY_SWEEP'
   | 'DUE_DATE_REMINDER_SWEEP'
+  | 'WISHLIST_ALERT_SWEEP'
+  | 'LOAN_PRIVACY_SWEEP'
   | 'NOTIFICATION_DELIVERY_SWEEP';
 
 /**
@@ -40,6 +44,8 @@ export class BackgroundJobsService {
     private readonly auditService: AuditService,
     private readonly tenantConnectionService: TenantConnectionService,
     private readonly loanRemindersService: LoanRemindersService,
+    private readonly wishlistService: WishlistService,
+    private readonly readingService: ReadingService,
   ) {}
 
   /** Lock key inside the tenant database (one database per organization). */
@@ -182,6 +188,26 @@ export class BackgroundJobsService {
         }
         return { ...result };
       }),
+    );
+  }
+
+  /** Removes the borrower from old, settled loans their reader didn't choose to keep. */
+  async runLoanPrivacySweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'LOAN_PRIVACY_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({
+        ...(await this.readingService.forgetOldBorrowers(organizationId, libraryId)),
+      })),
+    );
+  }
+
+  /** Tells readers about want-to-read books that are back on the shelf; quiet outside 9:00-21:00 library time. */
+  async runWishlistAlertSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'WISHLIST_ALERT_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({
+        ...(await this.wishlistService.sendBackOnShelfAlerts(organizationId, libraryId)),
+      })),
     );
   }
 

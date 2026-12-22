@@ -6,8 +6,9 @@ import { UpdateCirculationPolicyDto } from './dto/circulation.dto';
 
 export const DEFAULT_POLICY: CirculationPolicyDto = {
   loanPeriodDays: 21,
-  extensionIncrementDays: 7,
   maxExtensions: 2,
+  blockRenewalWhenWaiting: true,
+  renewalFineLimit: 100,
   maxActiveLoans: 5,
   maxPendingReservations: 3,
   pickupWindowHours: 72,
@@ -54,8 +55,9 @@ export class CirculationPolicyService {
     const val = typeof rows[0].value === 'string' ? JSON.parse(rows[0].value) : rows[0].value;
     return {
       loanPeriodDays: val.loanPeriodDays ?? DEFAULT_POLICY.loanPeriodDays,
-      extensionIncrementDays: val.extensionIncrementDays ?? DEFAULT_POLICY.extensionIncrementDays,
       maxExtensions: val.maxExtensions ?? DEFAULT_POLICY.maxExtensions,
+      blockRenewalWhenWaiting: val.blockRenewalWhenWaiting ?? DEFAULT_POLICY.blockRenewalWhenWaiting,
+      renewalFineLimit: val.renewalFineLimit ?? DEFAULT_POLICY.renewalFineLimit,
       maxActiveLoans: val.maxActiveLoans ?? DEFAULT_POLICY.maxActiveLoans,
       maxPendingReservations: val.maxPendingReservations ?? DEFAULT_POLICY.maxPendingReservations,
       pickupWindowHours: val.pickupWindowHours ?? DEFAULT_POLICY.pickupWindowHours,
@@ -79,8 +81,9 @@ export class CirculationPolicyService {
       const current = await this.getCirculationPolicyWithManager(manager, libraryId);
       const merged: CirculationPolicyDto = {
         loanPeriodDays: dto.loanPeriodDays ?? current.loanPeriodDays,
-        extensionIncrementDays: dto.extensionIncrementDays ?? current.extensionIncrementDays,
         maxExtensions: dto.maxExtensions ?? current.maxExtensions,
+        blockRenewalWhenWaiting: dto.blockRenewalWhenWaiting ?? current.blockRenewalWhenWaiting,
+        renewalFineLimit: dto.renewalFineLimit ?? current.renewalFineLimit,
         maxActiveLoans: dto.maxActiveLoans ?? current.maxActiveLoans,
         maxPendingReservations: dto.maxPendingReservations ?? current.maxPendingReservations,
         pickupWindowHours: dto.pickupWindowHours ?? current.pickupWindowHours,

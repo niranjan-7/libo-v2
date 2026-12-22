@@ -150,7 +150,7 @@ export class CirculationController {
   }
 
   /**
-   * Extend an active loan
+   * Renew a loan for a full loan period from today
    */
   @Post('loans/:loanId/extend')
   async extendLoan(
@@ -165,7 +165,7 @@ export class CirculationController {
       libraryId,
       user.userId,
       loanId,
-      access.isStaff ? undefined : user.userId,
+      { asStaff: access.isStaff },
     );
   }
 

@@ -74,14 +74,14 @@ describe('Opening hours over HTTP', () => {
     const after = await checkout(fx.readerA);
     expect(localDay(0, new Date(after.dueAt).getTime())).toBe(localDay(1, due));
 
-    // The renewal adds 7 days, landing on a closed day.
-    await put(fx.owner, [closed(holiday), closed(localDay(8, due))]).expect(200);
+    // Renewed tomorrow's loan today: a full loan period from now lands on the same holiday.
+    await tenantDs.query(`UPDATE "loans" SET "due_at" = NOW() + INTERVAL '1 day' WHERE "loan_id" = $1`, [before.loanId]);
     await fx
       .api()
       .post(fx.libPath(fx.orgId, fx.lib1, `/circulation/loans/${before.loanId}/extend`))
       .set(fx.auth(fx.owner))
       .expect((r) => expect([200, 201]).toContain(r.status));
-    expect(await dueOf(before.loanId)).toBe(due + 9 * DAY_MS);
+    expect(localDay(0, await dueOf(before.loanId))).toBe(localDay(1, due));
   });
 
   it('charges no overdue fine for closed days', async () => {

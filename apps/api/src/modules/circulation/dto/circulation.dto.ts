@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsString,
   IsNotEmpty,
   IsUUID,
@@ -61,16 +62,20 @@ export class UpdateCirculationPolicyDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(30)
-  extensionIncrementDays?: number;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
   @Min(0)
   @Max(10)
   maxExtensions?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  blockRenewalWhenWaiting?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(1_000_000)
+  renewalFineLimit?: number;
 
   @IsOptional()
   @Type(() => Number)

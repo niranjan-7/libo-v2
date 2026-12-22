@@ -242,7 +242,14 @@ describe('Circulation Engine Integration Tests', () => {
   describe('2. Loan Extensions & Overdue Rules', () => {
     let targetLoanId: string;
 
-    it('should extend an active loan by 7 days increment', async () => {
+    /** A renewal counts from today, so it only helps once the due date is close. */
+    const dueInDays = async (loanId: string, days: number) =>
+      (await connectionService.getTenantConnection(testOrgId)).query(
+        `UPDATE "loans" SET due_at = NOW() + make_interval(days => $1) WHERE loan_id = $2`,
+        [days, loanId],
+      );
+
+    it('should renew an active loan for a full loan period from today', async () => {
       const activeLoans = await circulationService.loans.getLoans(testOrgId, libraryId, {
         readerUserId: reader1UserId,
         status: LoanStatus.ACTIVE,
@@ -250,23 +257,30 @@ describe('Circulation Engine Integration Tests', () => {
       const loan = activeLoans.items[0];
       targetLoanId = loan.loanId;
 
-      const initialDue = new Date(loan.dueAt).getTime();
+      // Straight after checkout a renewal would gain nothing, so it isn't used up.
+      expect(loan.renewal?.allowed).toBe(false);
+      await expect(
+        circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId),
+      ).rejects.toThrow("wouldn't give you more time");
+
+      await dueInDays(targetLoanId, 2);
       const extended = await circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId);
 
       expect(extended.extensionCount).toBe(1);
       const extendedDue = new Date(extended.dueAt).getTime();
-      const diffDays = Math.round((extendedDue - initialDue) / (1000 * 60 * 60 * 24));
-      expect(diffDays).toBe(7); // default extension increment 7 days
+      const diffDays = Math.round((extendedDue - Date.now()) / (1000 * 60 * 60 * 24));
+      expect(diffDays).toBe(21); // default loan period
     });
 
     it('should allow second extension up to max extensions limit (2)', async () => {
+      await dueInDays(targetLoanId, 2);
       const extended = await circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId);
       expect(extended.extensionCount).toBe(2);
 
-      // Third extension attempt must throw BadRequestException (max 2 extensions exceeded)
+      await dueInDays(targetLoanId, 2);
       await expect(
         circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, targetLoanId),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow("used all 2 renewals");
     });
 
     it('should prohibit extending an overdue loan', async () => {
@@ -285,7 +299,7 @@ describe('Circulation Engine Integration Tests', () => {
 
       await expect(
         circulationService.loans.extendLoan(testOrgId, libraryId, reader1UserId, loan.loanId),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow('This loan is overdue');
     });
 
     it('should keep counting and listing a loan after the daily sweep marks it OVERDUE', async () => {
@@ -598,7 +612,7 @@ describe('Circulation Engine Integration Tests', () => {
         staffUserId,
         {
           loanPeriodDays: 28,
-          extensionIncrementDays: 14,
+          renewalFineLimit: 50,
           maxExtensions: 3,
           maxActiveLoans: 8,
           currencyCode: 'INR',
@@ -607,7 +621,7 @@ describe('Circulation Engine Integration Tests', () => {
       );
 
       expect(updatedPolicy.loanPeriodDays).toBe(28);
-      expect(updatedPolicy.extensionIncrementDays).toBe(14);
+      expect(updatedPolicy.renewalFineLimit).toBe(50);
       expect(updatedPolicy.maxExtensions).toBe(3);
       expect(updatedPolicy.maxActiveLoans).toBe(8);
       expect(updatedPolicy.dailyOverdueFineRate).toBe(25.0);
