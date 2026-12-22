@@ -1,4 +1,7 @@
 /** Changing a password, and replacing a forgotten one through an emailed link. */
+import { execFile } from 'child_process';
+import * as path from 'path';
+import { promisify } from 'util';
 import { DataSource } from 'typeorm';
 import { createHttpFixture, HttpFixture, TestUser } from './helpers/http-fixture';
 import { totpCode, totpStep } from '../src/common/auth/totp';
@@ -184,6 +187,25 @@ describe('Passwords over HTTP', () => {
       await forgot(user.email);
       await fx.api().post('/api/v1/account/delete').set(fx.auth(user)).send({ password: PASSWORD }).expect(204);
       expect(await control.query(`SELECT 1 FROM "password_resets" WHERE "user_id" = $1`, [user.userId])).toEqual([]);
+    });
+
+    it("can be replaced by the server's operator without email", async () => {
+      const user = await fx.register('operator');
+      const [code] = await turnOnTwoFactor(user);
+      const command = (email: string) =>
+        promisify(execFile)(process.execPath, ['-r', 'ts-node/register/transpile-only', 'src/database/cli/reset-password.ts', email], {
+          cwd: path.resolve(__dirname, '..'),
+          env: { ...process.env, CORS_ORIGIN: 'https://library.example' },
+        });
+      await expect(command('nobody@access-test.local')).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('No active account') });
+      const { stdout } = await command(user.email.toUpperCase());
+      const token = stdout.match(/https:\/\/library\.example\/reset-password#([\w-]+)\n/)![1];
+      await me(user.token).expect(200); // nothing changes until the link is used
+      await post('/password/reset', { token, password: NEW }).expect(204);
+      await post('/password/reset', { token, password: NEW }).expect(400);
+      await me(user.token).expect(401);
+      const { body } = await logIn(user, NEW).expect(200);
+      await post('/login/code', { challenge: body.challenge, code }).expect(200);
     });
 
     // Last: it uses up this address's requests.

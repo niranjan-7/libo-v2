@@ -1,16 +1,13 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomBytes } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
+import { hashLinkToken, LINK_MINUTES, newPasswordLink } from '../../common/auth/password-link';
 import { closeAllSessions, closeOtherSessions } from '../../common/auth/sessions';
 import { EmailService } from '../email/email.service';
 
-const LINK_MINUTES = 60;
 /** However many computers ask, one mailbox gets no more than this many working links at a time. */
 const MAX_OPEN_LINKS = 3;
-
-const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 export const hashPassword = (password: string): Promise<string> => bcrypt.hash(password, 10);
 
@@ -40,7 +37,7 @@ export class PasswordService {
 
   /** Emails a link if the address has an account. Which it was is only for the server to know. */
   async sendLink(email: string): Promise<void> {
-    const token = randomBytes(32).toString('base64url');
+    const { href, tokenHash } = newPasswordLink(this.config.get<string>('CORS_ORIGIN'));
     await this.controlPlane.query(`DELETE FROM "password_resets" WHERE "expires_at" < NOW()`);
     const rows = await this.controlPlane.query(
       `INSERT INTO "password_resets" ("token_hash", "user_id", "expires_at")
@@ -48,25 +45,23 @@ export class PasswordService {
        WHERE u."email" = $2 AND u."status" = 'ACTIVE'
          AND (SELECT COUNT(*) FROM "password_resets" r WHERE r."user_id" = u."user_id") < $4
        RETURNING "user_id"`,
-      [hashToken(token), email, LINK_MINUTES, MAX_OPEN_LINKS],
+      [tokenHash, email, LINK_MINUTES, MAX_OPEN_LINKS],
     );
     if (rows.length === 0) return;
     try {
-      // After the #, so the token never reaches a server's or proxy's log when the link is opened.
-      const link = new URL(`/reset-password#${token}`, this.config.get<string>('CORS_ORIGIN', 'http://localhost:5173'));
       await this.email.send({
         to: [email],
         subject: 'Choose a new password',
         text: [
           'Someone asked to replace the password of your Library Platform account. If it was you, open this link to choose a new one:',
-          link.href,
+          href,
           'The link works once, for an hour. All your devices will be signed out.',
           "If it wasn't you, ignore this email. Your password stays as it is.",
         ].join('\n\n'),
       });
     } catch (err) {
       // A link nobody received must not count towards the limit.
-      await this.controlPlane.query(`DELETE FROM "password_resets" WHERE "token_hash" = $1`, [hashToken(token)]);
+      await this.controlPlane.query(`DELETE FROM "password_resets" WHERE "token_hash" = $1`, [tokenHash]);
       this.logger.error(`The password link for account ${rows[0].user_id} couldn't be sent: ${(err as Error).message}`);
     }
   }
@@ -80,7 +75,7 @@ export class PasswordService {
         `DELETE FROM "password_resets" r USING "users" u
          WHERE r."token_hash" = $1 AND r."expires_at" > NOW() AND u."user_id" = r."user_id" AND u."status" = 'ACTIVE'
          RETURNING r."user_id"`,
-        [hashToken(token)],
+        [hashLinkToken(token)],
       );
       if (!link) throw new BadRequestException('This link has expired or was already used. Ask for a new one.');
       await this.store(manager, link.user_id, hash);
