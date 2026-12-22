@@ -17,6 +17,7 @@ import {
   CopyStatus,
   CopyCondition,
 } from '@library/contracts';
+import { audienceSql } from './book-audience';
 import { CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/catalog.dto';
 
 @Injectable()
@@ -184,7 +185,7 @@ export class CatalogService {
 
     // 1. Fetch Book
     const bookRows = await tenantDs.query(
-      `SELECT * FROM "books" WHERE book_id = $1`,
+      `SELECT b.*, COALESCE(${audienceSql('b')} = 'CHILDREN', FALSE) AS "for_children" FROM "books" b WHERE book_id = $1`,
       [bookId],
     );
     if (bookRows.length === 0) {
@@ -323,6 +324,8 @@ export class CatalogService {
       averageRating: 4.5,
       reviewCount: 14,
       createdAt: new Date(book.created_at).toISOString(),
+      audience: book.audience,
+      forChildren: book.for_children,
     };
   }
 

@@ -4,8 +4,13 @@ import { formatLibraryDate } from '../../common/library-date';
 
 type Queryable = { query: (sql: string, params?: unknown[]) => Promise<any> };
 
-export interface ReaderPolicy extends CirculationPolicyDto {
+export interface PlanPolicy extends CirculationPolicyDto {
   plan: MemberPlanDto | null;
+}
+
+export interface ReaderPolicy extends PlanPolicy {
+  /** A parent's rule for a child's card */
+  childrenOnly: boolean;
 }
 
 /** The library's rules with the limits of the reader's membership plan, if they have one. */
@@ -14,7 +19,7 @@ export async function withMemberPlan(
   policy: CirculationPolicyDto,
   libraryId: string,
   readerUserId: string,
-): Promise<ReaderPolicy> {
+): Promise<PlanPolicy> {
   const [row] = await db.query(
     `SELECT p.*, m."plan_expires_at", COALESCE(m."plan_expires_at" < NOW(), FALSE) AS "ended"
      FROM "library_memberships" m JOIN "membership_plans" p ON p."plan_id" = m."plan_id"
@@ -46,12 +51,12 @@ export async function planLoanDays(db: Queryable, libraryId: string, readerUserI
   return new Map(rows.map((r: any) => [r.user_id, r.loan_days]));
 }
 
-export function planEndedMessage({ plan }: ReaderPolicy, timeZone: string): string | null {
+export function planEndedMessage({ plan }: PlanPolicy, timeZone: string): string | null {
   if (!plan?.ended) return null;
   return `The "${plan.name}" membership ended on ${formatLibraryDate(new Date(plan.expiresAt!), timeZone)}. Renew it to borrow or place holds.`;
 }
 
-export async function requireCurrentPlan(db: Queryable, policy: ReaderPolicy, libraryId: string): Promise<void> {
+export async function requireCurrentPlan(db: Queryable, policy: PlanPolicy, libraryId: string): Promise<void> {
   if (!policy.plan?.ended) return;
   const [library] = await db.query(`SELECT "timezone" FROM "libraries" WHERE "library_id" = $1`, [libraryId]);
   throw new BadRequestException(planEndedMessage(policy, library.timezone));

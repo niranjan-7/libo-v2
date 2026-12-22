@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { AccountDeletionDto, OrgRole } from '@library/contracts';
 import { Db } from '../../common/auth/sessions';
 import { releaseCopy } from '../circulation/release-copy';
+import { linkHolds } from '../family/family-rules';
 import { TenantDatabaseRegistryService } from '../control-plane/tenant-database-registry.service';
 import { CsvValue, toCsv } from '../reports/csv';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -38,7 +39,7 @@ export class AccountService {
 
   async export(userId: string): Promise<PersonalData> {
     const [account] = await this.controlPlane.query(
-      `SELECT "email", "display_name" AS "name", "created_at" AS "registered",
+      `SELECT CASE WHEN "email" NOT LIKE '%.invalid' THEN "email" END AS "email", "display_name" AS "name", "created_at" AS "registered",
               EXISTS (SELECT 1 FROM "user_two_factor" t WHERE t."user_id" = u."user_id" AND t."enabled_at" IS NOT NULL) AS "twoStepSignIn"
        FROM "users" u WHERE "user_id" = $1`,
       [userId],
@@ -88,7 +89,7 @@ export class AccountService {
    * Organizations first, the account last: if one can't be reached halfway, the person can
    * still sign in and finish. Running it again over the finished ones does nothing.
    */
-  async delete(userId: string): Promise<void> {
+  async delete(userId: string, deletedBy = userId): Promise<void> {
     const { blockers } = await this.deletionCheck(userId);
     if (blockers.length > 0) throw new ConflictException(blockers);
     const [{ email }] = await this.controlPlane.query(`SELECT "email" FROM "users" WHERE "user_id" = $1`, [userId]);
@@ -140,7 +141,7 @@ export class AccountService {
         [userId, DELETED_NAME],
       );
     });
-    this.logger.log(`Account ${userId} deleted by its owner`);
+    this.logger.log(`Account ${userId} deleted by ${deletedBy === userId ? 'its owner' : `their parent, ${deletedBy}`}`);
   }
 
   private async check(db: Db, place: string, userId: string): Promise<AccountDeletionDto> {
@@ -150,6 +151,9 @@ export class AccountService {
                WHERE "reader_user_id" = $1 AND "status" IN ('UNPAID', 'PARTIALLY_PAID')) AS "owed",
               (SELECT COUNT(*)::int FROM "reservations"
                WHERE "reader_user_id" = $1 AND "status" IN ('WAITLISTED', 'ALLOCATED', 'READY_FOR_PICKUP')) AS "holds",
+              (SELECT string_agg(p."display_name", ', ' ORDER BY p."display_name") FROM "family_links" f
+               JOIN "reader_profiles" p ON p."user_id" = f."child_user_id"
+               WHERE f."guardian_user_id" = $1 AND NOT f."own_sign_in" AND ${linkHolds('f')}) AS "children",
               (SELECT string_agg("currency_code" || ' ' || "balance_cache", ', ') FROM "wallets" WHERE "user_id" = $1 AND "balance_cache" > 0) AS "wallet"`,
       [userId],
     );
@@ -157,6 +161,7 @@ export class AccountService {
       blockers: [
         ...(row.loans > 0 ? [`${place}: ${plural(row.loans, 'book')} still to return.`] : []),
         ...(row.owed > 0 ? [`${place}: ${row.owed.toFixed(2)} in fines still to pay.`] : []),
+        ...(row.children ? [`${place}: you look after the card of ${row.children}. Delete it under Family first, or ask the library to give them their own sign-in.`] : []),
       ],
       warnings: [
         ...(row.holds > 0 ? [`${place}: ${plural(row.holds, 'hold')} will be cancelled.`] : []),

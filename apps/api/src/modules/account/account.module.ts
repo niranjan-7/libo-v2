@@ -9,5 +9,6 @@ import { AccountService } from './account.service';
   imports: [AuthModule, ControlPlaneModule, TenantConnectionModule],
   providers: [AccountService],
   controllers: [AccountController],
+  exports: [AccountService],
 })
 export class AccountModule {}

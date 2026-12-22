@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Param,
   Query,
@@ -30,9 +31,11 @@ import {
 import { CatalogService } from './catalog.service';
 import { CatalogImportService } from './catalog-import.service';
 import { AlsoBorrowedService } from './also-borrowed.service';
+import { BookAudienceService } from './book-audience.service';
 import { CopyBatchService } from './copy-batch.service';
 import { isDemoSeedEnabled } from '../../config/env.validation';
 import {
+  BookAudienceDto,
   BookLookupDto,
   CatalogImportDto,
   CatalogQueryDto,
@@ -55,6 +58,7 @@ export class CatalogController {
     private readonly catalogImportService: CatalogImportService,
     private readonly alsoBorrowedService: AlsoBorrowedService,
     private readonly copyBatchService: CopyBatchService,
+    private readonly bookAudienceService: BookAudienceService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -117,6 +121,19 @@ export class CatalogController {
     @Param('libraryId') libraryId: string,
     @Param('bookId') bookId: string,
   ): Promise<BookWorkDto> {
+    return this.catalogService.getBookDetails(orgId, libraryId, bookId);
+  }
+
+  @Put('catalog/:bookId/audience')
+  @RequireLibraryStaff('CATALOG')
+  async setAudience(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @Param('bookId', new ParseUUIDPipe()) bookId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: BookAudienceDto,
+  ): Promise<BookWorkDto> {
+    await this.bookAudienceService.set(orgId, libraryId, user.userId, bookId, dto.audience);
     return this.catalogService.getBookDetails(orgId, libraryId, bookId);
   }
 

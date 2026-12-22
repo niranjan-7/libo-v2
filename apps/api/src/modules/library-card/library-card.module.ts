@@ -21,5 +21,6 @@ import { LibraryCardController } from './library-card.controller';
   ],
   providers: [LibraryCardService],
   controllers: [LibraryCardController],
+  exports: [LibraryCardService],
 })
 export class LibraryCardModule {}

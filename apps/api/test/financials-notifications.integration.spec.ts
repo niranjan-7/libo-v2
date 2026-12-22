@@ -123,6 +123,7 @@ describe('Financial Ledger, Fines, Notifications & Background Processing Integra
       undefined as any, // scheduled reports: not used here
       undefined as any, // notices: not used here
       undefined as any, // plans: not used here
+      undefined as any, // events: not used here
     );
 
     // Setup Staff & Reader Users

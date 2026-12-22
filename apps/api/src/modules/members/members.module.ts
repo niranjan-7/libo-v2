@@ -11,5 +11,6 @@ import { MembersService } from './members.service';
   imports: [TypeOrmModule.forFeature([OrgMembershipEntity]), TenantConnectionModule, AuditModule, EmailModule],
   controllers: [MembersController, FirstSignInController],
   providers: [MembersService],
+  exports: [MembersService],
 })
 export class MembersModule {}

@@ -29,6 +29,7 @@ export interface SweepSummary {
  *   day, from 9:00 library time.
  * - Notices: hourly; each is put in members' notifications once, on its first day.
  * - Membership plans: hourly; one warning a week before a plan ends.
+ * - Event reminders: hourly; one a day before each event, between 9:00 and 21:00 library time.
  * - Loan privacy: daily; old, settled loans lose their borrower.
  * - Notification delivery retries: every 5 minutes.
  */
@@ -82,6 +83,11 @@ export class JobsSchedulerService {
     if (this.enabled) await this.sweepAllLibraries('PLAN_ENDING_SWEEP');
   }
 
+  @Cron('50 * * * *', { name: 'event-reminder-sweep' })
+  async scheduledEventReminders(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('EVENT_REMINDER_SWEEP');
+  }
+
   @Cron('25 * * * *', { name: 'saved-search-sweep' })
   async scheduledSavedSearches(): Promise<void> {
     if (this.enabled) await this.sweepAllLibraries('SAVED_SEARCH_SWEEP');
@@ -123,6 +129,7 @@ export class JobsSchedulerService {
           if (jobName === 'DUE_DATE_REMINDER_SWEEP') return this.jobs.runDueDateReminderSweep(orgId, libraryId);
           if (jobName === 'WISHLIST_ALERT_SWEEP') return this.jobs.runWishlistAlertSweep(orgId, libraryId);
           if (jobName === 'PLAN_ENDING_SWEEP') return this.jobs.runPlanEndingSweep(orgId, libraryId);
+          if (jobName === 'EVENT_REMINDER_SWEEP') return this.jobs.runEventReminderSweep(orgId, libraryId);
           if (jobName === 'NOTICE_SWEEP') return this.jobs.runNoticeSweep(orgId, libraryId);
           if (jobName === 'LOAN_PRIVACY_SWEEP') return this.jobs.runLoanPrivacySweep(orgId, libraryId);
           if (jobName === 'SAVED_SEARCH_SWEEP') return this.jobs.runSavedSearchSweep(orgId, libraryId);

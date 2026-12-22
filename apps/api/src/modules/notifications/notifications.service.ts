@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
+import { managingGuardian } from '../family/family-rules';
 import {
   NotificationDto,
   NotificationChannel,
@@ -40,6 +41,7 @@ export class NotificationsService {
 
   /**
    * Idempotently creates an in-app and simulated email notification with dedupeKey.
+   * News about a child without a sign-in goes to the parent who looks after the card.
    */
   async createNotification(
     organizationId: string,
@@ -59,6 +61,7 @@ export class NotificationsService {
         notificationRow = existing[0];
         this.logger.debug(`Notification with dedupeKey '${dto.dedupeKey}' already exists. Idempotent skip.`);
       } else {
+        const guardian = await managingGuardian(em, dto.userId);
         // Insert new notification
         const [inserted] = await em.query(
           `INSERT INTO "notifications" (
@@ -66,12 +69,12 @@ export class NotificationsService {
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
           RETURNING *`,
           [
-            dto.userId,
+            guardian?.guardianId ?? dto.userId,
             dto.libraryId || null,
             dto.eventType,
-            dto.title,
+            guardian ? `${guardian.childName}: ${dto.title}` : dto.title,
             dto.body,
-            JSON.stringify(dto.payload || {}),
+            JSON.stringify({ ...dto.payload, ...(guardian && { childUserId: dto.userId }) }),
             dto.dedupeKey,
           ],
         );

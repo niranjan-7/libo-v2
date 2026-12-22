@@ -1,7 +1,7 @@
 /**
  * Contract check between the web app's API client and the API's routes.
  *
- * Every request the web client makes (apps/web/src/api/client.ts) must match a
+ * Every request the web client makes (apps/web/src/api/*.ts) must match a
  * route a controller actually serves, with the same HTTP method. The wallet
  * screen called /wallet/my-wallet while the API served /wallets/me, and nothing
  * noticed because the page swallowed the 404s. This test would have.
@@ -61,7 +61,7 @@ function apiRoutes(): Route[] {
 }
 
 function clientCalls(): Array<{ method: string; url: string; raw: string }> {
-  const source = fs.readFileSync(path.resolve(__dirname, '../../web/src/api/client.ts'), 'utf8');
+  const source = ['client.ts', 'community.ts'].map((f) => fs.readFileSync(path.resolve(__dirname, '../../web/src/api', f), 'utf8')).join('\n');
   const calls: Array<{ method: string; url: string; raw: string }> = [];
   const re = /(?:request|downloadFile)(?:<[^>]*>)?\(\s*`([^`]+)`(?:\s*,\s*\{[^}]*?method:\s*'([A-Z]+)')?/gs;
   let m: RegExpExecArray | null;
