@@ -16,7 +16,9 @@ describe('library navigation', () => {
       'want-to-read',
       'reading',
       'suggestions',
+      'events',
       'community',
+      'family',
       'card',
       'lost-found',
       'feedback',
@@ -57,6 +59,13 @@ describe('library navigation', () => {
 });
 
 describe('notificationTarget', () => {
+  it('opens a child’s news under Family, and events and challenges where they are', () => {
+    expect(notificationTarget(note('LOAN_OVERDUE_REMINDER', { payload: { childUserId: 'c' } }), 'lib')).toBe('/l/lib/family');
+    expect(notificationTarget(note('LOAN_OVERDUE_REMINDER'), 'lib')).toBe('/l/lib/my-loans');
+    expect(notificationTarget(note('EVENT_PLACE_FREE'), 'lib')).toBe('/l/lib/events');
+    expect(notificationTarget(note('CHALLENGE_COMPLETED'), 'lib')).toBe('/l/lib/community?tab=challenges');
+  });
+
   it('opens the access-request queue with the request highlighted', () => {
     expect(
       notificationTarget(note('READER_ACCESS_REQUEST_PENDING', { libraryId: 'lib', payload: { requestId: 'r9' } })),

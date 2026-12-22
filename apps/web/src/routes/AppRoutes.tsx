@@ -35,6 +35,8 @@ import {
   SuggestionsPage,
   TodayPage,
   NoticesPage,
+  EventsPage,
+  FamilyPage,
   LostFoundPage,
   FeedbackPage,
   TransfersPage,
@@ -144,6 +146,8 @@ export const AppRoutes: React.FC = () => (
         <Route path="card" element={<LibraryCardPage />} />
         <Route path="suggestions" element={<SuggestionsPage />} />
         <Route path="today" element={<RequireSection section="today"><TodayPage /></RequireSection>} />
+        <Route path="events" element={<RequireSection section="events"><EventsPage /></RequireSection>} />
+        <Route path="family" element={<RequireSection section="family"><FamilyPage /></RequireSection>} />
         <Route path="lost-found" element={<RequireSection section="lost-found"><LostFoundPage /></RequireSection>} />
         <Route path="feedback" element={<RequireSection section="feedback"><FeedbackPage /></RequireSection>} />
         <Route path="notices" element={<RequireSection section="notices"><NoticesPage /></RequireSection>} />

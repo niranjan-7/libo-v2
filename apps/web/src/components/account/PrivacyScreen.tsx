@@ -10,6 +10,7 @@ const SECTIONS: { title: string; text: string[] }[] = [
       'Your name, your email address, and a scrambled form of your password that nobody can read back.',
       'Your library memberships and card numbers, and what you borrow, reserve, owe and pay.',
       'What you add yourself: want-to-read lists, reading goals, saved searches, reviews, comments, collections and book suggestions.',
+      'The events you signed up for and whether you came, and the reading challenges you finished.',
       'The messages we sent you, and which devices you are signed in on (the browser and system, and when you last used it).',
       'A log of actions such as checkouts and changed settings, so mistakes can be traced.',
     ],
@@ -26,8 +27,17 @@ const SECTIONS: { title: string; text: string[] }[] = [
     text: [
       'Staff of your library see your name, email address, card number, loans, holds and fines. They do not see your reading page, goals or want-to-read list.',
       'Other readers see your name on the reviews, comments and public collections you publish.',
+      'Nobody can look up what you read. If you choose to have a public profile, readers of your library see your name, your reviews and badges, and the books you read if you show them. Making it private again hides all of it at once.',
       'Each organization has its own separate database, so other organizations see nothing.',
       "When someone looks up a book's details, only its ISBN, title and author go to Open Library. Emails are sent through your library's email provider.",
+    ],
+  },
+  {
+    title: 'Children',
+    text: [
+      "A parent or guardian agrees on the child's behalf before a card goes under their account. They then see the child's loans, holds and fines, and set limits.",
+      'Of the date of birth we keep only the day the child turns 18. From that day the parent sees nothing any more.',
+      "A child's card has no public profile, and the name is never on a leaderboard. The parent can download or delete what we hold about the child under Family.",
     ],
   },
   {

@@ -61,6 +61,10 @@ export const formatDate = (value: DateInput, timeZone?: string) =>
 export const formatShortDate = (value: DateInput, timeZone?: string) =>
   format(value, { day: 'numeric', month: 'short' }, timeZone);
 
+/** "Fri, 12 Mar" */
+export const formatDay = (value: DateInput, timeZone?: string) =>
+  format(value, { weekday: 'short', day: 'numeric', month: 'short' }, timeZone);
+
 /** "March 2026" */
 export const formatMonth = (value: DateInput, timeZone?: string) =>
   format(value, { month: 'long', year: 'numeric' }, timeZone);

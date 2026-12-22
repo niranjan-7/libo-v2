@@ -88,3 +88,18 @@ This document provides transparent disclosure of current system boundaries, appr
 - **Limitation:** Plans don't renew by themselves.
 - **Limitation:** Nobody can answer an anonymous message, because the library doesn't store who sent it.
 - **Limitation:** Staff notes about a reader are personal data, so they are part of the file the reader can download.
+
+---
+
+## 11. Events, Challenges, Profiles and Families
+
+- **Behavior:** Each session of a repeating event is planned when the event is made, 52 at most. Sessions on days the library is closed are left out. A longer run needs a new event.
+- **Behavior:** Lowering the number of places never takes a place away from someone who has one.
+- **Behavior:** Challenges count books returned to that library while the reader keeps a reading history, each title once. Turning the history off or clearing it takes those books out of the count; a badge already earned stays.
+- **Behavior:** Of a public profile, others see the name, reviews and badges, and books read only if the reader shows them. Only members of the same library can see it. Followers can't be removed one by one: making the profile private hides everything from all of them.
+- **Behavior:** A child's card made by a parent has no email address or sign-in. Messages about it go to the parent, whose own message settings apply to due-date reminders.
+- **Behavior:** A parent's limits hold at the desk and the kiosk, and staff can't override them. "Children's books only" goes by what staff chose on the book's page, or else by category names such as "Children" or "Juvenile fiction". A book with neither counts as not for children.
+- **Behavior:** The parent's access ends the day the child turns 18. Someone who had no sign-in of their own gets one at the desk.
+- **Limitation:** A parent's consent is a declaration. Nobody checks who the parent is or whether the date of birth is right. India's Digital Personal Data Protection Act asks for consent that can be verified, so a library should decide how it does that, for example by adding children only at the desk.
+- **Limitation:** A child has one parent account. A second parent can't see the card.
+- **Limitation:** A parent can add up to eight children without staff approving it. Each addition is in the audit log.

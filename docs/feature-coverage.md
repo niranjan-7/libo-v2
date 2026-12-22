@@ -32,6 +32,10 @@ This document audits the complete functional and non-functional requirements of 
 | **Branding** | A library's own name, colour and logo in the menu, on cards, labels and kiosk receipts. | **COMPLETE** | `modules/branding/`, `components/branding/` | `desk-admin-http.integration.spec.ts`, `branding.test.tsx` |
 | **Lost and Found, Suggestion Box** | Found items readers can claim; messages to the library, with or without a name. | **COMPLETE** | `modules/lost-found/`, `modules/feedback/` | `desk-admin-http.integration.spec.ts`, `lostFoundAndFeedback.test.tsx` |
 | **Custom Roles** | Roles an admin builds from six permissions, such as a volunteer who only takes returns. | **COMPLETE** | `modules/roles/`, `library-access.guard.ts`, `RolesCard.tsx` | `staff-permissions-http.integration.spec.ts`, `route-access.spec.ts`, `desk-and-admin.spec.ts` (E2E) |
+| **Events and Clubs** | Story times, talks, workshops and book clubs, once or repeating, with sign-ups, a waitlist that fills free places, reminders and check-in at the door. | **COMPLETE** | `modules/events/`, `components/events/` | `events-challenges-http.integration.spec.ts`, `community.spec.ts` (E2E) |
+| **Reading Challenges** | Returned books count by themselves; finishing earns a badge; a leaderboard only for those who choose it. | **COMPLETE** | `modules/challenges/`, `ChallengesPanel.tsx` | `events-challenges-http.integration.spec.ts`, `community.spec.ts` (E2E) |
+| **Reader Profiles** | Public profiles for those who want one, following, and a feed of reviews and books read. | **COMPLETE** | `modules/profiles/`, `ReadersPanel.tsx` | `profiles-family-http.integration.spec.ts`, `community.spec.ts` (E2E) |
+| **Family Accounts** | Children's cards under a parent's account, with limits, renewals, holds and fines, until the child is 18. | **COMPLETE** | `modules/family/`, `components/family/` | `profiles-family-http.integration.spec.ts`, `community.spec.ts` (E2E) |
 
 ---
 

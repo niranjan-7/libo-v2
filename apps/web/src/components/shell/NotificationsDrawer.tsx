@@ -77,6 +77,10 @@ export function notificationTarget(n: NotificationDto, fallbackLibraryId?: strin
     const highlight = n.payload?.requestId ? `&highlight=${encodeURIComponent(n.payload.requestId)}` : '';
     return `${paths.librarySection(libraryId, 'members')}?tab=requests${highlight}`;
   }
+  if (n.eventType.startsWith('EVENT_')) return paths.librarySection(libraryId, 'events');
+  if (n.eventType === 'CHALLENGE_COMPLETED') return paths.community(libraryId, 'challenges');
+  // About a child's card, or being linked to one
+  if (n.payload?.childUserId || n.eventType === 'FAMILY_LINKED') return paths.librarySection(libraryId, 'family');
   if (/^(LOAN_|RESERVATION_|FINE_|WALLET_)/.test(n.eventType)) {
     return paths.librarySection(libraryId, 'my-loans');
   }
