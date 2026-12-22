@@ -131,7 +131,7 @@ library-platform/
   ```
 - **Run End-to-End Browser Tests** (sign-in, overdue loan, hold pickup, book import, report export):
   ```bash
-  npx playwright install chromium   # once per machine
+  npm exec --workspace=@library/e2e -- playwright install chromium   # once per machine
   npm run build
   npm run test:e2e
   ```

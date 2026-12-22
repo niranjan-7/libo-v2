@@ -132,7 +132,7 @@ jobs:
         run: npm ci
 
       - name: Install Chromium
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npm exec --workspace=@library/e2e -- playwright install --with-deps --only-shell chromium
 
       - name: Build
         run: npm run build
