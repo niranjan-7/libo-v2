@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { ReportExports } from './ReportExports';
+import { ReportSchedules } from './ReportSchedules';
 import {
   BookOpen,
   ArrowRightLeft,
@@ -109,6 +110,7 @@ export const AnalyticsScreen: React.FC = () => {
       </div>
 
       {orgId && libraryId && <ReportExports orgId={orgId} libraryId={libraryId} />}
+      {orgId && libraryId && <ReportSchedules orgId={orgId} libraryId={libraryId} />}
 
       {/* KPI Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
@@ -182,7 +184,7 @@ export const AnalyticsScreen: React.FC = () => {
       </div>
 
       {/* Main Analytical Visualizations */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '24px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: '24px', alignItems: 'start' }}>
         {/* Left: Inventory Breakdown & Capacity */}
         <Card style={{ padding: '24px' }}>
           <h2 style={{ fontSize: '17px', fontWeight: 700, margin: '0 0 4px 0' }}>Collection Inventory Breakdown</h2>

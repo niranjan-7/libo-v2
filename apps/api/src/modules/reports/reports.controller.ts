@@ -4,9 +4,8 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
-import { ReportKind, ReportsService } from './reports.service';
-
-const KINDS: ReportKind[] = ['loans', 'fines', 'inventory', 'members', 'weeding', 'replacements'];
+import { ReportKind } from '@library/contracts';
+import { REPORT_KINDS as KINDS, ReportsService } from './reports.service';
 
 /**
  * Spreadsheet (CSV) downloads for library staff: loan history, fines, copy inventory, members, weeding and replacements.

@@ -72,6 +72,15 @@ describe('notificationTarget', () => {
     );
   });
 
+  it('opens the book, the search or the list a saved-search alert is about', () => {
+    const target = (payload: object) => notificationTarget(note('SAVED_SEARCH_MATCH', { libraryId: 'lib', payload }));
+    expect(target({ bookId: 'b1' })).toBe('/l/lib/catalog/b1');
+    expect(target({ search: { keywords: null, author: 'Le Guin', genre: 'Poetry' } })).toBe(
+      '/l/lib/catalog?sort=year&author=Le+Guin&genre=Poetry',
+    );
+    expect(target({})).toBe('/l/lib/catalog?saved=1');
+  });
+
   it('uses the payload or current library, and has no target without one', () => {
     expect(notificationTarget(note('ACCESS_REQUEST_APPROVED', { payload: { libraryId: 'p' } }))).toBe('/l/p/catalog');
     expect(notificationTarget(note('SOMETHING'), 'current')).toBe('/l/current/catalog');

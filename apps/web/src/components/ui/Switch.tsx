@@ -8,6 +8,8 @@ export interface SwitchProps {
   disabled?: boolean;
   id?: string;
   className?: string;
+  /** Fuller name for screen readers when the label alone is ambiguous */
+  'aria-label'?: string;
 }
 
 export const Switch: React.FC<SwitchProps> = ({
@@ -18,6 +20,7 @@ export const Switch: React.FC<SwitchProps> = ({
   disabled = false,
   id: customId,
   className = '',
+  'aria-label': ariaLabel,
 }) => {
   const generatedId = useId();
   const id = customId || generatedId;
@@ -61,6 +64,7 @@ export const Switch: React.FC<SwitchProps> = ({
         <input
           id={id}
           type="checkbox"
+          aria-label={ariaLabel}
           checked={checked}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}

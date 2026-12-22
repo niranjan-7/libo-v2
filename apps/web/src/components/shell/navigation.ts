@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { SavedSearchCriteria } from '@library/contracts';
 import {
   ArrowRightLeft,
   BarChart3,
@@ -28,6 +29,15 @@ export const paths = {
   library: (libraryId: string) => `/l/${libraryId}`,
   librarySection: (libraryId: string, section: LibrarySection) => `/l/${libraryId}/${section}`,
   book: (libraryId: string, bookId: string) => `/l/${libraryId}/catalog/${bookId}`,
+  /** The catalog already filtered, newest books first. */
+  catalogSearch: (libraryId: string, { keywords, author, genre }: Partial<SavedSearchCriteria>) => {
+    const q = new URLSearchParams({ sort: 'year' });
+    if (keywords) q.set('search', keywords);
+    if (author) q.set('author', author);
+    if (genre) q.set('genre', genre);
+    return `/l/${libraryId}/catalog?${q}`;
+  },
+  savedSearches: (libraryId: string) => `/l/${libraryId}/catalog?saved=1`,
   map: (libraryId: string, rack?: string) => `/l/${libraryId}/map${rack ? `?rack=${encodeURIComponent(rack)}` : ''}`,
 };
 

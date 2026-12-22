@@ -54,6 +54,8 @@ export async function createHttpFixture(name: string): Promise<HttpFixture> {
 
   // Tests trigger jobs directly; the cron schedule must not fire mid-test.
   process.env.SCHEDULED_JOBS_ENABLED = 'false';
+  // Nor may a developer's own mail server get test messages.
+  process.env.SMTP_HOST = '';
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication();
   configureApp(app);

@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { ReportKind } from '@library/contracts';
 import { DataSource } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { weedingCandidates } from '../copy-care/weeding';
@@ -9,7 +10,7 @@ const WEEDING_YEARS = 2;
 /** Upper bound on rows in one file, so a huge library can't tie up the API building one export. */
 export const MAX_EXPORT_ROWS = 50_000;
 
-export type ReportKind = 'loans' | 'fines' | 'inventory' | 'members' | 'weeding' | 'replacements';
+export const REPORT_KINDS: ReportKind[] = ['loans', 'fines', 'inventory', 'members', 'weeding', 'replacements'];
 
 export interface DateRange {
   from?: string;

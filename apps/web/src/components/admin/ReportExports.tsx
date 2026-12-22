@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { Download, FileSpreadsheet } from 'lucide-react';
+import { ReportKind as Kind } from '@library/contracts';
 import { api } from '../../api/client';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { FormField, Select, TextInput } from '../ui/Input';
 import { useToast } from '../ui/Toast';
 
-type Kind = 'loans' | 'fines' | 'inventory' | 'members' | 'replacements' | 'weeding';
 type Period = '30' | '90' | '365' | 'all' | 'custom';
 
-const REPORTS: { kind: Kind; label: string; detail: string; dated: boolean }[] = [
+export const REPORTS: { kind: Kind; label: string; detail: string; dated: boolean }[] = [
   { kind: 'loans', label: 'Loan history', detail: 'Every checkout with borrower, due and return dates, days late', dated: true },
   { kind: 'fines', label: 'Fines', detail: 'Each fine with its book, amount, what is still owed and status', dated: true },
   { kind: 'inventory', label: 'Copy inventory', detail: 'Every copy with shelf, status, condition and who has it now', dated: false },

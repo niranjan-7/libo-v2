@@ -1,4 +1,11 @@
 import {
+  CreateReportScheduleRequest,
+  ReportKind,
+  ReportScheduleDto,
+  ReportSchedulesResponse,
+  SavedSearchCriteria,
+  SavedSearchDto,
+  SavedSearchesResponse,
   CompleteStocktakeRequest,
   ConditionAlertDto,
   CopyHistoryEntryDto,
@@ -309,11 +316,12 @@ export const api = {
     search: async (
       orgId: string,
       libraryId: string,
-      params?: { search?: string; category?: string; status?: string; sort?: string; addedWithinDays?: number; limit?: number; offset?: number },
+      params?: { search?: string; category?: string; author?: string; status?: string; sort?: string; addedWithinDays?: number; limit?: number; offset?: number },
     ): Promise<CatalogSearchResponse> => {
       const q = new URLSearchParams();
       if (params?.search) q.set('search', params.search);
       if (params?.category) q.set('category', params.category);
+      if (params?.author) q.set('author', params.author);
       if (params?.status) q.set('status', params.status);
       if (params?.sort) q.set('sort', params.sort);
       if (params?.addedWithinDays) q.set('addedWithinDays', String(params.addedWithinDays));
@@ -372,7 +380,7 @@ export const api = {
     download: async (
       orgId: string,
       libraryId: string,
-      kind: 'loans' | 'fines' | 'inventory' | 'members' | 'replacements' | 'weeding',
+      kind: ReportKind,
       range: { from?: string; to?: string } = {},
     ): Promise<string> => {
       const q = new URLSearchParams();
@@ -787,6 +795,43 @@ export const api = {
       }),
   },
   /** The signed-in reader's private want-to-read list. */
+  reportSchedules: {
+    list: async (orgId: string, libraryId: string): Promise<ReportSchedulesResponse> =>
+      request<ReportSchedulesResponse>(`/organizations/${orgId}/libraries/${libraryId}/report-schedules`),
+    create: async (orgId: string, libraryId: string, body: CreateReportScheduleRequest): Promise<ReportScheduleDto> =>
+      request<ReportScheduleDto>(`/organizations/${orgId}/libraries/${libraryId}/report-schedules`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    setActive: async (orgId: string, libraryId: string, scheduleId: string, active: boolean): Promise<ReportScheduleDto> =>
+      request<ReportScheduleDto>(`/organizations/${orgId}/libraries/${libraryId}/report-schedules/${scheduleId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ active }),
+      }),
+    remove: async (orgId: string, libraryId: string, scheduleId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/report-schedules/${scheduleId}`, { method: 'DELETE' }),
+    sendNow: async (orgId: string, libraryId: string, scheduleId: string): Promise<{ sentTo: number }> =>
+      request<{ sentTo: number }>(`/organizations/${orgId}/libraries/${libraryId}/report-schedules/${scheduleId}/send`, {
+        method: 'POST',
+      }),
+  },
+  /** The signed-in reader's own. */
+  savedSearches: {
+    list: async (orgId: string, libraryId: string): Promise<SavedSearchesResponse> =>
+      request<SavedSearchesResponse>(`/organizations/${orgId}/libraries/${libraryId}/saved-searches`),
+    create: async (orgId: string, libraryId: string, body: Partial<SavedSearchCriteria>): Promise<SavedSearchDto> =>
+      request<SavedSearchDto>(`/organizations/${orgId}/libraries/${libraryId}/saved-searches`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    setAlerts: async (orgId: string, libraryId: string, searchId: string, alertsOn: boolean): Promise<SavedSearchDto> =>
+      request<SavedSearchDto>(`/organizations/${orgId}/libraries/${libraryId}/saved-searches/${searchId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ alertsOn }),
+      }),
+    remove: async (orgId: string, libraryId: string, searchId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/saved-searches/${searchId}`, { method: 'DELETE' }),
+  },
   wishlist: {
     list: async (orgId: string, libraryId: string): Promise<WishlistItemDto[]> =>
       request<WishlistItemDto[]>(`/organizations/${orgId}/libraries/${libraryId}/wishlist`),

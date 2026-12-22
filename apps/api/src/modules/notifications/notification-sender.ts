@@ -8,18 +8,20 @@ export interface OutgoingNotification {
   eventType: string;
   title: string;
   body: string;
+  /** The library it is about, when there is one */
+  libraryName?: string;
 }
 
 /**
  * Sends notifications over outside channels. In-app notifications never come
  * through here: they are shown from the database.
  *
- * The app ships with LogNotificationSender, which only writes the message to the
- * server log. To send real email, write a sender for the chosen provider
- * (Amazon SES, Resend, ...) that looks up the user's email address and calls
- * the provider, then bind it to NOTIFICATION_SENDER in NotificationsModule.
+ * With an SMTP server configured, EmailNotificationSender emails them. Without
+ * one, LogNotificationSender only writes the message to the server log.
+ *
  * Throwing from send() marks the delivery FAILED, and the delivery job retries
- * it up to 3 times.
+ * it up to 3 times. Throwing EmailServerUnavailableError leaves it and everything
+ * after it waiting for the next run instead.
  */
 export interface NotificationSender {
   send(message: OutgoingNotification): Promise<void>;
