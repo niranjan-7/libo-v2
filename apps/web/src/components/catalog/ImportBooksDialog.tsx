@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookLookupResult, CatalogImportResponse, PurchaseSuggestionDto } from '@library/contracts';
+import { BookLookupResult, CatalogImportResponse } from '@library/contracts';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, ScanBarcode, Trash2, Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import { Button } from '../ui/Button';
@@ -8,6 +8,7 @@ import { Dialog } from '../ui/Dialog';
 import { FormField, Textarea, TextInput } from '../ui/Input';
 import { useToast } from '../ui/Toast';
 import {
+  ArrivedBook,
   DraftRow,
   MAX_COPIES,
   MAX_IMPORT_ROWS,
@@ -26,8 +27,8 @@ interface ImportBooksDialogProps {
   onClose: () => void;
   orgId: string;
   libraryId: string;
-  /** Starts with a book that was suggested and has now arrived */
-  suggestion?: PurchaseSuggestionDto;
+  /** Starts with a book that was suggested or donated and has now arrived */
+  suggestion?: ArrivedBook;
 }
 
 type Mode = 'isbn' | 'file';
@@ -156,6 +157,7 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
         queryClient.invalidateQueries({ queryKey: ['catalog', orgId, libraryId] }),
         queryClient.invalidateQueries({ queryKey: ['inventory', orgId, libraryId] }),
         queryClient.invalidateQueries({ queryKey: ['suggestions', orgId, libraryId] }),
+        queryClient.invalidateQueries({ queryKey: ['donations', orgId, libraryId] }),
       ]);
       if (response.failed === 0) showToast(`Added ${response.copiesAdded} copies.`, 'success');
     } catch (err) {
@@ -192,7 +194,7 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
       onClose={close}
       size="xl"
       title={suggestion ? 'Add the book that arrived' : 'Import books'}
-      description={suggestion ? 'Check the details, copies and shelf. Everyone who asked for it is told.' : 'Add many books at once. New copies get the next free barcodes and start as available.'}
+      description={suggestion ? 'Check the details, copies and shelf. Whoever asked for it or gave it is told.' : 'Add many books at once. New copies get the next free barcodes and start as available.'}
       icon={<Upload size={18} />}
       footer={footer}
     >

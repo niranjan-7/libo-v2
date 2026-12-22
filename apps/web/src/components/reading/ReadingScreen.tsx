@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Target } from 'lucide-react';
 import { ReadingHistoryItemDto, ReadingYearDto } from '@library/contracts';
@@ -14,7 +15,10 @@ import { SectionStatus } from '../ui/SectionStatus';
 import { EmptyState } from '../ui/StateIndicators';
 import { Switch } from '../ui/Switch';
 import { useToast } from '../ui/Toast';
+import { Tabs } from '../ui/Tabs';
 import { BookRow } from './BookRow';
+import { NotesPanel } from './NotesPanel';
+import { YearReview } from './YearReview';
 
 const books = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`;
 
@@ -30,6 +34,12 @@ function byMonth(items: ReadingHistoryItemDto[]) {
   return months;
 }
 
+const VIEWS = [
+  { id: 'history', label: 'History' },
+  { id: 'notes', label: 'Quotes and notes' },
+  { id: 'review', label: 'Year in books' },
+];
+
 /** The reader's own history and yearly goal, built from the books they've returned. */
 export const ReadingScreen: React.FC = () => {
   const { currentOrg, currentLibrary } = useAuth();
@@ -39,6 +49,8 @@ export const ReadingScreen: React.FC = () => {
   const libraryId = currentLibrary?.libraryId;
   const [year, setYear] = useState<number>();
   const [confirmClear, setConfirmClear] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const view = VIEWS.find((v) => v.id === params.get('view'))?.id ?? 'history';
 
   const key = ['reading', orgId, libraryId];
   const query = useQuery({
@@ -74,7 +86,7 @@ export const ReadingScreen: React.FC = () => {
           <h1>My Reading</h1>
           <p>Books you've borrowed and returned. Only you can see this page.</p>
         </div>
-        {query.data?.keepHistory && (
+        {view === 'history' && query.data?.keepHistory && (
           <div className="head-actions">
             <Button iconLeft={<Download size={15} />} isLoading={download.isPending} onClick={() => download.mutate()}>
               Download history
@@ -83,6 +95,10 @@ export const ReadingScreen: React.FC = () => {
         )}
       </div>
 
+      <Tabs tabs={VIEWS} activeTab={view} onChange={(id) => setParams(id === 'history' ? {} : { view: id }, { replace: true })} />
+      {view === 'notes' && <NotesPanel />}
+      {view === 'review' && <YearReview />}
+      {view === 'history' && (
       <SectionStatus query={query} loadingMessage="Loading your reading...">
         {(data) => (
           <div className="stack">
@@ -182,6 +198,7 @@ export const ReadingScreen: React.FC = () => {
           </div>
         )}
       </SectionStatus>
+      )}
 
       <Dialog
         isOpen={confirmClear}

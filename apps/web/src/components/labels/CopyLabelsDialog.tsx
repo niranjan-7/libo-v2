@@ -6,16 +6,15 @@ import { Button } from '../ui/Button';
 import { FormField, Select, TextInput } from '../ui/Input';
 import { useBranding } from '../branding/useBranding';
 import { BarcodeSvg } from './BarcodeSvg';
+import { LabelSheet, printLabelSheets } from './LabelSheet';
 import {
   LABEL_TEMPLATES,
   LabelData,
-  LabelTemplate,
   labelsPerSheet,
   paginateLabels,
 } from './labelTemplates';
 
 const TEMPLATE_STORAGE_KEY = 'libo.labelTemplate';
-const PRINTING_CLASS = 'printing-labels';
 
 interface CopyLabelsDialogProps {
   isOpen: boolean;
@@ -65,24 +64,6 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
     }
   };
 
-  const print = () => {
-    // Only the label sheets print, at the sheet's real page size with no browser margins.
-    const pageStyle = document.createElement('style');
-    pageStyle.textContent = `@page { size: ${template.page === 'A4' ? 'A4' : 'letter'}; margin: 0; }`;
-    document.head.appendChild(pageStyle);
-    document.body.classList.add(PRINTING_CLASS);
-    const cleanup = () => {
-      document.body.classList.remove(PRINTING_CLASS);
-      pageStyle.remove();
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    window.print();
-    // Browsers that block in print() have finished by now; afterprint covers the rest.
-    if (!document.body.classList.contains(PRINTING_CLASS)) return;
-    setTimeout(cleanup, 0);
-  };
-
   const previewScale = 0.42;
 
   return (
@@ -101,7 +82,7 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={print} disabled={labels.length === 0} iconLeft={<Printer size={14} />}>
+            <Button variant="primary" onClick={() => printLabelSheets(template)} disabled={labels.length === 0} iconLeft={<Printer size={14} />}>
               Print {labelCount} {labelCount === 1 ? 'label' : 'labels'}
             </Button>
           </>
@@ -149,7 +130,7 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
           aria-label="Preview of the first sheet"
         >
           <div style={{ transform: `scale(${previewScale})`, transformOrigin: 'top left' }}>
-            <LabelSheet template={template} cells={sheets[0] ?? []} brand={brand} />
+            <LabelSheet template={template} cells={sheets[0] ?? []} render={(label) => <CopyLabel label={label} brand={brand} tall={template.labelHeight >= 30} />} />
           </div>
         </div>
         {sheets.length > 1 && (
@@ -161,7 +142,7 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
         createPortal(
           <div className="label-print-root" aria-hidden="true">
             {sheets.map((cells, i) => (
-              <LabelSheet key={i} template={template} cells={cells} brand={brand} />
+              <LabelSheet key={i} template={template} cells={cells} render={(label) => <CopyLabel label={label} brand={brand} tall={template.labelHeight >= 30} />} />
             ))}
           </div>,
           document.body,
@@ -170,47 +151,21 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
   );
 };
 
-interface LabelSheetProps {
-  template: LabelTemplate;
-  cells: (LabelData | null)[];
-  brand: { name?: string; logo?: string | null };
-}
-
-const LabelSheet: React.FC<LabelSheetProps> = ({ template: t, cells, brand }) => (
-  <div
-    className="label-sheet"
-    style={{
-      width: `${t.pageWidth}mm`,
-      height: `${t.pageHeight}mm`,
-      paddingTop: `${t.marginTop}mm`,
-      paddingLeft: `${t.marginLeft}mm`,
-      gridTemplateColumns: `repeat(${t.columns}, ${t.labelWidth}mm)`,
-      gridAutoRows: `${t.labelHeight}mm`,
-      columnGap: `${t.gapX}mm`,
-      rowGap: `${t.gapY}mm`,
-    }}
-  >
-    {cells.map((label, i) =>
-      label ? (
-        <div className="copy-label" key={i} data-testid="copy-label">
-          <div className="copy-label-meta">
-            <span className="copy-label-title">{label.title}</span>
-            {brand.name && (
-              <span className="copy-label-library">
-                {brand.logo && <img src={brand.logo} alt="" />}
-                {brand.name}
-              </span>
-            )}
-          </div>
-          <BarcodeSvg value={label.barcode} height={t.labelHeight < 30 ? '9mm' : '13mm'} />
-          <div className="copy-label-footer">
-            <span className="copy-label-code">{label.barcode}</span>
-            {label.location && <span className="copy-label-location">{label.location}</span>}
-          </div>
-        </div>
-      ) : (
-        <div className="copy-label empty" key={i} />
-      ),
-    )}
+const CopyLabel: React.FC<{ label: LabelData; brand: { name?: string; logo?: string | null }; tall: boolean }> = ({ label, brand, tall }) => (
+  <div className="copy-label" data-testid="copy-label">
+    <div className="copy-label-meta">
+      <span className="copy-label-title">{label.title}</span>
+      {brand.name && (
+        <span className="copy-label-library">
+          {brand.logo && <img src={brand.logo} alt="" />}
+          {brand.name}
+        </span>
+      )}
+    </div>
+    <BarcodeSvg value={label.barcode} height={tall ? '13mm' : '9mm'} />
+    <div className="copy-label-footer">
+      <span className="copy-label-code">{label.barcode}</span>
+      {label.location && <span className="copy-label-location">{label.location}</span>}
+    </div>
   </div>
 );

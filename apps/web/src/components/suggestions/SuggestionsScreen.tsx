@@ -9,6 +9,7 @@ import { ImportBooksDialog } from '../catalog/ImportBooksDialog';
 import { useDeskIds } from '../circulation/desk/queries';
 import { paths } from '../shell/navigation';
 import { useCan } from '../shell/useCan';
+import { DonationsPanel } from './DonationsPanel';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FormField, Textarea, TextInput } from '../ui/Input';
@@ -30,6 +31,7 @@ export const SuggestionsScreen: React.FC = () => {
   const isStaff = useCan()('CATALOG');
   const { orgId, libraryId } = useDeskIds();
   const [params, setParams] = useSearchParams();
+  const giving = params.get('show') === 'donations';
   const show = params.get('show') === 'closed' ? 'closed' : 'open';
   const { showToast } = useToast();
   const queryClient = useQueryClient();
@@ -37,7 +39,7 @@ export const SuggestionsScreen: React.FC = () => {
   const query = useQuery({
     queryKey: [...queryKey, show],
     queryFn: ({ signal }) => withSignal(signal, () => api.suggestions.list(orgId!, libraryId!, show)),
-    enabled: !!orgId && !!libraryId,
+    enabled: !!orgId && !!libraryId && !giving,
   });
   const refresh = () => void queryClient.invalidateQueries({ queryKey });
 
@@ -62,9 +64,18 @@ export const SuggestionsScreen: React.FC = () => {
       <div className="page-head">
         <div>
           <h1>Book Suggestions</h1>
-          <p>Ask for a book the library doesn't have, or vote for one that others would like too.</p>
+          <p>Ask for a book the library doesn't have, vote for one that others would like too, or give one.</p>
         </div>
       </div>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <Button size="sm" variant={giving ? 'secondary' : 'primary'} aria-pressed={!giving} onClick={() => setParams({}, { replace: true })}>
+          Ask for a book
+        </Button>
+        <Button size="sm" variant={giving ? 'primary' : 'secondary'} aria-pressed={giving} onClick={() => setParams({ show: 'donations' }, { replace: true })}>
+          {isStaff ? 'Books on offer' : 'Give a book'}
+        </Button>
+      </div>
+      {giving ? <DonationsPanel /> : <>
 
       <SuggestForm orgId={orgId} libraryId={libraryId} initialTitle={params.get('title') ?? ''} onSaved={refresh} />
 
@@ -145,6 +156,7 @@ export const SuggestionsScreen: React.FC = () => {
           )
         }
       </SectionStatus>
+      </>}
 
       {approving && (
         <PromptDialog

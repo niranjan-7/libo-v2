@@ -22,6 +22,7 @@ import { ReviewCard } from '../ui/ReviewCard';
 import { CoverImage } from '../ui/CoverImage';
 import { AlsoBorrowed } from './AlsoBorrowed';
 import { BookAudience } from './BookAudience';
+import { BookNotes } from '../reading/BookNotes';
 import { HoldForChild } from '../family/HoldForChild';
 import { BranchCopies } from '../transfers/BranchCopies';
 import { OtherBranches } from '../transfers/OtherBranches';
@@ -39,6 +40,7 @@ import {
   PenLine,
   X,
   Loader2,
+  Gift,
 } from 'lucide-react';
 import { formatDate } from '../../lib/dates';
 
@@ -47,6 +49,9 @@ interface BookDetailsScreenProps {
   onBack: () => void;
   onLocateOnMap?: (rackCode: string) => void;
 }
+
+/** Their editions are issues, such as "March 2027". */
+const PERIODICAL = /^(magazine|newspaper)$/i;
 
 export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
   bookId,
@@ -361,7 +366,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
               {book.categories.map((c) => (
                 <Chip key={c.categoryId}>{c.name}</Chip>
               ))}
-              <StatusBadge status={book.availableCopies > 0 ? 'AVAILABLE' : book.totalCopies > 0 ? 'LOANED' : 'Not at this branch'} />
+              <StatusBadge status={book.availableCopies > 0 ? 'AVAILABLE' : book.referenceCopies ? 'Read here only' : book.totalCopies > 0 ? 'LOANED' : 'Not at this branch'} />
             </div>
             <h1
               style={{
@@ -415,6 +420,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
               <span style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase' }}>Physical Copies</span>
               <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent)' }}>
                 {book.availableCopies} avail / {book.totalCopies} total
+                {!!book.referenceCopies && <small style={{ display: 'block', fontWeight: 500 }}>{book.referenceCopies} to read in the library</small>}
               </div>
             </div>
           </div>
@@ -435,6 +441,12 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
       <OtherBranches of={{ bookId: book.bookId }} title={book.title} />
       <BranchCopies book={book} />
       <HoldForChild book={book} />
+      {!!book.donors?.length && (
+        <p className="home-empty" style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          <Gift size={14} aria-hidden="true" /> Given to the library by {book.donors.join(', ')}. Thank you!
+        </p>
+      )}
+      <BookNotes bookId={book.bookId} />
       <BookAudience book={book} />
 
       {/* Published Editions Section */}
@@ -448,7 +460,8 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '12px' }}>
                 <div>
                   <h3 style={{ fontSize: '16px', fontWeight: 700, margin: '0 0 4px 0' }}>
-                    {ed.editionLabel} Edition
+                    {ed.editionLabel}
+                    {!PERIODICAL.test(ed.format) && ' Edition'}
                   </h3>
                   <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
                     {ed.format} &bull; {ed.language}
@@ -475,6 +488,9 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
               </div>
 
               <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'flex-end' }}>
+                {ed.copies?.length && ed.copies.every((c) => c.referenceOnly) ? (
+                  <span className="home-empty">Read in the library only</span>
+                ) : (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -484,6 +500,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
                 >
                   {reservingEditionId === ed.editionId ? 'Reserving...' : 'Place Hold'}
                 </Button>
+                )}
               </div>
             </Card>
           ))}
@@ -546,6 +563,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
                       </td>
                       <td style={{ padding: '14px 16px' }}>
                         <StatusBadge status={copy.status} />
+                        {copy.referenceOnly && <small style={{ display: 'block', marginTop: '4px', color: 'var(--muted)' }}>Read in the library only</small>}
                       </td>
                       <td style={{ padding: '14px 16px' }}>
                         <Chip>{copy.condition}</Chip>

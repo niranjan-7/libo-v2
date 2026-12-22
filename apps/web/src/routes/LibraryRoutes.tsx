@@ -26,6 +26,7 @@ const FeedbackScreen = lazyScreen(() => import('../components/feedback/FeedbackS
 const ReportsOnlyScreen = lazyScreen(() => import('../components/admin/ReportsOnlyScreen'), 'ReportsOnlyScreen');
 const EventsScreen = lazyScreen(() => import('../components/events/EventsScreen'), 'EventsScreen');
 const FamilyScreen = lazyScreen(() => import('../components/family/FamilyScreen'), 'FamilyScreen');
+const ShelfScreen = lazyScreen(() => import('../components/locations/ShelfScreen'), 'ShelfScreen');
 const NoticesScreen = lazyScreen(() => import('../components/notices/NoticesScreen'), 'NoticesScreen');
 const TodayScreen = lazyScreen(() => import('../components/desk/TodayScreen'), 'TodayScreen');
 const HomeScreen = lazyScreen(() => import('../components/home/HomeScreen'), 'HomeScreen');
@@ -181,6 +182,7 @@ export const LostFoundPage: React.FC = () => <LostFoundScreen />;
 export const FeedbackPage: React.FC = () => <FeedbackScreen />;
 export const EventsPage: React.FC = () => <EventsScreen />;
 export const FamilyPage: React.FC = () => <FamilyScreen />;
+export const ShelfPage: React.FC = () => <ShelfScreen shelfId={useParams().shelfId!} />;
 export const NoticesPage: React.FC = () => <NoticesScreen />;
 export const TodayPage: React.FC = () => <TodayScreen />;
 export const HomePage: React.FC = () => <HomeScreen />;

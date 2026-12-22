@@ -12,6 +12,7 @@ import { BookRow } from '../reading/BookRow';
 import { useWishlist } from '../reading/useWishlist';
 import { shelfText } from '../reading/WishlistScreen';
 import { paths } from '../shell/navigation';
+import { SeatsLine } from '../seats/SeatsLine';
 import { SectionStatus } from '../ui/SectionStatus';
 
 const DUE_SOON_DAYS = 7;
@@ -66,6 +67,7 @@ export const HomeScreen: React.FC = () => {
           <h1>{firstName ? `Hello, ${firstName}` : 'Hello'}</h1>
           <p>{currentLibrary.name}</p>
           <OpeningHoursLine />
+          <SeatsLine />
         </div>
       </div>
 

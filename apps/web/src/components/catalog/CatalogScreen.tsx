@@ -416,7 +416,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
                 author: primaryAuthor,
                 year: b.publicationYear,
                 tag: primaryCategory,
-                status: b.availableCopies > 0 ? 'Available' : b.totalCopies > 0 ? 'On loan' : 'Not at this branch',
+                status: b.availableCopies > 0 ? 'Available' : b.referenceCopies ? 'Read here only' : b.totalCopies > 0 ? 'On loan' : 'Not at this branch',
                 copies: b.availableCopies,
                 rating: b.averageRating.toFixed(1),
                 coverUrl: b.coverUrl,
