@@ -7,6 +7,7 @@ import { Dialog } from '../../ui/Dialog';
 import { FormField, Select, TextInput } from '../../ui/Input';
 import { useToast } from '../../ui/Toast';
 import { useDeskIds, useRefreshDesk } from './queries';
+import { useUndoToast } from './useUndoToast';
 import { readerLabel } from './readerLabel';
 
 const formStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '16px' };
@@ -95,24 +96,41 @@ export const AssessFineDialog: React.FC<{
   );
 };
 
-export const WaiveFineDialog: React.FC<{ fine: FineDto | null; currency: string; onClose: () => void }> = ({
-  fine,
+/** Waives one fine, or several for the same reason. */
+export const WaiveFineDialog: React.FC<{ fines: FineDto[]; currency: string; onClose: () => void }> = ({
+  fines,
   currency,
   onClose,
 }) => {
+  const [fine] = fines;
+  const many = fines.length > 1;
+  const total = fines.reduce((sum, f) => sum + f.outstandingAmount, 0);
+  const readers = new Set(fines.map((f) => f.readerUserId)).size;
+  const showUndo = useUndoToast();
   const { orgId, libraryId } = useDeskIds();
   const refresh = useRefreshDesk();
   const { showToast } = useToast();
   const [reason, setReason] = useState('');
 
   useEffect(() => {
-    if (fine) setReason('');
-  }, [fine]);
+    if (fines.length > 0) setReason('');
+  }, [fines]);
 
   const waive = useMutation({
-    mutationFn: () => api.fines.waiveFine(orgId!, libraryId!, fine!.fineId, { reason: reason.trim() }),
-    onSuccess: () => {
-      showToast('Fine waived and recorded in system audit logs', 'success');
+    mutationFn: async () => {
+      const fineIds = fines.map((f) => f.fineId);
+      await api.fines.waiveFines(orgId!, libraryId!, { fineIds, reason: reason.trim() });
+      return fineIds;
+    },
+    onSuccess: (fineIds) => {
+      showUndo(
+        fineIds.length === 1
+          ? 'Fine waived and recorded in system audit logs'
+          : `${fineIds.length} fines waived and recorded in system audit logs`,
+        'success',
+        () => api.fines.undoWaive(orgId!, libraryId!, fineIds),
+        fineIds.length === 1 ? 'Waiver undone. The fine is owed again.' : 'Waivers undone. The fines are owed again.',
+      );
       onClose();
       refresh();
     },
@@ -132,7 +150,7 @@ export const WaiveFineDialog: React.FC<{ fine: FineDto | null; currency: string;
     <Dialog
       isOpen={!!fine}
       onClose={onClose}
-      title="Waive Fine Debt"
+      title={many ? `Waive ${fines.length} Fines` : 'Waive Fine Debt'}
       description="Waiving an assessed fine requires a non-empty audit rationale. Written to system audit logs."
     >
       <form onSubmit={submit} style={formStyle}>
@@ -147,13 +165,13 @@ export const WaiveFineDialog: React.FC<{ fine: FineDto | null; currency: string;
             }}
           >
             <div>
-              <strong>Fine:</strong> {fine.fineType.replace(/_/g, ' ')}
+              <strong>{many ? 'Fines:' : 'Fine:'}</strong> {many ? fines.length : fine.fineType.replace(/_/g, ' ')}
             </div>
             <div>
-              <strong>Outstanding Amount:</strong> {currency} {fine.outstandingAmount.toFixed(2)}
+              <strong>Outstanding Amount:</strong> {currency} {total.toFixed(2)}
             </div>
             <div>
-              <strong>Reader:</strong> {readerLabel(fine)}
+              <strong>{readers > 1 ? 'Readers:' : 'Reader:'}</strong> {readers > 1 ? readers : readerLabel(fine)}
             </div>
           </div>
         )}

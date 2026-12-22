@@ -42,7 +42,7 @@ describe('OpeningHoursCard', () => {
         closures: [{ name: 'Republic Day', startDate: '2027-01-26', endDate: '2027-01-26', yearly: true }],
       }),
     );
-    expect(await screen.findByText(/2 due dates moved to the next open day/)).toBeTruthy();
+    expect(await screen.findByText(/2 due dates moved to suit/)).toBeTruthy();
   });
 
   it('is read-only without permission to edit', async () => {

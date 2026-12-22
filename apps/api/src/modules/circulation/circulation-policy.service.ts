@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { CirculationPolicyDto } from '@library/contracts';
+import { AuditService } from '../audit/audit.service';
 import { UpdateCirculationPolicyDto } from './dto/circulation.dto';
 
 export const DEFAULT_POLICY: CirculationPolicyDto = {
@@ -23,6 +24,7 @@ export const DEFAULT_POLICY: CirculationPolicyDto = {
 export class CirculationPolicyService {
   constructor(
     private readonly tenantConnectionService: TenantConnectionService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   /**
@@ -97,6 +99,20 @@ export class CirculationPolicyService {
          ON CONFLICT ("library_id", "setting_key")
          DO UPDATE SET "value" = EXCLUDED."value", "updated_by_user_id" = EXCLUDED."updated_by_user_id", "updated_at" = NOW()`,
         [libraryId, JSON.stringify(merged), staffUserId],
+      );
+
+      await this.auditService?.log(
+        organizationId,
+        {
+          libraryId,
+          actorUserId: staffUserId,
+          action: 'UPDATE_CIRCULATION_POLICY',
+          entityType: 'LIBRARY',
+          entityId: libraryId,
+          oldValue: { ...current },
+          newValue: { ...merged },
+        },
+        manager,
       );
 
       return merged;

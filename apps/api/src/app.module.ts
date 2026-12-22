@@ -25,6 +25,8 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { ErrorEventsModule } from './modules/error-events/error-events.module';
 import { OpeningHoursModule } from './modules/opening-hours/opening-hours.module';
 import { ReadingModule } from './modules/reading/reading.module';
+import { CopyCareModule } from './modules/copy-care/copy-care.module';
+import { QuickFindModule } from './modules/quick-find/quick-find.module';
 import { AppController } from './app.controller';
 
 @Module({
@@ -61,6 +63,8 @@ import { AppController } from './app.controller';
     ErrorEventsModule,
     OpeningHoursModule,
     ReadingModule,
+    QuickFindModule,
+    CopyCareModule,
     HealthModule,
   ],
   controllers: [AppController],

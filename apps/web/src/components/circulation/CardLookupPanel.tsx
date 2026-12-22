@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { LibraryCardLookupDto } from '@library/contracts';
 import { AlertTriangle, ArrowRightLeft, Coins, ScanLine, X } from 'lucide-react';
 import { api } from '../../api/client';
@@ -139,13 +139,28 @@ export const CardScanForm: React.FC<CardScanFormProps> = ({
 interface CardLookupPanelProps {
   orgId?: string;
   libraryId?: string;
+  /** A card to look up straight away (from quick-find), and what changes when it is asked for again. */
+  openCard?: string;
+  openKey?: string;
   onCheckoutForReader: (reader: { userId: string; name: string; cardNumber: string }) => void;
   onAssessFineForReader: (userId: string) => void;
 }
 
 /** Circulation desk: scan a member's card to see who they are and what they have out. */
-export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({ orgId, libraryId, onCheckoutForReader, onAssessFineForReader }) => {
+export const CardLookupPanel: React.FC<CardLookupPanelProps> = ({
+  orgId,
+  libraryId,
+  openCard,
+  openKey,
+  onCheckoutForReader,
+  onAssessFineForReader,
+}) => {
   const { result, error, loading, lookup, clear } = useCardLookup(orgId, libraryId);
+  const lookupRef = useRef(lookup);
+  lookupRef.current = lookup;
+  useEffect(() => {
+    if (openCard) void lookupRef.current(openCard);
+  }, [openCard, openKey]);
 
   return (
     <Card>

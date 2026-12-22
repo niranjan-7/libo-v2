@@ -83,6 +83,16 @@ export class LibraryCalendar {
     return at;
   }
 
+  /** `hours` later, with whole closed days not counted. Always lands on an open day. */
+  addOpenHours(at: Date, hours: number): Date {
+    let end = new Date(at.getTime() + hours * 60 * 60 * 1000);
+    let day = this.localDate(at);
+    for (let i = 0; i <= MAX_DAYS_AHEAD && day <= this.localDate(end); i++, day = addDays(day, 1)) {
+      if (this.isClosed(day)) end = new Date(end.getTime() + DAY_MS);
+    }
+    return end;
+  }
+
   private versionOn(date: string): OpeningHoursVersion | null {
     for (let i = this.versions.length - 1; i >= 0; i--) {
       if (this.versions[i].effectiveFrom <= date) return this.versions[i];

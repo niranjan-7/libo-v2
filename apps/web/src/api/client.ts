@@ -1,4 +1,21 @@
 import {
+  CompleteStocktakeRequest,
+  ConditionAlertDto,
+  CopyHistoryEntryDto,
+  CreateFineEventRequest,
+  CreateReplacementRequest,
+  DecideWaiverRequest,
+  FineEventDto,
+  FineRulesDto,
+  FineRulesResponse,
+  ReplacementDto,
+  ReplacementListResponse,
+  ResolveConditionAlertRequest,
+  StocktakeDto,
+  StocktakeItemDto,
+  StocktakeSummaryDto,
+  WaiverRequestDto,
+  WeedingCandidateDto,
   RegisterRequest,
   LoginRequest,
   AuthResponse,
@@ -77,6 +94,12 @@ import {
   CatalogImportRequest,
   CatalogImportResponse,
   CoverRefreshResponse,
+  QuickFindResponse,
+  ShelfOptionDto,
+  UpdateCopiesRequest,
+  UpdateCopiesResponse,
+  WaiveFinesRequest,
+  WaiveFinesResponse,
   ErrorEventSummaryDto,
   ErrorEventDetailDto,
 } from '@library/contracts';
@@ -349,7 +372,7 @@ export const api = {
     download: async (
       orgId: string,
       libraryId: string,
-      kind: 'loans' | 'fines' | 'inventory' | 'members',
+      kind: 'loans' | 'fines' | 'inventory' | 'members' | 'replacements' | 'weeding',
       range: { from?: string; to?: string } = {},
     ): Promise<string> => {
       const q = new URLSearchParams();
@@ -359,7 +382,77 @@ export const api = {
       return downloadFile(`/organizations/${orgId}/libraries/${libraryId}/reports/${kind}.csv${qs}`, `${kind}.csv`);
     },
   },
+  quickFind: async (orgId: string, libraryId: string, q: string): Promise<QuickFindResponse> =>
+    request<QuickFindResponse>(`/organizations/${orgId}/libraries/${libraryId}/quick-find?q=${encodeURIComponent(q)}`),
+  copyCare: {
+    getReplacements: async (orgId: string, libraryId: string, show: 'open' | 'closed'): Promise<ReplacementListResponse> =>
+      request<ReplacementListResponse>(`/organizations/${orgId}/libraries/${libraryId}/replacements?show=${show}`),
+    requestReplacement: async (orgId: string, libraryId: string, body: CreateReplacementRequest): Promise<ReplacementDto> =>
+      request<ReplacementDto>(`/organizations/${orgId}/libraries/${libraryId}/replacements`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    approveReplacement: async (orgId: string, libraryId: string, id: string): Promise<ReplacementDto> =>
+      request<ReplacementDto>(`/organizations/${orgId}/libraries/${libraryId}/replacements/${id}/approve`, {
+        method: 'POST',
+      }),
+    orderReplacement: async (orgId: string, libraryId: string, id: string): Promise<ReplacementDto> =>
+      request<ReplacementDto>(`/organizations/${orgId}/libraries/${libraryId}/replacements/${id}/order`, {
+        method: 'POST',
+      }),
+    receiveReplacement: async (orgId: string, libraryId: string, id: string, barcode: string): Promise<ReplacementDto> =>
+      request<ReplacementDto>(`/organizations/${orgId}/libraries/${libraryId}/replacements/${id}/receive`, {
+        method: 'POST',
+        body: JSON.stringify({ barcode }),
+      }),
+    cancelReplacement: async (orgId: string, libraryId: string, id: string, reason: string): Promise<ReplacementDto> =>
+      request<ReplacementDto>(`/organizations/${orgId}/libraries/${libraryId}/replacements/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }),
+    getHistory: async (orgId: string, libraryId: string, copyId: string): Promise<CopyHistoryEntryDto[]> =>
+      request<CopyHistoryEntryDto[]>(`/organizations/${orgId}/libraries/${libraryId}/copies/${copyId}/history`),
+    getAlerts: async (orgId: string, libraryId: string): Promise<ConditionAlertDto[]> =>
+      request<ConditionAlertDto[]>(`/organizations/${orgId}/libraries/${libraryId}/condition-alerts`),
+    resolveAlert: async (orgId: string, libraryId: string, copyId: string, body: ResolveConditionAlertRequest): Promise<{ resolved: boolean }> =>
+      request<{ resolved: boolean }>(`/organizations/${orgId}/libraries/${libraryId}/condition-alerts/${copyId}`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    getWeeding: async (orgId: string, libraryId: string, years: number): Promise<WeedingCandidateDto[]> =>
+      request<WeedingCandidateDto[]>(`/organizations/${orgId}/libraries/${libraryId}/weeding?years=${years}`),
+    getStocktakes: async (orgId: string, libraryId: string): Promise<StocktakeSummaryDto[]> =>
+      request<StocktakeSummaryDto[]>(`/organizations/${orgId}/libraries/${libraryId}/stocktakes`),
+    startStocktake: async (orgId: string, libraryId: string, shelfId?: string): Promise<StocktakeDto> =>
+      request<StocktakeDto>(`/organizations/${orgId}/libraries/${libraryId}/stocktakes`, {
+        method: 'POST',
+        body: JSON.stringify({ shelfId }),
+      }),
+    getStocktake: async (orgId: string, libraryId: string, id: string): Promise<StocktakeDto> =>
+      request<StocktakeDto>(`/organizations/${orgId}/libraries/${libraryId}/stocktakes/${id}`),
+    scanCopy: async (orgId: string, libraryId: string, id: string, body: { barcode: string; shelfId?: string }): Promise<StocktakeItemDto> =>
+      request<StocktakeItemDto>(`/organizations/${orgId}/libraries/${libraryId}/stocktakes/${id}/scans`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    completeStocktake: async (orgId: string, libraryId: string, id: string, body: CompleteStocktakeRequest): Promise<StocktakeDto> =>
+      request<StocktakeDto>(`/organizations/${orgId}/libraries/${libraryId}/stocktakes/${id}/complete`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    cancelStocktake: async (orgId: string, libraryId: string, id: string): Promise<{ cancelled: boolean }> =>
+      request<{ cancelled: boolean }>(`/organizations/${orgId}/libraries/${libraryId}/stocktakes/${id}/cancel`, {
+        method: 'POST',
+      }),
+  },
   inventory: {
+    getShelves: async (orgId: string, libraryId: string): Promise<ShelfOptionDto[]> =>
+      request<ShelfOptionDto[]>(`/organizations/${orgId}/libraries/${libraryId}/locations/shelves`),
+    updateCopies: async (orgId: string, libraryId: string, body: UpdateCopiesRequest): Promise<UpdateCopiesResponse> =>
+      request<UpdateCopiesResponse>(`/organizations/${orgId}/libraries/${libraryId}/inventory/batch`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     getInventory: async (
       orgId: string,
       libraryId: string,
@@ -545,6 +638,15 @@ export const api = {
         body: JSON.stringify(body),
       });
     },
+    undoCheckout: async (orgId: string, libraryId: string, loanId: string): Promise<{ undone: boolean }> =>
+      request(`/organizations/${orgId}/libraries/${libraryId}/circulation/loans/${loanId}/undo-checkout`, { method: 'POST' }),
+    markLoanLost: async (orgId: string, libraryId: string, loanId: string, requestReplacement: boolean): Promise<{ lost: boolean }> =>
+      request<{ lost: boolean }>(`/organizations/${orgId}/libraries/${libraryId}/circulation/loans/${loanId}/lost`, {
+        method: 'POST',
+        body: JSON.stringify({ requestReplacement }),
+      }),
+    undoReturn: async (orgId: string, libraryId: string, loanId: string): Promise<{ undone: boolean }> =>
+      request(`/organizations/${orgId}/libraries/${libraryId}/circulation/loans/${loanId}/undo-return`, { method: 'POST' }),
     createReservation: async (
       orgId: string,
       libraryId: string,
@@ -752,6 +854,36 @@ export const api = {
     },
   },
   fines: {
+    getRules: async (orgId: string, libraryId: string): Promise<FineRulesResponse> =>
+      request<FineRulesResponse>(`/organizations/${orgId}/libraries/${libraryId}/fines/rules`),
+    updateRules: async (orgId: string, libraryId: string, body: FineRulesDto): Promise<FineRulesResponse> =>
+      request<FineRulesResponse>(`/organizations/${orgId}/libraries/${libraryId}/fines/rules`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    getEvents: async (orgId: string, libraryId: string): Promise<FineEventDto[]> =>
+      request<FineEventDto[]>(`/organizations/${orgId}/libraries/${libraryId}/fines/events`),
+    createEvent: async (orgId: string, libraryId: string, body: CreateFineEventRequest): Promise<FineEventDto> =>
+      request<FineEventDto>(`/organizations/${orgId}/libraries/${libraryId}/fines/events`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    cancelEvent: async (orgId: string, libraryId: string, eventId: string): Promise<{ cancelled: boolean }> =>
+      request<{ cancelled: boolean }>(`/organizations/${orgId}/libraries/${libraryId}/fines/events/${eventId}/cancel`, {
+        method: 'POST',
+      }),
+    getWaiverRequests: async (orgId: string, libraryId: string): Promise<WaiverRequestDto[]> =>
+      request<WaiverRequestDto[]>(`/organizations/${orgId}/libraries/${libraryId}/fines/waiver-requests`),
+    requestWaiver: async (orgId: string, libraryId: string, body: { fineIds: string[]; message: string }): Promise<WaiverRequestDto> =>
+      request<WaiverRequestDto>(`/organizations/${orgId}/libraries/${libraryId}/fines/waiver-requests`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    decideWaiverRequest: async (orgId: string, libraryId: string, requestId: string, body: DecideWaiverRequest): Promise<WaiverRequestDto> =>
+      request<WaiverRequestDto>(`/organizations/${orgId}/libraries/${libraryId}/fines/waiver-requests/${requestId}/decide`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     getFines: async (
       orgId: string,
       libraryId: string,
@@ -788,6 +920,16 @@ export const api = {
         body: JSON.stringify(body || {}),
       });
     },
+    waiveFines: async (orgId: string, libraryId: string, body: WaiveFinesRequest): Promise<WaiveFinesResponse> =>
+      request<WaiveFinesResponse>(`/organizations/${orgId}/libraries/${libraryId}/fines/batch-waive`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    undoWaive: async (orgId: string, libraryId: string, fineIds: string[]): Promise<{ undone: boolean }> =>
+      request(`/organizations/${orgId}/libraries/${libraryId}/fines/undo-waive`, {
+        method: 'POST',
+        body: JSON.stringify({ fineIds }),
+      }),
     waiveFine: async (
       orgId: string,
       libraryId: string,

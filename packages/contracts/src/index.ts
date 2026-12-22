@@ -582,7 +582,7 @@ export interface OpeningHoursDto extends UpdateOpeningHoursRequest {
 }
 
 export interface UpdateOpeningHoursResponse extends OpeningHoursDto {
-  /** Loans whose due date moved because it fell on a day that is now closed. */
+  /** Loans whose due date moved: off a day that is now closed, or back because its closure was removed. */
   movedLoans: number;
 }
 
@@ -656,6 +656,8 @@ export interface CheckoutRequest {
 export interface ReturnRequest {
   barcode: string;
   condition?: CopyCondition;
+  /** Also ask for this copy to be replaced */
+  requestReplacement?: boolean;
 }
 
 export interface CreateReservationRequest {
@@ -1170,4 +1172,269 @@ export interface ClientErrorReport {
   release?: string;
   organizationId?: string;
   libraryId?: string;
+}
+
+// ==========================================
+// Desk efficiency: batch actions and quick-find
+// ==========================================
+
+/** Most copies or fines one batch action accepts. */
+export const BATCH_LIMIT = 200;
+
+/** One change applied to every copy in the batch. Set exactly one of the three. */
+export interface UpdateCopiesRequest {
+  copyIds: string[];
+  /** AVAILABLE puts lost, damaged or withdrawn copies back in circulation. */
+  status?: CopyStatus.AVAILABLE | CopyStatus.LOST | CopyStatus.WITHDRAWN;
+  condition?: CopyCondition;
+  /** New home shelf */
+  homeLocationId?: string;
+  reason?: string;
+}
+
+export interface UpdateCopiesResponse {
+  updated: number;
+  /** Copies that already were as asked */
+  unchanged: number;
+}
+
+export interface ShelfOptionDto {
+  locationId: string;
+  code: string;
+  name: string;
+}
+
+export interface WaiveFinesRequest {
+  fineIds: string[];
+  reason: string;
+}
+
+export interface WaiveFinesResponse {
+  waived: number;
+  totalWaived: number;
+}
+
+export interface QuickFindReaderDto {
+  userId: string;
+  name: string;
+  email: string | null;
+  cardNumber: string;
+  role: string;
+}
+
+export interface QuickFindBookDto {
+  bookId: string;
+  title: string;
+  authorName: string | null;
+  isbn: string | null;
+}
+
+export interface QuickFindCopyDto {
+  copyId: string;
+  bookId: string;
+  barcode: string;
+  bookTitle: string;
+  status: CopyStatus;
+}
+
+export interface QuickFindResponse {
+  copies: QuickFindCopyDto[];
+  readers: QuickFindReaderDto[];
+  books: QuickFindBookDto[];
+}
+
+// ==========================================
+// Looking after copies
+// ==========================================
+
+export type ReplacementReason = 'DAMAGED' | 'LOST' | 'WORN';
+export type ReplacementSource = 'MANUAL' | 'CONDITION_ALERT' | 'RETURN' | 'LOST_LOAN';
+export type ReplacementStatus = 'REQUESTED' | 'APPROVED' | 'ORDERED' | 'RECEIVED' | 'CANCELLED';
+
+export interface ReplacementDto {
+  replacementId: string;
+  copyId: string;
+  barcode: string;
+  bookId: string;
+  bookTitle: string;
+  copyStatus: CopyStatus;
+  reason: ReplacementReason;
+  source: ReplacementSource;
+  notes: string | null;
+  estimatedCost: number;
+  status: ReplacementStatus;
+  requestedByName: string | null;
+  newBarcode: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReplacementListResponse {
+  items: ReplacementDto[];
+  openCount: number;
+  openCost: number;
+}
+
+export interface CreateReplacementRequest {
+  copyId: string;
+  reason: ReplacementReason;
+  notes?: string;
+  /** Left out: the edition's replacement cost. */
+  estimatedCost?: number;
+}
+
+export interface CopyHistoryEntryDto {
+  entryId: string;
+  kind: 'CONDITION' | 'REPAIRED' | 'DISMISSED' | 'REPLACEMENT_REQUESTED' | 'REPLACEMENT_CANCELLED' | 'REPLACED' | 'REPLACES';
+  oldCondition: CopyCondition | null;
+  newCondition: CopyCondition | null;
+  note: string | null;
+  actorName: string | null;
+  createdAt: string;
+}
+
+/** A copy that got worse at least twice since staff last dealt with it. */
+export interface ConditionAlertDto {
+  copyId: string;
+  barcode: string;
+  bookId: string;
+  bookTitle: string;
+  status: CopyStatus;
+  condition: CopyCondition;
+  timesWorse: number;
+  timesDamaged: number;
+  lastWorseAt: string;
+}
+
+export interface ResolveConditionAlertRequest {
+  decision: 'REPAIRED' | 'DISMISSED' | 'REPLACE';
+  /** Condition after a repair */
+  condition?: CopyCondition;
+  /** Required to dismiss */
+  note?: string;
+}
+
+export type StocktakeResult = 'FOUND' | 'MISPLACED' | 'WRONG_STATUS' | 'UNKNOWN' | 'MISSING';
+
+export interface StocktakeSummaryDto {
+  stocktakeId: string;
+  /** Null for the whole branch */
+  shelfId: string | null;
+  shelfCode: string | null;
+  status: 'OPEN' | 'COMPLETED' | 'CANCELLED';
+  startedAt: string;
+  finishedAt: string | null;
+  scanned: number;
+}
+
+export interface StocktakeItemDto {
+  result: StocktakeResult;
+  barcode: string;
+  copyId: string | null;
+  bookTitle: string | null;
+  copyStatus: CopyStatus | null;
+  /** Where it belongs */
+  homeShelf: string | null;
+  /** Where it was scanned */
+  scannedShelf: string | null;
+}
+
+export interface StocktakeDto extends StocktakeSummaryDto {
+  counts: Record<StocktakeResult, number>;
+  /** Everything except copies found where they belong. Shortened while open (see truncated). */
+  items: StocktakeItemDto[];
+  truncated: boolean;
+  markedLost: number;
+  moved: number;
+}
+
+export interface CompleteStocktakeRequest {
+  /** Mark copies that weren't found as lost */
+  markMissingLost: boolean;
+  /** Make the shelf a misplaced copy was found on its home shelf */
+  moveMisplaced: boolean;
+}
+
+export type WeedingReason = 'UNUSED' | 'DAMAGED' | 'SURPLUS';
+
+export interface WeedingCandidateDto {
+  copyId: string;
+  bookId: string;
+  barcode: string;
+  bookTitle: string;
+  shelfCode: string | null;
+  condition: CopyCondition;
+  status: CopyStatus;
+  addedAt: string;
+  lastLoanAt: string | null;
+  totalLoans: number;
+  reasons: WeedingReason[];
+}
+
+// ==========================================
+// Flexible fines
+// ==========================================
+
+export interface FineRulesDto {
+  /** Days overdue before the first fine */
+  gracePeriodDays: number;
+  /** Most one loan can be fined for being late; null for no limit */
+  maxPerLoan: number | null;
+  /** Late fines never go over what the book costs to replace */
+  capAtReplacementCost: boolean;
+  /** Daily rates that differ from the branch's normal one, by format */
+  formatRates: { format: string; dailyRate: number }[];
+}
+
+export interface FineRulesResponse extends FineRulesDto {
+  /** Formats in the catalog, to choose from */
+  formats: string[];
+}
+
+export interface FineEventDto {
+  eventId: string;
+  kind: 'AMNESTY' | 'READ_AWAY';
+  name: string;
+  /** Library-local days, YYYY-MM-DD, both included */
+  startsOn: string;
+  endsOn: string;
+  /** Amnesty: how much of each reader's existing fines is waived when it starts */
+  waiveUpTo: number | null;
+  /** Read away: taken off per book returned, up to maxPerReader in all */
+  amountPerBook: number | null;
+  maxPerReader: number | null;
+  status: 'UPCOMING' | 'ACTIVE' | 'ENDED' | 'CANCELLED';
+}
+
+export type CreateFineEventRequest = Pick<FineEventDto, 'kind' | 'name' | 'startsOn' | 'endsOn'> & {
+  waiveUpTo?: number;
+  amountPerBook?: number;
+  maxPerReader?: number;
+};
+
+export type WaiverRequestStatus = 'PENDING' | 'APPROVED' | 'PARTLY_APPROVED' | 'REJECTED';
+
+export interface WaiverRequestDto {
+  requestId: string;
+  readerUserId: string;
+  readerName: string | null;
+  message: string;
+  status: WaiverRequestStatus;
+  fineIds: string[];
+  bookTitles: string[];
+  /** Still owed on these fines now */
+  outstanding: number;
+  amountWaived: number | null;
+  decisionNote: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface DecideWaiverRequest {
+  decision: 'APPROVE' | 'PARTLY_APPROVE' | 'REJECT';
+  /** For PARTLY_APPROVE */
+  amount?: number;
+  /** Required to reject; the reader sees it */
+  note?: string;
 }

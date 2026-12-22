@@ -14,6 +14,7 @@ import { api } from '../../../api/client';
 import { LoanFilter, useCirculationPolicy, useDeskIds, useLoans, useRefreshDesk } from './queries';
 import { readerLabel } from './readerLabel';
 import { formatDate } from '../../../lib/dates';
+import { Dialog } from '../../ui/Dialog';
 
 const th: React.CSSProperties = { padding: '12px 16px', fontWeight: 600 };
 const td: React.CSSProperties = { padding: '12px 16px' };
@@ -83,8 +84,11 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
     if (!reason || confirm(`The reader is told: "${reason}"\n\nRenew it for them anyway?`)) renew.mutate(loan);
   };
 
+  const [losing, setLosing] = useState<LoanDto | null>(null);
+
   return (
   <Card style={{ padding: '0', overflow: 'hidden' }}>
+    {losing && <LostLoanDialog loan={losing} onClose={() => setLosing(null)} />}
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
         <thead>
@@ -132,7 +136,7 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
                 </td>
                 <td style={td}>
                   <StatusBadge
-                    status={loan.status === LoanStatus.RETURNED ? 'Returned' : isOverdue ? 'Overdue' : 'Active'}
+                    status={loan.status === LoanStatus.RETURNED ? 'Returned' : loan.status === LoanStatus.LOST ? 'Lost' : isOverdue ? 'Overdue' : 'Active'}
                   />
                 </td>
                 <td style={{ ...td, color: 'var(--muted)' }}>{loan.extensionCount}
@@ -143,6 +147,9 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
                     <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
                       <Button size="sm" variant="ghost" disabled={renew.isPending} onClick={() => askToRenew(loan)}>
                         Renew
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setLosing(loan)}>
+                        Lost
                       </Button>
                       <Button size="sm" variant="secondary" onClick={() => onReturn(loan.barcode)}>
                         Return
@@ -157,5 +164,46 @@ const LoansTable: React.FC<{ loans: LoanDto[]; onReturn: (barcode: string) => vo
       </table>
     </div>
   </Card>
+  );
+};
+
+const LostLoanDialog: React.FC<{ loan: LoanDto; onClose: () => void }> = ({ loan, onClose }) => {
+  const { orgId, libraryId } = useDeskIds();
+  const refresh = useRefreshDesk();
+  const { showToast } = useToast();
+  const [replace, setReplace] = useState(true);
+  const markLost = useMutation({
+    mutationFn: () => api.circulation.markLoanLost(orgId!, libraryId!, loan.loanId, replace),
+    onSuccess: () => {
+      showToast(`"${loan.bookTitle}" marked as lost${replace ? ' and a replacement requested' : ''}.`, 'success');
+      onClose();
+      void refresh();
+    },
+  });
+  return (
+    <Dialog
+      isOpen
+      onClose={onClose}
+      title={`Mark "${loan.bookTitle}" as lost?`}
+      description="This ends the loan and its late fines, and tells the reader. It can't be undone here. If the book turns up, return it as usual."
+    >
+      <label className="check-row">
+        <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+        Ask for this copy to be replaced
+      </label>
+      {markLost.isError && (
+        <div role="alert" style={{ color: 'var(--danger-text)', fontSize: '13px', marginTop: '10px' }}>
+          {(markLost.error as Error).message}
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px' }}>
+        <Button variant="secondary" onClick={onClose}>
+          Go back
+        </Button>
+        <Button variant="primary" disabled={markLost.isPending} onClick={() => markLost.mutate()}>
+          {markLost.isPending ? 'Saving...' : 'Mark as lost'}
+        </Button>
+      </div>
+    </Dialog>
   );
 };

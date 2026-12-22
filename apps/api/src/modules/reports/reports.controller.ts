@@ -6,10 +6,10 @@ import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
 import { ReportKind, ReportsService } from './reports.service';
 
-const KINDS: ReportKind[] = ['loans', 'fines', 'inventory', 'members'];
+const KINDS: ReportKind[] = ['loans', 'fines', 'inventory', 'members', 'weeding', 'replacements'];
 
 /**
- * Spreadsheet (CSV) downloads for library staff: loan history, fines, copy inventory and members.
+ * Spreadsheet (CSV) downloads for library staff: loan history, fines, copy inventory, members, weeding and replacements.
  * GET .../reports/loans.csv?from=2026-01-01&to=2026-12-31 (dates optional, inclusive).
  */
 @Controller('organizations/:orgId/libraries/:libraryId/reports')

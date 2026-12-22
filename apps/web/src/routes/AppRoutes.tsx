@@ -19,6 +19,7 @@ import {
   CatalogPage,
   CirculationPage,
   CommunityPage,
+  CopyCarePage,
   HomePage,
   InventoryPage,
   LibraryCardPage,
@@ -134,6 +135,7 @@ export const AppRoutes: React.FC = () => (
         <Route path="my-loans" element={<MyLoansPage />} />
         <Route path="card" element={<LibraryCardPage />} />
         <Route path="inventory" element={<RequireSection section="inventory"><InventoryPage /></RequireSection>} />
+        <Route path="copy-care" element={<RequireSection section="copy-care"><CopyCarePage /></RequireSection>} />
         <Route path="circulation" element={<RequireSection section="circulation"><CirculationPage /></RequireSection>} />
         <Route path="members" element={<RequireSection section="members"><MembersPage /></RequireSection>} />
         <Route path="analytics" element={<RequireSection section="analytics"><AnalyticsPage /></RequireSection>} />

@@ -13,6 +13,7 @@ import { lazyScreen } from '../lib/lazyScreens';
 const BookDetailsScreen = lazyScreen(() => import('../components/catalog/BookDetailsScreen'), 'BookDetailsScreen');
 const FloorPlanScreen = lazyScreen(() => import('../components/locations/FloorPlanScreen'), 'FloorPlanScreen');
 const InventoryScreen = lazyScreen(() => import('../components/inventory/InventoryScreen'), 'InventoryScreen');
+const CopyCareScreen = lazyScreen(() => import('../components/copy-care/CopyCareScreen'), 'CopyCareScreen');
 const CirculationDeskScreen = lazyScreen(() => import('../components/circulation/CirculationDeskScreen'), 'CirculationDeskScreen');
 const ReaderCirculationScreen = lazyScreen(() => import('../components/circulation/ReaderCirculationScreen'), 'ReaderCirculationScreen');
 const CommunityScreen = lazyScreen(() => import('../components/community/CommunityScreen'), 'CommunityScreen');
@@ -110,6 +111,8 @@ export const InventoryPage: React.FC = () => {
   const { openBook, openRack } = useLibraryNav();
   return <InventoryScreen onSelectBook={openBook} onLocateRack={openRack} />;
 };
+
+export const CopyCarePage: React.FC = () => <CopyCareScreen onSelectBook={useLibraryNav().openBook} />;
 
 export const MapPage: React.FC = () => {
   const { openBook } = useLibraryNav();

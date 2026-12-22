@@ -1,6 +1,18 @@
-import { IsString, IsNotEmpty, IsEnum, IsNumber, IsPositive, IsOptional, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsString,
+  IsNotEmpty,
+  IsEnum,
+  IsNumber,
+  IsPositive,
+  IsOptional,
+  IsUUID,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
-import { FineType, FineStatus } from '@library/contracts';
+import { BATCH_LIMIT, FineType, FineStatus } from '@library/contracts';
 
 export class FinesQueryDto {
   @IsOptional()
@@ -60,6 +72,20 @@ export class PayFineDto {
 }
 
 export class WaiveFineDto {
+  @IsString()
+  @IsNotEmpty()
+  reason: string;
+}
+
+export class UndoWaiveDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(BATCH_LIMIT)
+  @IsUUID(undefined, { each: true })
+  fineIds: string[];
+}
+
+export class WaiveFinesDto extends UndoWaiveDto {
   @IsString()
   @IsNotEmpty()
   reason: string;

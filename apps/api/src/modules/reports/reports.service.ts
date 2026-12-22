@@ -1,12 +1,15 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
+import { weedingCandidates } from '../copy-care/weeding';
 import { CsvValue, toCsv } from './csv';
+
+const WEEDING_YEARS = 2;
 
 /** Upper bound on rows in one file, so a huge library can't tie up the API building one export. */
 export const MAX_EXPORT_ROWS = 50_000;
 
-export type ReportKind = 'loans' | 'fines' | 'inventory' | 'members';
+export type ReportKind = 'loans' | 'fines' | 'inventory' | 'members' | 'weeding' | 'replacements';
 
 export interface DateRange {
   from?: string;
@@ -56,6 +59,10 @@ export class ReportsService {
         return this.inventory(ds, libraryId, tz);
       case 'members':
         return this.members(ds, libraryId, tz);
+      case 'weeding':
+        return this.weeding(ds, libraryId);
+      case 'replacements':
+        return this.replacements(ds, libraryId, tz, from, to);
     }
   }
 
@@ -177,6 +184,44 @@ export class ReportsService {
       ['Barcode', 'Title', 'Authors', 'Genres', 'ISBN', 'Format', 'Status', 'Condition', 'Home shelf', 'On loan to', 'Due back', 'Replacement cost', 'Added'],
       rows.map((r: any): CsvValue[] => [
         r.barcode, r.title, r.authors, r.categories, r.isbn, r.format, r.status, r.condition, r.shelf, r.borrower, r.due, r.cost, r.added,
+      ]),
+    );
+  }
+
+  private async weeding(ds: DataSource, libraryId: string) {
+    const rows = await weedingCandidates(ds, libraryId, WEEDING_YEARS, MAX_EXPORT_ROWS);
+    const why = { UNUSED: `Not borrowed for ${WEEDING_YEARS} years`, DAMAGED: 'Damaged', SURPLUS: 'More copies than needed' };
+    const day = (at: string | null) => (at ? new Date(at).toISOString().slice(0, 10) : null);
+    return toCsv(
+      ['Barcode', 'Title', 'Shelf', 'Condition', 'Status', 'Added', 'Last borrowed', 'Loans all time', 'Why'],
+      rows.map((r): CsvValue[] => [
+        r.barcode, r.bookTitle, r.shelfCode, r.condition, r.status, day(r.addedAt), day(r.lastLoanAt), r.totalLoans,
+        r.reasons.map((reason) => why[reason]).join('; '),
+      ]),
+    );
+  }
+
+  private async replacements(ds: DataSource, libraryId: string, tz: string, from?: string, to?: string) {
+    const params: unknown[] = [libraryId, tz];
+    const rows = await ds.query(
+      `SELECT c."barcode", b."title", r."reason", r."status", r."estimated_cost"::float AS "cost", r."notes",
+              rp."display_name" AS "by", ${this.ts('r."created_at"')} AS "created", ${this.ts('r."updated_at"')} AS "updated",
+              n."barcode" AS "newBarcode", r."cancel_reason" AS "cancelReason"
+       FROM "copy_replacements" r
+       JOIN "book_copies" c ON c."copy_id" = r."copy_id"
+       JOIN "book_editions" e ON e."edition_id" = c."edition_id"
+       JOIN "books" b ON b."book_id" = e."book_id"
+       LEFT JOIN "book_copies" n ON n."copy_id" = r."new_copy_id"
+       LEFT JOIN "reader_profiles" rp ON rp."user_id" = r."requested_by_user_id"
+       WHERE r."library_id" = $1${this.dateFilter('r."created_at"', params, from, to)}
+       ORDER BY r."created_at" DESC
+       LIMIT ${MAX_EXPORT_ROWS}`,
+      params,
+    );
+    return toCsv(
+      ['Barcode', 'Title', 'Reason', 'Status', 'Estimated cost', 'Notes', 'Requested by', 'Requested', 'Last change', 'New barcode', 'Why cancelled'],
+      rows.map((r: any): CsvValue[] => [
+        r.barcode, r.title, r.reason, r.status, r.cost, r.notes, r.by, r.created, r.updated, r.newBarcode, r.cancelReason,
       ]),
     );
   }

@@ -7,11 +7,16 @@ import {
   ForbiddenException,
   Optional,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { extractRow } from './circulation-sql';
+import { releaseCopy } from './release-copy';
+import { recordCondition } from '../copy-care/copy-history';
+import { hasOpenReplacement, raiseReplacement } from '../copy-care/raise-replacement';
+import { creditReturnedBook } from '../fines/fine-events';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import { formatLibraryDate } from '../../common/library-date';
 import { RenewalFacts, renewalFor } from './loan-renewal';
@@ -21,6 +26,7 @@ import {
   LoanStatus,
   ReservationStatus,
   CopyStatus,
+  CopyCondition,
 } from '@library/contracts';
 import {
   CheckoutDto,
@@ -183,7 +189,8 @@ export class LoansService {
 
       // 5. Create Loan Record
       const calendar = await loadLibraryCalendar(manager, libraryId);
-      const dueAt = calendar.nextOpen(new Date(Date.now() + policy.loanPeriodDays * 24 * 60 * 60 * 1000));
+      const intendedDueAt = new Date(Date.now() + policy.loanPeriodDays * 24 * 60 * 60 * 1000);
+      const dueAt = calendar.nextOpen(intendedDueAt);
       const policySnapshot = {
         loanPeriodDays: policy.loanPeriodDays,
         maxExtensions: policy.maxExtensions,
@@ -195,8 +202,8 @@ export class LoansService {
         await manager.query(
           `INSERT INTO "loans" (
             "library_id", "copy_id", "reader_user_id", "reservation_id", "checked_out_by_user_id",
-            "checked_out_at", "due_at", "status", "extension_count", "policy_snapshot"
-          ) VALUES ($1, $2, $3, $4, $5, NOW(), $6, 'ACTIVE', 0, $7)
+            "checked_out_at", "due_at", "status", "extension_count", "policy_snapshot", "intended_due_at"
+          ) VALUES ($1, $2, $3, $4, $5, NOW(), $6, 'ACTIVE', 0, $7, $8)
           RETURNING *`,
           [
             libraryId,
@@ -206,6 +213,7 @@ export class LoansService {
             staffUserId,
             dueAt.toISOString(),
             JSON.stringify(policySnapshot),
+            intendedDueAt.toISOString(),
           ],
         ),
       );
@@ -219,7 +227,13 @@ export class LoansService {
       );
 
       // 7. Fulfill linked reservation if present
+      let reservationBefore: Record<string, any> | null = null;
       if (linkedReservationId) {
+        [reservationBefore] = await manager.query(
+          `SELECT "reservation_id" as "reservationId", "status", "assigned_copy_id" as "assignedCopyId"
+           FROM "reservations" WHERE "reservation_id" = $1`,
+          [linkedReservationId],
+        );
         await manager.query(
           `UPDATE "reservations"
            SET "status" = 'FULFILLED', "fulfilled_at" = NOW(), "assigned_copy_id" = $1
@@ -227,11 +241,14 @@ export class LoansService {
           [copy.copy_id, linkedReservationId],
         );
       }
+      const releasedCopy = await this.releaseUnusedCopy(manager, libraryId, reservationBefore, copy.copy_id);
 
       // The book has left the reader's want-to-read list: they have it now.
-      await manager.query(
-        `DELETE FROM "wishlist_items" WHERE "library_id" = $1 AND "user_id" = $2 AND "book_id" = $3`,
-        [libraryId, dto.readerUserId, copy.bookId],
+      const wished = extractRow(
+        await manager.query(
+          `DELETE FROM "wishlist_items" WHERE "library_id" = $1 AND "user_id" = $2 AND "book_id" = $3 RETURNING *`,
+          [libraryId, dto.readerUserId, copy.bookId],
+        ),
       );
 
       // 8. Notifications and Audit Logging
@@ -245,7 +262,15 @@ export class LoansService {
             title: `Book Checked Out: ${copy.bookTitle}`,
             body: `You checked out "${copy.bookTitle}" (${copy.barcode}). Due on ${formatLibraryDate(dueAt, calendar.timeZone)}.`,
             dedupeKey: `notif-loan-${newLoan.loan_id}`,
-            payload: { loanId: newLoan.loan_id, barcode: copy.barcode, dueAt: dueAt.toISOString() },
+            payload: {
+              loanId: newLoan.loan_id,
+              barcode: copy.barcode,
+              dueAt: dueAt.toISOString(),
+              // For undoing the checkout. Kept here, not in the audit log: only the reader may see their list.
+              ...(wished.book_id
+                ? { wishlist: { bookId: wished.book_id, waiting: wished.waiting, createdAt: wished.created_at } }
+                : {}),
+            },
           },
           manager,
         );
@@ -260,6 +285,13 @@ export class LoansService {
             action: 'CHECKOUT_BOOK',
             entityType: 'LOAN',
             entityId: newLoan.loan_id,
+            // What DeskUndoService puts back
+            oldValue: {
+              copyStatus: copy.status,
+              copyLocationId: copy.current_location_id,
+              reservation: reservationBefore,
+              releasedCopy,
+            },
             newValue: { readerUserId: dto.readerUserId, barcode: copy.barcode, dueAt: dueAt.toISOString() },
           },
           manager,
@@ -290,6 +322,30 @@ export class LoansService {
         policySnapshot,
       };
     });
+  }
+
+  /**
+   * A reader with a hold may take a different copy than the one set aside for them.
+   * That one goes to the next reader waiting, or back on the shelf.
+   */
+  private async releaseUnusedCopy(
+    manager: EntityManager,
+    libraryId: string,
+    hold: Record<string, any> | null,
+    takenCopyId: string,
+  ) {
+    if (!hold?.assignedCopyId || hold.assignedCopyId === takenCopyId) return null;
+    const [unused] = await manager.query(
+      `SELECT * FROM "book_copies" WHERE "copy_id" = $1 AND "status" = 'ON_HOLD' FOR UPDATE`,
+      [hold.assignedCopyId],
+    );
+    if (!unused) return null;
+    const next = await releaseCopy(manager, { copyId: unused.copy_id, editionId: unused.edition_id, libraryId });
+    return {
+      copyId: unused.copy_id,
+      locationId: unused.current_location_id,
+      nextReservationId: next?.reservation_id ?? null,
+    };
   }
 
   /**
@@ -388,41 +444,41 @@ export class LoansService {
         );
       }
 
-      // 4. Check for next FIFO waitlisted reservation
-      const waitlistRows = await manager.query(
-        `SELECT * FROM "reservations"
-         WHERE "library_id" = $1 AND "edition_id" = $2 AND "status" = 'WAITLISTED'
-         ORDER BY "created_at" ASC
-         LIMIT 1
-         FOR UPDATE`,
-        [libraryId, copy.edition_id],
-      );
+      const loanId = closedLoan?.loanId;
+      if (dto.condition) {
+        await recordCondition(manager, {
+          libraryId, copyId: copy.copy_id, actorUserId: staffUserId, from: copy.condition, to: dto.condition, loanId,
+        });
+      }
+      const replacementId =
+        dto.requestReplacement && !(await hasOpenReplacement(manager, copy.copy_id))
+          ? await raiseReplacement(manager, copy, {
+              libraryId,
+              actorUserId: staffUserId,
+              reason: (dto.condition ?? copy.condition) === CopyCondition.DAMAGED ? 'DAMAGED' : 'WORN',
+              source: 'RETURN',
+              loanId,
+            })
+          : null;
+      const credit = closedLoan
+        ? await creditReturnedBook(manager, {
+            libraryId,
+            readerUserId: closedLoan.readerUserId!,
+            bookId: copy.bookId,
+            loanId: closedLoan.loanId,
+            today: (await loadLibraryCalendar(manager, libraryId)).localDate(new Date()),
+          })
+        : null;
 
+      // 4. Set it aside for the next reader waiting, or put it back on the shelf
+      const allocatedRes = await releaseCopy(manager, {
+        copyId: copy.copy_id,
+        editionId: copy.edition_id,
+        libraryId,
+      });
+      const finalCopyStatus = allocatedRes ? CopyStatus.ON_HOLD : CopyStatus.AVAILABLE;
       let nextReservation: ReservationDto | undefined;
-      let finalCopyStatus: CopyStatus = CopyStatus.AVAILABLE;
-
-      if (waitlistRows.length > 0) {
-        const nextRes = waitlistRows[0];
-        // Allocate copy to next reservation (pickup countdown does NOT start until physically ready)
-        const allocatedRes = extractRow(
-          await manager.query(
-            `UPDATE "reservations"
-             SET "status" = 'ALLOCATED', "assigned_copy_id" = $1, "allocated_at" = NOW()
-             WHERE "reservation_id" = $2
-             RETURNING *`,
-            [copy.copy_id, nextRes.reservation_id],
-          ),
-        );
-
-        // Put copy on hold at its home location
-        await manager.query(
-          `UPDATE "book_copies"
-           SET "status" = 'ON_HOLD', "current_location_id" = "home_location_id", "updated_at" = NOW()
-           WHERE "copy_id" = $1`,
-          [copy.copy_id],
-        );
-        finalCopyStatus = CopyStatus.ON_HOLD;
-
+      if (allocatedRes) {
         nextReservation = {
           reservationId: allocatedRes.reservation_id,
           libraryId,
@@ -441,15 +497,6 @@ export class LoansService {
           fulfilledAt: null,
           cancelledAt: null,
         };
-      } else {
-        // No waitlist: return copy to available
-        await manager.query(
-          `UPDATE "book_copies"
-           SET "status" = 'AVAILABLE', "current_location_id" = "home_location_id", "updated_at" = NOW()
-           WHERE "copy_id" = $1`,
-          [copy.copy_id],
-        );
-        finalCopyStatus = CopyStatus.AVAILABLE;
       }
 
       this.logger.log(
@@ -466,7 +513,7 @@ export class LoansService {
               libraryId,
               eventType: 'LOAN_RETURNED',
               title: `Book Returned: ${closedLoan.bookTitle}`,
-              body: `You returned "${closedLoan.bookTitle}" (${closedLoan.barcode}). Thank you!`,
+              body: `You returned "${closedLoan.bookTitle}" (${closedLoan.barcode}). Thank you!${credit ? ` ${credit.eventName}: ${credit.amount.toFixed(2)} came off your fines.` : ''}`,
               dedupeKey: `notif-return-${closedLoan.loanId}`,
               payload: { loanId: closedLoan.loanId, barcode: closedLoan.barcode, returnedAt: closedLoan.returnedAt },
             },
@@ -483,6 +530,15 @@ export class LoansService {
               action: 'RETURN_BOOK',
               entityType: 'LOAN',
               entityId: closedLoan.loanId,
+              // What DeskUndoService puts back
+              oldValue: {
+                loanStatus: loanRows[0].status,
+                inReaderHistory: loanRows[0].in_reader_history,
+                condition: copy.condition,
+                nextReservationId: nextReservation?.reservationId ?? null,
+                replacementId,
+                credit,
+              },
               newValue: { barcode: copy.barcode, condition: dto.condition, nextStatus: finalCopyStatus },
             },
             manager,
@@ -568,10 +624,11 @@ export class LoansService {
           `UPDATE "loans"
            SET "extension_count" = "extension_count" + 1,
                "due_at" = $1,
+               "intended_due_at" = NOW() + make_interval(days => $3),
                "status" = 'ACTIVE'
            WHERE "loan_id" = $2
            RETURNING *`,
-          [newDueAt.toISOString(), loanId],
+          [newDueAt.toISOString(), loanId, policy.loanPeriodDays],
         ),
       );
 

@@ -16,10 +16,13 @@ import {
   CreateManualFineDto,
   PayFineDto,
   WaiveFineDto,
+  WaiveFinesDto,
+  UndoWaiveDto,
 } from './dto/fines.dto';
 import {
   FineDto,
   GenerateOverdueFinesResponse,
+  WaiveFinesResponse,
   OrgRole,
 } from '@library/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -93,6 +96,32 @@ export class FinesController {
     @Body() dto: PayFineDto,
   ): Promise<{ fine: FineDto; newWalletBalance: number }> {
     return this.finesService.payFine(orgId, libraryId, user.userId, fineId, dto);
+  }
+
+  /** Waives up to 200 fines for one reason */
+  @Post('batch-waive')
+  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async waiveFines(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: WaiveFinesDto,
+  ): Promise<WaiveFinesResponse> {
+    return this.finesService.waiveFines(orgId, libraryId, user.userId, dto);
+  }
+
+  /** Takes back waivers made moments ago by the same person */
+  @Post('undo-waive')
+  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  async undoWaive(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UndoWaiveDto,
+  ): Promise<{ undone: boolean }> {
+    return this.finesService.undoWaive(orgId, libraryId, user.userId, dto.fineIds);
   }
 
   /**

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import { FineDto, ReservationDto } from '@library/contracts';
 import {
   AlertTriangle,
@@ -20,18 +21,20 @@ import { Card, KpiCard } from '../ui/Card';
 import { Tabs } from '../ui/Tabs';
 import { useToast } from '../ui/Toast';
 import { CardLookupPanel } from './CardLookupPanel';
-import { useCirculationPolicy, useCirculationStats, useDeskIds, useFines, useRefreshDesk } from './desk/queries';
+import { useCirculationPolicy, useCirculationStats, useDeskIds, useFines, useRefreshDesk, useWaiverRequests } from './desk/queries';
 import { LoansTab } from './desk/LoansTab';
 import { ReservationsTab } from './desk/ReservationsTab';
 import { FinesTab } from './desk/FinesTab';
 import { AuditTab } from './desk/AuditTab';
+import { WaiverRequestsTab } from './desk/WaiverRequestsTab';
 import { CheckoutDialog, CheckoutPrefill } from './desk/CheckoutDialog';
 import { ReturnDialog } from './desk/ReturnDialog';
 import { AssessFineDialog, WaiveFineDialog } from './desk/FineDialogs';
 import { PolicyDialog } from './desk/PolicyDialog';
 import { readerLabel } from './desk/readerLabel';
+import type { DeskLinkState } from '../shell/QuickFind';
 
-type DeskTab = 'loans' | 'reservations' | 'fines' | 'audit';
+type DeskTab = 'loans' | 'reservations' | 'fines' | 'waivers' | 'audit';
 
 /**
  * The circulation desk. Each stat tile and each tab loads (and can fail) on its own,
@@ -46,12 +49,16 @@ export const CirculationDeskScreen: React.FC = () => {
   const [checkout, setCheckout] = useState<CheckoutPrefill | null>(null);
   const [returnBarcode, setReturnBarcode] = useState<string | null>(null);
   const [assessReaderId, setAssessReaderId] = useState<string | null>(null);
-  const [waiveFine, setWaiveFine] = useState<FineDto | null>(null);
+  const [waiveFines, setWaiveFines] = useState<FineDto[]>(NO_FINES);
+  const location = useLocation();
+  const linkedCard = (location.state as DeskLinkState | null)?.cardNumber;
   const [showPolicy, setShowPolicy] = useState(false);
 
   const stats = useCirculationStats();
   const policy = useCirculationPolicy();
   const allFines = useFines('all'); // outstanding total for the fines tile (shared with the Fines tab's default view)
+  const waivers = useWaiverRequests();
+  const waiting = waivers.data?.filter((r) => r.status === 'PENDING').length;
   const currency = policy.data?.currencyCode || 'INR';
 
   const expirySweep = useMutation({
@@ -223,7 +230,7 @@ export const CirculationDeskScreen: React.FC = () => {
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <Button size="sm" variant="secondary" onClick={() => openAssess()} iconLeft={<Receipt size={14} />}>
             Assess Fine
           </Button>
@@ -240,6 +247,8 @@ export const CirculationDeskScreen: React.FC = () => {
       <CardLookupPanel
         orgId={orgId}
         libraryId={libraryId}
+        openCard={linkedCard}
+        openKey={location.key}
         onCheckoutForReader={(reader) =>
           openCheckout({ readerId: reader.userId, readerLabel: `${reader.name} · card ${reader.cardNumber}` })
         }
@@ -260,6 +269,7 @@ export const CirculationDeskScreen: React.FC = () => {
             { id: 'loans', label: 'Active & Recent Loans' },
             { id: 'reservations', label: 'Hold Waitlist & Ready Copies' },
             { id: 'fines', label: allFines.data ? `Fines & Waivers (${allFines.data.total})` : 'Fines & Waivers' },
+            { id: 'waivers', label: 'Waiver Requests', count: waiting || undefined },
             { id: 'audit', label: 'System Audit Logs' },
           ]}
           activeTab={activeTab}
@@ -280,7 +290,8 @@ export const CirculationDeskScreen: React.FC = () => {
           }
         />
       )}
-      {activeTab === 'fines' && <FinesTab currency={currency} onAssess={() => openAssess()} onWaive={setWaiveFine} />}
+      {activeTab === 'fines' && <FinesTab currency={currency} onAssess={() => openAssess()} onWaive={setWaiveFines} />}
+      {activeTab === 'waivers' && <WaiverRequestsTab query={waivers} currency={currency} />}
       {activeTab === 'audit' && <AuditTab />}
 
       <CheckoutDialog isOpen={checkout !== null} prefill={checkout ?? NO_PREFILL} onClose={() => setCheckout(null)} />
@@ -291,10 +302,11 @@ export const CirculationDeskScreen: React.FC = () => {
         currency={currency}
         onClose={() => setAssessReaderId(null)}
       />
-      <WaiveFineDialog fine={waiveFine} currency={currency} onClose={() => setWaiveFine(null)} />
+      <WaiveFineDialog fines={waiveFines} currency={currency} onClose={() => setWaiveFines(NO_FINES)} />
       <PolicyDialog isOpen={showPolicy} policy={policy.data} onClose={() => setShowPolicy(false)} />
     </div>
   );
 };
 
 const NO_PREFILL: CheckoutPrefill = {};
+const NO_FINES: FineDto[] = [];

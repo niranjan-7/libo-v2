@@ -7,6 +7,9 @@ import { AuditModule } from '../audit/audit.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { FinesService } from './fines.service';
 import { FinesController } from './fines.controller';
+import { FineRulesController } from './fine-rules.controller';
+import { FineRulesService } from './fine-rules.service';
+import { WaiverRequestsService } from './waiver-requests.service';
 
 @Module({
   imports: [
@@ -16,8 +19,8 @@ import { FinesController } from './fines.controller';
     AuditModule,
     WalletModule,
   ],
-  providers: [FinesService],
-  controllers: [FinesController],
+  providers: [FinesService, FineRulesService, WaiverRequestsService],
+  controllers: [FinesController, FineRulesController],
   exports: [FinesService],
 })
 export class FinesModule {}

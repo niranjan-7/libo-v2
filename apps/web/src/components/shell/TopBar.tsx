@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bell, Code2, Library, LogOut, Menu, Moon, Palette, Shield, Sun } from 'lucide-react';
+import { ArrowLeft, Bell, Code2, Library, LogOut, Menu, Moon, Palette, Search, Shield, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
 import { paths, rolePillClass, titleForPath } from './navigation';
@@ -12,6 +12,8 @@ interface TopBarProps {
   onToggleMobileNav: () => void;
   onOpenAppearance: () => void;
   onOpenNotifications: () => void;
+  /** Staff inside a library only */
+  onOpenQuickFind?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -20,6 +22,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleMobileNav,
   onOpenAppearance,
   onOpenNotifications,
+  onOpenQuickFind,
 }) => {
   const { user, logout } = useAuth();
   const { theme, toggleDarkMode } = useTheme();
@@ -89,6 +92,18 @@ export const TopBar: React.FC<TopBarProps> = ({
         <Shield size={11} style={{ marginRight: '4px' }} />
         {libraryId ? `${effectiveRole} • ${currentBranchName}` : effectiveRole}
       </span>
+
+      {onOpenQuickFind && (
+        <button
+          onClick={onOpenQuickFind}
+          className="icon-btn"
+          title="Find a member, book or copy (Ctrl+K)"
+          aria-label="Find a member, book or copy"
+          aria-keyshortcuts="Control+K Meta+K"
+        >
+          <Search size={16} />
+        </button>
+      )}
 
       <button onClick={onOpenAppearance} className="icon-btn" title="Customize theme & appearance" aria-label="Customize theme & appearance">
         <Palette size={16} />

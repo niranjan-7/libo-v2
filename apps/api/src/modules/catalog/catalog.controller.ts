@@ -24,12 +24,22 @@ import {
   CatalogImportResponse,
   CoverRefreshResponse,
   AlsoBorrowedBookDto,
+  ShelfOptionDto,
+  UpdateCopiesResponse,
 } from '@library/contracts';
 import { CatalogService } from './catalog.service';
 import { CatalogImportService } from './catalog-import.service';
 import { AlsoBorrowedService } from './also-borrowed.service';
+import { CopyBatchService } from './copy-batch.service';
 import { isDemoSeedEnabled } from '../../config/env.validation';
-import { BookLookupDto, CatalogImportDto, CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/catalog.dto';
+import {
+  BookLookupDto,
+  CatalogImportDto,
+  CatalogQueryDto,
+  CreateBookCopyDto,
+  InventoryQueryDto,
+  UpdateCopiesDto,
+} from './dto/catalog.dto';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
@@ -44,6 +54,7 @@ export class CatalogController {
     private readonly catalogService: CatalogService,
     private readonly catalogImportService: CatalogImportService,
     private readonly alsoBorrowedService: AlsoBorrowedService,
+    private readonly copyBatchService: CopyBatchService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -146,6 +157,26 @@ export class CatalogController {
     @Body() dto: CreateBookCopyDto,
   ): Promise<BookCopyDto> {
     return this.catalogService.createCopy(orgId, libraryId, dto);
+  }
+
+  /** Marks up to 200 copies lost, withdrawn or back in circulation, changes their condition, or moves them. */
+  @Post('inventory/batch')
+  @RequireLibraryStaff()
+  @HttpCode(HttpStatus.OK)
+  async updateCopies(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateCopiesDto,
+  ): Promise<UpdateCopiesResponse> {
+    return this.copyBatchService.updateCopies(orgId, libraryId, user.userId, dto);
+  }
+
+  /** Every shelf in the library, for choosing where copies go */
+  @Get('locations/shelves')
+  @RequireLibraryStaff()
+  async getShelves(@Param('orgId') orgId: string, @Param('libraryId') libraryId: string): Promise<ShelfOptionDto[]> {
+    return this.copyBatchService.getShelves(orgId, libraryId);
   }
 
   /**

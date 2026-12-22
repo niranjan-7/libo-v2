@@ -772,6 +772,12 @@ body.dark .book-card:hover {
   white-space: nowrap;
 }
 
+/* :where keeps this below the coloured pills. */
+:where(body.dark) .pill {
+  background: color-mix(in srgb, var(--muted) 18%, var(--surface));
+  color: var(--muted);
+}
+
 .pill.green {
   background: var(--success);
   color: var(--success-text);
@@ -1090,11 +1096,12 @@ tbody tr:hover {
 
 /* Animations & Transitions */
 .tab-content-enter {
-  animation: enterFadeSlide 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  /* Not "forwards": a transform left behind would confine dialogs to the page area. */
+  animation: enterFadeSlide 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .sidebar-animated {
-  animation: slideInLeft 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: slideInLeft 0.22s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 /* Exit Library Back Button */
@@ -2456,7 +2463,7 @@ body.dark .home-section-head a {
 @media (max-width: 780px) {
   .app-topbar {
     height: 60px;
-    gap: 8px;
+    gap: 6px;
   }
   .top-extra,
   .top-crumbs > :not(.top-page) {
@@ -2533,4 +2540,186 @@ body.dark .home-section-head a {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ============================================================
+   Staff quick-find and the Undo button on messages
+   ============================================================ */
+.toast-action {
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 8px;
+  padding: 5px 12px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+.quick-find-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+}
+.quick-find-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--focus);
+}
+.quick-find-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none !important; /* the box around it shows focus */
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+.quick-find-message {
+  margin: 14px 2px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.quick-find ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.quick-find-group {
+  padding: 12px 12px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.quick-find [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.quick-find [role='option'] svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.quick-find [role='option'] span {
+  min-width: 0;
+}
+.quick-find [role='option'] strong,
+.quick-find [role='option'] small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-find [role='option'] small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.quick-find [role='option'][aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+/* ============================================================
+   Copy care and fine rules
+   ============================================================ */
+.care-table {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.care-table .data-table {
+  min-width: 680px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.care-table th {
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.care-table td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.care-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.care-history {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.care-history li .care-note {
+  display: block;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.event-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.event-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.stocktake-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.stocktake-counts > div {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.stocktake-counts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.stocktake-counts dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
 }

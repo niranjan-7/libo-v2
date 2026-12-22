@@ -8,6 +8,7 @@ import { useToast } from '../../ui/Toast';
 import { CameraScanButton } from '../../scanner/CameraScanner';
 import { CardScanForm, useCardLookup } from '../CardLookupPanel';
 import { useDeskIds, useRefreshDesk } from './queries';
+import { useUndoToast } from './useUndoToast';
 import { formatDate } from '../../../lib/dates';
 
 /** What the checkout dialog opens with (e.g. from a card scan or a ready hold). */
@@ -26,6 +27,7 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
   const { orgId, libraryId } = useDeskIds();
   const refresh = useRefreshDesk();
   const { showToast } = useToast();
+  const showUndo = useUndoToast();
   const [barcode, setBarcode] = useState('');
   const [readerId, setReaderId] = useState('');
   const [readerLabel, setReaderLabel] = useState('');
@@ -47,7 +49,12 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
         reservationId: reservationId.trim() || undefined,
       }),
     onSuccess: (loan) => {
-      showToast(`Book "${loan.bookTitle}" checked out! Due on ${formatDate(loan.dueAt)}`, 'success');
+      showUndo(
+        `Book "${loan.bookTitle}" checked out! Due on ${formatDate(loan.dueAt)}`,
+        'success',
+        () => api.circulation.undoCheckout(orgId!, libraryId!, loan.loanId),
+        `Checkout of "${loan.bookTitle}" undone.`,
+      );
       onClose();
       refresh();
     },
