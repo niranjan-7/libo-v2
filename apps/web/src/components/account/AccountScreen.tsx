@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SecurityDto } from '@library/contracts';
-import { Download, Laptop, ShieldCheck, Smartphone } from 'lucide-react';
+import { Download, KeyRound, Laptop, ShieldCheck, Smartphone } from 'lucide-react';
 import { api, withSignal } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatDateTime } from '../../lib/dates';
@@ -39,6 +39,7 @@ export const AccountScreen: React.FC = () => {
       <SectionStatus query={query} loadingMessage="Loading your account...">
         {(security) => (
           <>
+            <PasswordCard security={security} onChange={refresh} />
             <TwoStepCard security={security} onChange={refresh} />
             <DevicesCard security={security} onChange={refresh} />
             <DataCard twoFactorOn={security.twoFactorEnabled} />
@@ -53,6 +54,39 @@ interface CardProps {
   security: SecurityDto;
   onChange: () => void;
 }
+
+const PasswordCard: React.FC<CardProps> = ({ security, onChange }) => {
+  const { showToast } = useToast();
+  const [changing, setChanging] = useState(false);
+  return (
+    <Card style={{ padding: '22px' }}>
+      <h2>
+        <KeyRound size={18} aria-hidden="true" /> Password
+      </h2>
+      <p>Choose a new one if someone else may know it.</p>
+      <Button size="sm" variant="secondary" onClick={() => setChanging(true)}>
+        Change password
+      </Button>
+      {changing && (
+        <ConfirmDialog
+          title="Change password"
+          description="Your other devices are signed out."
+          confirmLabel="Save new password"
+          password
+          newPassword
+          code={security.twoFactorEnabled}
+          onConfirm={async (password, code, newPassword) => {
+            await api.auth.changePassword(password, newPassword, code || undefined);
+            showToast('Your password is changed, and your other devices are signed out.', 'success');
+            setChanging(false);
+            onChange();
+          }}
+          onClose={() => setChanging(false)}
+        />
+      )}
+    </Card>
+  );
+};
 
 const TwoStepCard: React.FC<CardProps> = ({ security, onChange }) => {
   const { showToast } = useToast();

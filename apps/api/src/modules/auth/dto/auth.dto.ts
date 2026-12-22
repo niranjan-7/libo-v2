@@ -56,10 +56,35 @@ export class PasswordAndCodeDto extends PasswordDto {
   code!: string;
 }
 
-export class DeleteAccountDto extends PasswordDto {
-  /** Needed with two-step sign-in on */
+/** The code is needed with two-step sign-in on */
+export class ConfirmIdentityDto extends PasswordDto {
   @IsOptional()
   @IsString()
   @MaxLength(30)
   code?: string;
+}
+
+export class ChangePasswordDto extends ConfirmIdentityDto {
+  @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters long' })
+  @MaxLength(200)
+  newPassword!: string;
+}
+
+export class ForgotPasswordDto {
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toLowerCase() : value)
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  token!: string;
+
+  @IsString()
+  @MinLength(8, { message: 'Password must be at least 8 characters long' })
+  @MaxLength(200)
+  password!: string;
 }

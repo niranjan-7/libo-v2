@@ -187,6 +187,12 @@ export interface RecoveryCodesDto {
   recoveryCodes: string[];
 }
 
+/** The same whether or not the address has an account */
+export interface ForgotPasswordResponse {
+  /** False when this server can't send email, so staff have to be asked */
+  emailAvailable: boolean;
+}
+
 export interface AccountDeletionDto {
   /** What has to be settled first */
   blockers: string[];

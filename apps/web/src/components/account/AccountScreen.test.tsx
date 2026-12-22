@@ -41,6 +41,34 @@ describe('AccountScreen', () => {
     await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
   });
 
+  it('changes the password, asking for a code only with two-step sign-in on', async () => {
+    const load = open({ twoFactorEnabled: true, recoveryCodesLeft: 10 });
+    const change = vi
+      .spyOn(api.auth, 'changePassword')
+      .mockRejectedValueOnce(new Error("That password isn't right."))
+      .mockResolvedValueOnce();
+    await screen.findByText('Password');
+    click('Change password');
+    const save = () => screen.getByRole('button', { name: 'Save new password' }) as HTMLButtonElement;
+    type('Current password', 'Password123!');
+    type('New password', 'a-new-one');
+    type('New password again', 'a-new-one');
+    expect(save().disabled).toBe(true);
+    type('Code from your authenticator app', '123456');
+    fireEvent.click(save());
+    expect((await screen.findByRole('alert')).textContent).toContain("isn't right");
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.queryByLabelText('Current password')).toBeNull());
+    expect(change).toHaveBeenLastCalledWith('Password123!', 'a-new-one', '123456');
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+
+    cleanup();
+    open();
+    await screen.findByText('Password');
+    click('Change password');
+    expect(screen.queryByLabelText('Code from your authenticator app')).toBeNull();
+  });
+
   it('turns two-step sign-in on, and holds on to the recovery codes until they are saved', async () => {
     open();
     vi.spyOn(api.auth, 'setUpTwoFactor').mockResolvedValue({ secret: 'ABCDEFGH', uri: 'otpauth://totp/x?secret=ABCDEFGH' });

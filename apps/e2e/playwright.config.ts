@@ -1,6 +1,6 @@
 import path from 'path';
 import { defineConfig, devices } from '@playwright/test';
-import { API_ORIGIN, API_PORT, REPO_ROOT, WEB_ORIGIN, WEB_PORT } from './support/env';
+import { API_ORIGIN, API_PORT, REPO_ROOT, SMTP_PORT, WEB_ORIGIN, WEB_PORT } from './support/env';
 
 const inCi = !!process.env.CI;
 
@@ -36,7 +36,12 @@ export default defineConfig({
         CORS_ORIGIN: WEB_ORIGIN,
         // Tests trigger the sweeps themselves, and never call out to Open Library.
         SCHEDULED_JOBS_ENABLED: 'false',
-        SMTP_HOST: '', // never email from a test run
+        // Email never leaves this computer (see support/mailbox.ts), whatever .env says.
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: String(SMTP_PORT),
+        SMTP_USER: '',
+        SMTP_PASSWORD: '',
+        EMAIL_FROM: 'Library <library@library.test>',
         BOOK_LOOKUP_ENABLED: 'false',
         DEMO_SEED_ENABLED: 'true',
       },
