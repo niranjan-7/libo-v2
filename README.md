@@ -20,7 +20,8 @@ A multi-tenant library management platform featuring a social reading community,
 library-platform/
 ├── apps/
 │   ├── api/                      # NestJS REST API Gateway (Port 3000)
-│   └── web/                      # React 18 + Vite Web Application (Port 5173)
+│   ├── web/                      # React 18 + Vite Web Application (Port 5173)
+│   └── e2e/                      # Playwright browser tests of the main flows
 ├── packages/
 │   └── contracts/                # Shared TypeScript types, enums, and DTOs
 ├── infra/
@@ -128,6 +129,14 @@ library-platform/
   ```bash
   npm run test:integration --workspace=@library/api
   ```
+- **Run End-to-End Browser Tests** (sign-in, overdue loan, hold pickup, book import, report export):
+  ```bash
+  npx playwright install chromium   # once per machine
+  npm run build
+  npm run test:e2e
+  ```
+  Needs PostgreSQL running with the control-plane migrations applied. The tests start their own API (port 3180)
+  and web server (port 5180), create a temporary organization, and delete it when they finish.
 - **Run Linters:**
   ```bash
   npm run lint

@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '**/dist/**',
       '**/coverage/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       'design-reference/**',
       '**/*.tsbuildinfo',
     ],
@@ -30,7 +32,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['apps/api/**/*.ts', 'packages/**/*.ts', '*.mjs', 'apps/*/scripts/**/*.{js,mjs}'],
+    files: ['apps/api/**/*.ts', 'apps/e2e/**/*.ts', 'packages/**/*.ts', '*.mjs', 'apps/*/scripts/**/*.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },
   },
   {

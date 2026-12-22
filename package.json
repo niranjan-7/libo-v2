@@ -13,6 +13,7 @@
     "lint": "eslint .",
     "test:integration": "npm run test:integration --workspace=@library/api",
     "test": "npm run test --workspaces",
+    "test:e2e": "npm run test:e2e --workspace=@library/e2e",
     "dev:api": "npm run dev --workspace=@library/api",
     "dev:web": "npm run dev --workspace=@library/web",
     "db:up": "docker compose -f infra/docker-compose.yml up -d",
