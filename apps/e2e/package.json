@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Browser tests that drive the built web app against the real API and PostgreSQL",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "build": "echo \"e2e: nothing to build\"",
     "typecheck": "tsc --noEmit",
