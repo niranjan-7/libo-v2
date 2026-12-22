@@ -7,12 +7,15 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FormField, Select, TextInput } from '../ui/Input';
 import { SectionStatus } from '../ui/SectionStatus';
+import { useDeskIds } from '../circulation/desk/queries';
 import { CONDITIONS, REASONS, useCopyCare, useCopyCareAction } from './queries';
 
 const describe = (e: CopyHistoryEntryDto): string => {
   switch (e.kind) {
     case 'CONDITION':
-      return `${CONDITIONS[e.oldCondition!]} to ${CONDITIONS[e.newCondition!].toLowerCase()}`;
+      return e.oldCondition === e.newCondition
+        ? `${CONDITIONS[e.newCondition!]}, unchanged`
+        : `${CONDITIONS[e.oldCondition!]} to ${CONDITIONS[e.newCondition!].toLowerCase()}`;
     case 'REPAIRED':
       return 'Repaired';
     case 'DISMISSED':
@@ -28,6 +31,7 @@ const describe = (e: CopyHistoryEntryDto): string => {
 
 /** What has happened to one copy, and asking for it to be replaced. */
 export const RequestReplacementDialog: React.FC<{ copy: BookCopyDto; onClose: () => void }> = ({ copy, onClose }) => {
+  const { orgId, libraryId } = useDeskIds();
   const [reason, setReason] = useState<ReplacementReason>(
     copy.status === CopyStatus.LOST ? 'LOST' : copy.condition === CopyCondition.DAMAGED ? 'DAMAGED' : 'WORN',
   );
@@ -66,6 +70,11 @@ export const RequestReplacementDialog: React.FC<{ copy: BookCopyDto; onClose: ()
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
+                  {e.hasPhoto && (
+                    <a className="care-photo" href={api.copyCare.photoUrl(orgId!, libraryId!, copy.copyId, e.entryId)} target="_blank" rel="noreferrer">
+                      <img loading="lazy" src={api.copyCare.photoUrl(orgId!, libraryId!, copy.copyId, e.entryId)} alt={`Condition on ${formatDate(e.createdAt)}`} />
+                    </a>
+                  )}
                 </li>
               ))}
             </ul>

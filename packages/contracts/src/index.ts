@@ -94,6 +94,7 @@ export enum WalletTransactionType {
   EXTENSION_FEE = 'EXTENSION_FEE',
   FINE_SETTLEMENT = 'FINE_SETTLEMENT',
   MANUAL_ADJUSTMENT = 'MANUAL_ADJUSTMENT',
+  MEMBERSHIP_FEE = 'MEMBERSHIP_FEE',
 }
 
 export enum LedgerDirection {
@@ -599,6 +600,8 @@ export interface CirculationPolicyDto {
   dailyOverdueFineRate: number;
   /** Returned loans lose their borrower after this, unless the reader keeps their history. */
   loanHistoryYears: number;
+  /** Charged in one click when a book comes back worse than it left; 0 turns the offer off */
+  damageFee: number;
 }
 
 /** Library-local times, "HH:MM". */
@@ -704,15 +707,39 @@ export interface ReservationDto {
   cancelledAt?: string | null;
 }
 
-export interface CheckoutRequest {
+/** What staff noticed about a copy when it went out or came back. */
+export interface CopyConditionRecord {
+  /** Left out: the same as before */
+  condition?: CopyCondition;
+  conditionNote?: string;
+  /** Keep a record even if nothing changed, so a photo can be added to it */
+  recordCondition?: boolean;
+}
+
+export interface CheckoutResponse extends LoanDto {
+  /** The condition record a photo can be added to, if one was made */
+  conditionEntryId: string | null;
+}
+
+export interface ReturnResponse {
+  /** Missing if the copy wasn't on loan */
+  loan?: LoanDto;
+  copyId: string;
+  copyStatus: CopyStatus;
+  nextReservation?: ReservationDto;
+  conditionEntryId: string | null;
+  /** What may be charged because the book came back worse, or null */
+  damageFee: number | null;
+}
+
+export interface CheckoutRequest extends CopyConditionRecord {
   barcode: string;
   readerUserId: string;
   reservationId?: string;
 }
 
-export interface ReturnRequest {
+export interface ReturnRequest extends CopyConditionRecord {
   barcode: string;
-  condition?: CopyCondition;
   /** Also ask for this copy to be replaced */
   requestReplacement?: boolean;
 }
@@ -1153,6 +1180,9 @@ export interface UserLibraryMembershipDto {
   organizationName: string;
   organizationSlug: string;
   role: string;
+  /** The name of a role the library made itself, and what it allows */
+  customRole: string | null;
+  permissions: StaffPermission[];
   status: string;
   joinedAt: string;
 }
@@ -1173,6 +1203,7 @@ export interface LibraryCardDto {
   role: string;
   status: string;
   memberSince: string;
+  branding: LibraryBrandingDto;
 }
 
 /** What the circulation desk sees after scanning a card. */
@@ -1187,6 +1218,7 @@ export interface LibraryCardLookupDto {
   activeLoans: LoanDto[];
   activeReservations: ReservationDto[];
   wallet: { balance: number; currencyCode: string };
+  plan: MemberPlanDto | null;
   outstandingFines: number;
 }
 
@@ -1348,6 +1380,7 @@ export interface CopyHistoryEntryDto {
   newCondition: CopyCondition | null;
   note: string | null;
   actorName: string | null;
+  hasPhoto: boolean;
   createdAt: string;
 }
 
@@ -1687,6 +1720,7 @@ export interface KioskDto {
 export interface KioskSessionDto {
   libraryName: string;
   timezone: string;
+  branding: LibraryBrandingDto;
 }
 
 export interface KioskReaderDto {
@@ -1701,4 +1735,256 @@ export interface KioskCheckoutDto {
   title: string;
   barcode: string;
   dueAt: string;
+}
+
+export interface DeskTodayItem {
+  id: string;
+  title: string;
+  readerName: string | null;
+  /** When it is due, when it must be collected by, or when they asked to join */
+  at: string | null;
+}
+
+export interface DeskTodayList {
+  count: number;
+  /** The first few, most urgent first */
+  items: DeskTodayItem[];
+}
+
+/** What needs doing at the desk today, by the library's own calendar. */
+export interface DeskTodayDto {
+  dueToday: DeskTodayList;
+  readyForPickup: DeskTodayList;
+  overdue: DeskTodayList;
+  newMembers: DeskTodayList;
+}
+
+export type TimelineKind =
+  | 'BORROWED'
+  | 'RETURNED'
+  | 'HOLD_PLACED'
+  | 'HOLD_COLLECTED'
+  | 'HOLD_CANCELLED'
+  | 'FINE'
+  | 'PAYMENT'
+  | 'NOTE';
+
+export interface TimelineEntryDto {
+  /** The loan, hold, fine, payment or note it is about */
+  id: string;
+  kind: TimelineKind;
+  at: string;
+  /** Book title, or the note itself */
+  text: string;
+  /** Barcode, kind of fine or payment, or who wrote the note */
+  detail: string | null;
+  /** Money: positive when it went to the reader's wallet */
+  amount: number | null;
+  /** Only for notes: whether the person looking may delete it */
+  canDelete: boolean;
+}
+
+export interface ReaderTimelineDto {
+  readerName: string;
+  currencyCode: string;
+  items: TimelineEntryDto[];
+  hasMore: boolean;
+}
+
+export type NoticeKind = 'CLOSURE' | 'HOLIDAY' | 'NEW_ARRIVALS' | 'GENERAL';
+
+export interface SaveNoticeRequest {
+  kind: NoticeKind;
+  title: string;
+  body?: string;
+  /** Library dates, YYYY-MM-DD; both days are included */
+  startsOn: string;
+  endsOn: string;
+  /** For every branch; owners and admins only */
+  wholeOrganization: boolean;
+  /** Also put it in every member's notifications, once, on its first day */
+  notify: boolean;
+}
+
+export interface NoticeDto extends SaveNoticeRequest {
+  noticeId: string;
+  body: string;
+  /** When members were notified; it won't happen again */
+  notifiedAt: string | null;
+  updatedAt: string;
+}
+
+export interface MemberImportRow {
+  name: string;
+  email: string;
+  /** The number on the card they already have; left out: a new one */
+  cardNumber?: string;
+}
+
+export interface MemberImportRequest {
+  rows: MemberImportRow[];
+  /** Also email each person their link, if the server can send email */
+  sendEmails: boolean;
+}
+
+export interface MemberImportRowResult {
+  /** Counted from 1, as sent */
+  row: number;
+  /**
+   * added: a member now. invited: already has an account elsewhere, so they must accept first.
+   * already_member: nothing changed. error: nothing saved, see message.
+   */
+  status: 'added' | 'invited' | 'already_member' | 'error';
+  message?: string;
+  cardNumber?: string;
+  /** For the person's own link; shown this once */
+  token?: string;
+}
+
+export interface MemberImportResponse {
+  results: MemberImportRowResult[];
+  /** Whether the links are being emailed */
+  emailing: boolean;
+}
+
+/** Someone a library made an account for, who hasn't chosen a password yet. */
+export interface WaitingMemberDto {
+  userId: string;
+  name: string;
+  email: string;
+  cardNumber: string;
+  addedAt: string;
+}
+
+export interface FirstSignInInfo {
+  name: string;
+  email: string;
+}
+
+export interface SavePlanRequest {
+  name: string;
+  maxLoans: number;
+  maxHolds: number;
+  loanDays: number;
+  /** For each period, in the library's currency; 0 is free */
+  fee: number;
+  /** null never runs out */
+  validMonths: number | null;
+}
+
+export interface MembershipPlanDto extends SavePlanRequest {
+  planId: string;
+  /** Closed plans stay with the members who have them, but can't be chosen or renewed */
+  active: boolean;
+  /** How many members have it now */
+  members: number;
+}
+
+export interface MemberPlanDto {
+  planId: string;
+  name: string;
+  /** null never runs out */
+  expiresAt: string | null;
+  /** Past its last day: no new loans or holds until it is renewed */
+  ended: boolean;
+}
+
+export interface MyPlanDto {
+  current: MemberPlanDto | null;
+  /** Whether the current plan can be renewed now */
+  canRenew: boolean;
+  /** Plans open to choose from */
+  plans: MembershipPlanDto[];
+  walletBalance: number;
+  currencyCode: string;
+}
+
+/** How a library shows itself in the header, on cards, labels and receipts. */
+export interface LibraryBrandingDto {
+  /** null: the library's own name */
+  displayName: string | null;
+  /** #rrggbb, dark enough for white text; null: the app's colour */
+  accent: string | null;
+  /** A PNG as a data URL */
+  logo: string | null;
+}
+
+/** WCAG AA for normal text */
+export const MIN_CONTRAST = 4.5;
+/** Largest logo, in characters of its data URL */
+export const MAX_LOGO_LENGTH = 64_000;
+
+/** How well white text reads on a #rrggbb colour: 1 (not at all) to 21. */
+export function contrastWithWhite(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const part = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
+export interface SaveFoundItemRequest {
+  /** Readers see this, so it leaves out what only the owner would know */
+  description: string;
+  foundWhere: string;
+  /** YYYY-MM-DD */
+  foundOn: string;
+  /** For staff, to check a claim against */
+  privateNote: string;
+}
+
+export type FoundClaimStatus = 'OPEN' | 'ACCEPTED' | 'DECLINED';
+
+/** What a reader sees of something found in the library. */
+export interface FoundItemDto {
+  itemId: string;
+  description: string;
+  foundWhere: string;
+  foundOn: string;
+  myClaim: FoundClaimStatus | null;
+}
+
+export interface StaffFoundItemDto extends SaveFoundItemRequest {
+  itemId: string;
+  status: 'FOUND' | 'RETURNED' | 'DISPOSED';
+  closedAt: string | null;
+  claims: { userId: string; name: string; message: string; status: FoundClaimStatus; at: string }[];
+}
+
+export interface SendFeedbackRequest {
+  body: string;
+  /** Nothing about the sender is kept, so nobody can answer */
+  anonymous: boolean;
+}
+
+export interface FeedbackDto {
+  feedbackId: string;
+  body: string;
+  done: boolean;
+  reply: string | null;
+  sentAt: string;
+}
+
+export interface StaffFeedbackDto extends FeedbackDto {
+  /** null: sent anonymously */
+  senderName: string | null;
+  canReply: boolean;
+}
+
+/**
+ * What a library's own role can allow. Owners, admins and librarians don't need these:
+ * what they may do doesn't change with custom roles.
+ */
+export const STAFF_PERMISSIONS = ['CHECK_IN', 'CHECKOUT', 'CATALOG', 'FINES', 'REPORTS', 'MEMBERS'] as const;
+export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
+
+export interface SaveRoleRequest {
+  name: string;
+  permissions: StaffPermission[];
+}
+
+/** A role a library made itself, such as "Volunteer". Whoever has it is a reader who may also do these things. */
+export interface CustomRoleDto extends SaveRoleRequest {
+  roleId: string;
+  members: { userId: string; name: string }[];
 }

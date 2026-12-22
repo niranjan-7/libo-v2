@@ -4,6 +4,7 @@ import {
   Post,
   Body,
   Param,
+  ParseUUIDPipe,
   Query,
   Req,
   UseGuards,
@@ -28,6 +29,9 @@ import {
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
+import { can } from '../../common/auth/permissions';
+import { CurrentLibraryAccess, LibraryAccess } from '../../common/decorators/library-access.decorator';
+import { RequireAdminOr, RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
@@ -48,7 +52,7 @@ export class FinesController {
     @Query() query: FinesQueryDto,
   ): Promise<{ items: FineDto[]; total: number; totalOutstanding: number }> {
     // Readers only see their own fines; library staff may look up any reader.
-    const isStaff = req.libraryAccess?.isStaff === true;
+    const isStaff = can(req.libraryAccess, 'FINES');
     const effectiveQuery = isStaff
       ? query
       : { ...query, readerUserId: user.userId };
@@ -60,7 +64,7 @@ export class FinesController {
    * Staff assesses a manual fine (e.g. Damage fee, lost book)
    */
   @Post()
-  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @RequireAdminOr('FINES')
   async createManualFine(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
@@ -68,6 +72,18 @@ export class FinesController {
     @Body() dto: CreateManualFineDto,
   ): Promise<FineDto> {
     return this.finesService.createManualFine(orgId, libraryId, user.userId, dto);
+  }
+
+  /** Desk staff charge the library's set damage fee for a book that came back worse */
+  @Post('damage/:loanId')
+  @RequireLibraryStaff('FINES')
+  async chargeDamageFee(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @Param('loanId', new ParseUUIDPipe()) loanId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<FineDto> {
+    return this.finesService.chargeDamageFee(orgId, libraryId, user.userId, loanId);
   }
 
   /**
@@ -100,20 +116,21 @@ export class FinesController {
 
   /** Waives up to 200 fines for one reason */
   @Post('batch-waive')
-  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @RequireAdminOr('FINES')
   @HttpCode(HttpStatus.OK)
   async waiveFines(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: WaiveFinesDto,
+    @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<WaiveFinesResponse> {
-    return this.finesService.waiveFines(orgId, libraryId, user.userId, dto);
+    return this.finesService.waiveFines(orgId, libraryId, user.userId, dto, access.role === 'ADMIN');
   }
 
   /** Takes back waivers made moments ago by the same person */
   @Post('undo-waive')
-  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @RequireAdminOr('FINES')
   @HttpCode(HttpStatus.OK)
   async undoWaive(
     @Param('orgId') orgId: string,
@@ -128,7 +145,7 @@ export class FinesController {
    * Staff waives a fine liability (requires reason, records audit trail)
    */
   @Post(':fineId/waive')
-  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @RequireAdminOr('FINES')
   @HttpCode(HttpStatus.OK)
   async waiveFine(
     @Param('orgId') orgId: string,
@@ -136,7 +153,8 @@ export class FinesController {
     @Param('fineId') fineId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: WaiveFineDto,
+    @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<FineDto> {
-    return this.finesService.waiveFine(orgId, libraryId, user.userId, fineId, dto);
+    return this.finesService.waiveFine(orgId, libraryId, user.userId, fineId, dto, access.role === 'ADMIN');
   }
 }

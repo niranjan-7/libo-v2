@@ -2,14 +2,16 @@ import React from 'react';
 import { LibraryCardDto } from '@library/contracts';
 import { BookOpen } from 'lucide-react';
 import { BarcodeSvg } from '../labels/BarcodeSvg';
+import { brandColours } from '../branding/useBranding';
 import { formatDate } from '../../lib/dates';
 
 /** The visual card. Also what gets printed. */
 export const LibraryCardFace: React.FC<{ card: LibraryCardDto; qrSrc: string | null }> = ({ card, qrSrc }) => (
-  <div className="library-card-face print-library-card" aria-label={`Library card for ${card.holderName}`}>
+  <div className="library-card-face print-library-card" aria-label={`Library card for ${card.holderName}`} style={brandColours(card.branding?.accent)}>
     <div className="library-card-top">
       <div className="library-card-brand">
-        <BookOpen size={18} aria-hidden="true" />
+        {/* A card saved on this device before branding existed has none. */}
+        {card.branding?.logo ? <img src={card.branding.logo} alt="" className="brand-mark" /> : <BookOpen size={18} aria-hidden="true" />}
         <span>{card.libraryName}</span>
       </div>
       <span className="library-card-kind">Library Card</span>

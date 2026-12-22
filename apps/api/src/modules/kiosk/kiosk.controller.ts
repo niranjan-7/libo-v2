@@ -64,8 +64,8 @@ export class KioskController {
   constructor(private readonly kiosks: KioskService) {}
 
   @Get()
-  session(@CurrentKiosk() { libraryName, timezone }: KioskSession): KioskSessionDto {
-    return { libraryName, timezone };
+  session(@CurrentKiosk() { libraryName, timezone, branding }: KioskSession): KioskSessionDto {
+    return { libraryName, timezone, branding };
   }
 
   @Post('card')

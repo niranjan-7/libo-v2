@@ -19,6 +19,7 @@ import {
   CirculationDeskStatsResponse,
   OrgRole,
 } from '@library/contracts';
+import { can } from '../../common/auth/permissions';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { LoansService } from './loans.service';
 import { DeskUndoService } from './desk-undo.service';
@@ -56,7 +57,7 @@ export class CirculationController {
    * Walk-in or reservation checkout
    */
   @Post('checkout')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CHECKOUT')
   async checkout(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
@@ -70,19 +71,22 @@ export class CirculationController {
    * Return a physical copy
    */
   @Post('return')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CHECK_IN')
   async returnCopy(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ReturnDto,
+    @CurrentLibraryAccess() access: LibraryAccess,
   ) {
-    return this.loansService.returnCopy(orgId, libraryId, user.userId, dto);
+    const returned = await this.loansService.returnCopy(orgId, libraryId, user.userId, dto);
+    // Offered only to those who may charge it.
+    return can(access, 'FINES') ? returned : { ...returned, damageFee: undefined };
   }
 
   /** Take back a checkout made moments ago by the same staff member */
   @Post('loans/:loanId/undo-checkout')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CHECKOUT')
   @HttpCode(HttpStatus.OK)
   async undoCheckout(
     @Param('orgId') orgId: string,
@@ -95,7 +99,7 @@ export class CirculationController {
 
   /** Take back a return made moments ago by the same staff member */
   @Post('loans/:loanId/undo-return')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CHECK_IN')
   @HttpCode(HttpStatus.OK)
   async undoReturn(
     @Param('orgId') orgId: string,
@@ -118,7 +122,7 @@ export class CirculationController {
     @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<ReservationDto> {
     // Only staff may place a hold on behalf of another reader.
-    if (dto.readerUserId && dto.readerUserId !== user.userId && !access.isStaff) {
+    if (dto.readerUserId && dto.readerUserId !== user.userId && !can(access, 'CHECKOUT')) {
       throw new ForbiddenException('Access denied: You can only place holds for yourself');
     }
     return this.reservationsService.createReservation(orgId, libraryId, user.userId, dto);
@@ -128,7 +132,7 @@ export class CirculationController {
    * Staff confirms copy is physically placed and ready for reader pickup (starts 72h window)
    */
   @Post('reservations/:reservationId/ready-for-pickup')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CHECK_IN', 'CHECKOUT')
   async markReadyForPickup(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
@@ -161,7 +165,7 @@ export class CirculationController {
       libraryId,
       user.userId,
       reservationId,
-      access.isStaff ? undefined : user.userId,
+      can(access, 'CHECKOUT') ? undefined : user.userId,
     );
   }
 
@@ -194,7 +198,7 @@ export class CirculationController {
       libraryId,
       user.userId,
       loanId,
-      { asStaff: access.isStaff },
+      { asStaff: can(access, 'CHECKOUT') },
     );
   }
 
@@ -210,7 +214,7 @@ export class CirculationController {
     @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<{ items: LoanDto[]; total: number }> {
     // Readers only ever see their own loans; staff may query any reader.
-    const effectiveQuery = access.isStaff ? query : { ...query, readerUserId: user.userId };
+    const effectiveQuery = can(access, 'CHECK_IN', 'CHECKOUT') ? query : { ...query, readerUserId: user.userId };
     return this.loansService.getLoans(orgId, libraryId, effectiveQuery);
   }
 
@@ -226,7 +230,7 @@ export class CirculationController {
     @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<{ items: ReservationDto[]; total: number }> {
     // Readers only ever see their own reservations; staff may query any reader.
-    const effectiveQuery = access.isStaff ? query : { ...query, readerUserId: user.userId };
+    const effectiveQuery = can(access, 'CHECK_IN', 'CHECKOUT') ? query : { ...query, readerUserId: user.userId };
     return this.reservationsService.getReservations(orgId, libraryId, effectiveQuery);
   }
 
@@ -259,7 +263,7 @@ export class CirculationController {
    * Circulation desk summary stats
    */
   @Get('stats')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CHECK_IN', 'CHECKOUT', 'REPORTS')
   async getStats(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,

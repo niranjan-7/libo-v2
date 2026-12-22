@@ -18,6 +18,7 @@ import { LibraryDirectoryEntity } from '../../database/control-plane/entities/li
 import { OrganizationEntity } from '../../database/control-plane/entities/organization.entity';
 import { OrgMembershipEntity } from '../../database/control-plane/entities/org-membership.entity';
 import { UserEntity } from '../../database/control-plane/entities/user.entity';
+import { knownPermissions } from '../../common/auth/permissions';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateAccessRequestDto, ReviewAccessRequestDto } from './dto/access-request.dto';
@@ -138,9 +139,10 @@ export class LibrariesService {
         const tenantDs = await this.tenantConnectionService.getTenantConnection(om.organization_id);
         const libRows = await tenantDs.query(
           `SELECT lm.library_id, lm.role, lm.status, lm.joined_at,
-                  l.name as library_name, l.slug as library_slug
+                  l.name as library_name, l.slug as library_slug, r.name as custom_role, r.permissions
            FROM "library_memberships" lm
            JOIN "libraries" l ON l.library_id = lm.library_id
+           LEFT JOIN "custom_roles" r ON r.role_id = lm.custom_role_id AND lm.role = 'READER'
            WHERE lm.user_id = $1 AND lm.status = 'ACTIVE'`,
           [userId],
         );
@@ -154,6 +156,8 @@ export class LibrariesService {
             organizationName: om.organization.name,
             organizationSlug: om.organization.slug,
             role: row.role,
+            customRole: row.custom_role ?? null,
+            permissions: knownPermissions(row.permissions),
             status: row.status,
             joinedAt: new Date(row.joined_at).toISOString(),
           });
@@ -333,7 +337,7 @@ export class LibrariesService {
         `INSERT INTO "library_memberships" ("library_id", "user_id", "role", "status", "joined_at")
          VALUES ($1, $2, 'READER', 'ACTIVE', NOW())
          ON CONFLICT ("library_id", "user_id") 
-         DO UPDATE SET "role" = 'READER', "status" = 'ACTIVE'`,
+         DO UPDATE SET "role" = 'READER', "status" = 'ACTIVE', "custom_role_id" = NULL`,
         [libraryId, request.user_id],
       );
 
@@ -482,12 +486,13 @@ export class LibrariesService {
 
     const tenantDs = await this.tenantConnectionService.getTenantConnection(orgId);
     const libMemberships = await tenantDs.query(
-      `SELECT role FROM "library_memberships" 
-       WHERE "library_id" = $1 AND "user_id" = $2 AND "status" = 'ACTIVE'`,
+      `SELECT m."role", r."permissions" FROM "library_memberships" m LEFT JOIN "custom_roles" r ON r."role_id" = m."custom_role_id"
+       WHERE m."library_id" = $1 AND m."user_id" = $2 AND m."status" = 'ACTIVE'`,
       [libraryId, actorUserId],
     );
 
-    if (libMemberships.length > 0 && libMemberships[0].role === 'LIBRARIAN') {
+    const [member] = libMemberships;
+    if (member?.role === 'LIBRARIAN' || knownPermissions(member?.permissions).includes('MEMBERS')) {
       return;
     }
 

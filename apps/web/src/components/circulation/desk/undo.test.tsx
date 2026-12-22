@@ -78,4 +78,21 @@ describe('undo and batch waivers', () => {
     await waitFor(() => expect(undo).toHaveBeenCalledWith('o', 'l', ['f1', 'f2']));
     expect(waive).toHaveBeenCalledWith('o', 'l', { fineIds: ['f1', 'f2'], reason: 'Flood week' });
   });
+
+  it('asks before charging for a book that came back worse', async () => {
+    vi.spyOn(api.circulation, 'returnCopy').mockResolvedValue({
+      copyStatus: 'AVAILABLE',
+      loan: { loanId: 'loan-1', bookTitle: 'Dune' },
+      damageFee: 100,
+    } as never);
+    const charge = vi.spyOn(api.fines, 'chargeDamageFee').mockResolvedValue(fine('f1'));
+    const onClose = vi.fn();
+    render(withProviders(<ReturnDialog isOpen barcode="CP-1" onClose={onClose} />));
+    fireEvent.submit(document.querySelector('form')!);
+    const button = await screen.findByRole('button', { name: 'Charge INR 100.00' });
+    expect(charge).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(charge).toHaveBeenCalledWith('o', 'l', 'loan-1');
+  });
 });

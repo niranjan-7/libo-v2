@@ -1,11 +1,13 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpAdapterHost } from '@nestjs/core';
+import { raw } from 'express';
 import helmet from 'helmet';
 import compression = require('compression');
 import cookieParser = require('cookie-parser');
 import { ErrorReportingFilter } from './common/filters/error-reporting.filter';
 import { ErrorEventsService } from './modules/error-events/error-events.service';
+import { MAX_PHOTO_BYTES, PHOTO_TYPES } from './modules/copy-care/copy-photos';
 import { slowRequestLogger } from './common/slow-request.logger';
 
 export const SWAGGER_PATH = 'api/docs';
@@ -45,6 +47,9 @@ export function configureApp(app: INestApplication): void {
   app.use(compression({ threshold: 1024 }));
 
   app.use(cookieParser());
+
+  // Photos are sent as they are, not as JSON.
+  app.use(raw({ type: PHOTO_TYPES, limit: MAX_PHOTO_BYTES }));
 
   app.enableCors({
     origin: corsOrigin,

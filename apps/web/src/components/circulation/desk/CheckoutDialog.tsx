@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import { Button } from '../../ui/Button';
@@ -7,6 +7,7 @@ import { FormField, TextInput } from '../../ui/Input';
 import { useToast } from '../../ui/Toast';
 import { CameraScanButton } from '../../scanner/CameraScanner';
 import { CardScanForm, useCardLookup } from '../CardLookupPanel';
+import { ConditionFields, useConditionRecord } from './ConditionFields';
 import { useDeskIds, useRefreshDesk } from './queries';
 import { useUndoToast } from './useUndoToast';
 import { formatDate } from '../../../lib/dates';
@@ -32,6 +33,9 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
   const [readerId, setReaderId] = useState('');
   const [readerLabel, setReaderLabel] = useState('');
   const [reservationId, setReservationId] = useState('');
+  const { record, setRecord, reset, body, sendPhoto } = useConditionRecord();
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -39,6 +43,7 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
     setReaderId(prefill.readerId ?? '');
     setReaderLabel(prefill.readerLabel ?? '');
     setReservationId(prefill.reservationId ?? '');
+    resetRef.current();
   }, [isOpen, prefill]);
 
   const checkout = useMutation({
@@ -47,8 +52,10 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
         barcode: barcode.trim(),
         readerUserId: readerId.trim(),
         reservationId: reservationId.trim() || undefined,
+        ...body,
       }),
-    onSuccess: (loan) => {
+    onSuccess: async (loan) => {
+      await sendPhoto(loan.copyId, loan.conditionEntryId);
       showUndo(
         `Book "${loan.bookTitle}" checked out! Due on ${formatDate(loan.dueAt)}`,
         'success',
@@ -108,6 +115,13 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
             onChange={(e) => setReservationId(e.target.value)}
           />
         </FormField>
+
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: '13px', fontWeight: 650 }}>Record its condition (optional)</summary>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '12px' }}>
+            <ConditionFields id="checkout" label="How does it look?" record={record} onChange={setRecord} />
+          </div>
+        </details>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
           <Button variant="secondary" onClick={onClose} type="button">

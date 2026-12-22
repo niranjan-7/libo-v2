@@ -362,6 +362,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             : currentRole === OrgRole.ADMIN
             ? 'ADMIN'
             : 'READER') as 'OWNER' | 'ADMIN' | 'LIBRARIAN' | 'READER',
+          customRole: null,
+          permissions: [],
           status: 'ACTIVE' as const,
           joinedAt: new Date().toISOString(),
         }

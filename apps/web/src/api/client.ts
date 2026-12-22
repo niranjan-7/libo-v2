@@ -73,7 +73,9 @@ import {
   LoanDto,
   ReservationDto,
   CheckoutRequest,
+  CheckoutResponse,
   ReturnRequest,
+  ReturnResponse,
   CreateReservationRequest,
   ReadyForPickupRequest,
   CirculationDeskStatsResponse,
@@ -122,7 +124,28 @@ import {
   CatalogImportRequest,
   CatalogImportResponse,
   CoverRefreshResponse,
+  DeskTodayDto,
+  CustomRoleDto,
+  SaveRoleRequest,
+  FeedbackDto,
+  FoundItemDto,
+  SaveFoundItemRequest,
+  SendFeedbackRequest,
+  StaffFeedbackDto,
+  StaffFoundItemDto,
+  LibraryBrandingDto,
+  MemberPlanDto,
+  MembershipPlanDto,
+  MyPlanDto,
+  SavePlanRequest,
+  FirstSignInInfo,
+  MemberImportRequest,
+  MemberImportResponse,
+  WaitingMemberDto,
+  NoticeDto,
+  SaveNoticeRequest,
   QuickFindResponse,
+  ReaderTimelineDto,
   ShelfOptionDto,
   UpdateCopiesRequest,
   UpdateCopiesResponse,
@@ -447,6 +470,161 @@ export const api = {
       return downloadFile(`/organizations/${orgId}/libraries/${libraryId}/reports/${kind}.csv${qs}`, `${kind}.csv`);
     },
   },
+  desk: {
+    today: async (orgId: string, libraryId: string): Promise<DeskTodayDto> =>
+      request<DeskTodayDto>(`/organizations/${orgId}/libraries/${libraryId}/desk/today`),
+    timeline: async (orgId: string, libraryId: string, readerId: string, offset = 0): Promise<ReaderTimelineDto> =>
+      request<ReaderTimelineDto>(`/organizations/${orgId}/libraries/${libraryId}/readers/${readerId}/timeline?offset=${offset}`),
+    addNote: async (orgId: string, libraryId: string, readerId: string, body: string): Promise<{ noteId: string }> =>
+      request<{ noteId: string }>(`/organizations/${orgId}/libraries/${libraryId}/readers/${readerId}/notes`, {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      }),
+    deleteNote: async (orgId: string, libraryId: string, noteId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/reader-notes/${noteId}`, { method: 'DELETE' }),
+  },
+  notices: {
+    current: async (orgId: string, libraryId: string): Promise<NoticeDto[]> =>
+      request<NoticeDto[]>(`/organizations/${orgId}/libraries/${libraryId}/notices`),
+    all: async (orgId: string, libraryId: string): Promise<NoticeDto[]> =>
+      request<NoticeDto[]>(`/organizations/${orgId}/libraries/${libraryId}/notices/all`),
+    create: async (orgId: string, libraryId: string, body: SaveNoticeRequest): Promise<NoticeDto> =>
+      request<NoticeDto>(`/organizations/${orgId}/libraries/${libraryId}/notices`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    update: async (orgId: string, libraryId: string, id: string, body: SaveNoticeRequest): Promise<NoticeDto> =>
+      request<NoticeDto>(`/organizations/${orgId}/libraries/${libraryId}/notices/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    remove: async (orgId: string, libraryId: string, id: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/notices/${id}`, { method: 'DELETE' }),
+  },
+  members: {
+    import: async (orgId: string, libraryId: string, body: MemberImportRequest): Promise<MemberImportResponse> =>
+      request<MemberImportResponse>(
+        `/organizations/${orgId}/libraries/${libraryId}/members/import`,
+        { method: 'POST', body: JSON.stringify(body) },
+        { timeoutMs: SLOW_CALL_TIMEOUT_MS },
+      ),
+    waiting: async (orgId: string, libraryId: string): Promise<WaitingMemberDto[]> =>
+      request<WaitingMemberDto[]>(`/organizations/${orgId}/libraries/${libraryId}/members/waiting`),
+    renewLink: async (orgId: string, libraryId: string, userId: string): Promise<{ token: string }> =>
+      request<{ token: string }>(`/organizations/${orgId}/libraries/${libraryId}/members/${userId}/first-link`, { method: 'POST' }),
+    checkFirstLink: async (token: string): Promise<FirstSignInInfo> =>
+      request<FirstSignInInfo>(`/first-sign-in/check`, { method: 'POST', body: JSON.stringify({ token }) }),
+    firstSignIn: async (token: string, password: string): Promise<{ email: string }> =>
+      request<{ email: string }>(`/first-sign-in`, { method: 'POST', body: JSON.stringify({ token, password }) }),
+  },
+  plans: {
+    list: async (orgId: string, libraryId: string): Promise<MembershipPlanDto[]> =>
+      request<MembershipPlanDto[]>(`/organizations/${orgId}/libraries/${libraryId}/plans`),
+    create: async (orgId: string, libraryId: string, body: SavePlanRequest): Promise<{ planId: string }> =>
+      request<{ planId: string }>(`/organizations/${orgId}/libraries/${libraryId}/plans`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    update: async (orgId: string, libraryId: string, planId: string, body: SavePlanRequest): Promise<{ planId: string }> =>
+      request<{ planId: string }>(`/organizations/${orgId}/libraries/${libraryId}/plans/${planId}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    setOpen: async (orgId: string, libraryId: string, planId: string, open: boolean): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/plans/${planId}/open`, {
+        method: 'POST',
+        body: JSON.stringify({ open }),
+      }),
+    mine: async (orgId: string, libraryId: string): Promise<MyPlanDto> =>
+      request<MyPlanDto>(`/organizations/${orgId}/libraries/${libraryId}/my-plan`),
+    choose: async (orgId: string, libraryId: string, planId: string): Promise<MemberPlanDto> =>
+      request<MemberPlanDto>(`/organizations/${orgId}/libraries/${libraryId}/my-plan/${planId}`, { method: 'POST' }),
+    assign: async (orgId: string, libraryId: string, userId: string, planId: string | null): Promise<{ plan: MemberPlanDto | null }> =>
+      request<{ plan: MemberPlanDto | null }>(`/organizations/${orgId}/libraries/${libraryId}/members/${userId}/plan`, {
+        method: 'PUT',
+        body: JSON.stringify({ planId }),
+      }),
+  },
+  branding: {
+    get: async (orgId: string, libraryId: string): Promise<LibraryBrandingDto> =>
+      request<LibraryBrandingDto>(`/organizations/${orgId}/libraries/${libraryId}/branding`),
+    save: async (orgId: string, libraryId: string, body: LibraryBrandingDto): Promise<LibraryBrandingDto> =>
+      request<LibraryBrandingDto>(`/organizations/${orgId}/libraries/${libraryId}/branding`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+  },
+  foundItems: {
+    list: async (orgId: string, libraryId: string): Promise<FoundItemDto[]> =>
+      request<FoundItemDto[]>(`/organizations/${orgId}/libraries/${libraryId}/found-items`),
+    all: async (orgId: string, libraryId: string): Promise<StaffFoundItemDto[]> =>
+      request<StaffFoundItemDto[]>(`/organizations/${orgId}/libraries/${libraryId}/found-items/all`),
+    add: async (orgId: string, libraryId: string, body: SaveFoundItemRequest): Promise<{ itemId: string }> =>
+      request<{ itemId: string }>(`/organizations/${orgId}/libraries/${libraryId}/found-items`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    update: async (orgId: string, libraryId: string, itemId: string, body: SaveFoundItemRequest): Promise<{ itemId: string }> =>
+      request<{ itemId: string }>(`/organizations/${orgId}/libraries/${libraryId}/found-items/${itemId}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    claim: async (orgId: string, libraryId: string, itemId: string, message: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/found-items/${itemId}/claim`, {
+        method: 'POST',
+        body: JSON.stringify({ message }),
+      }),
+    withdraw: async (orgId: string, libraryId: string, itemId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/found-items/${itemId}/claim`, { method: 'DELETE' }),
+    decline: async (orgId: string, libraryId: string, itemId: string, userId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/found-items/${itemId}/claims/${userId}/decline`, { method: 'POST' }),
+    markReturned: async (orgId: string, libraryId: string, itemId: string, claimantUserId: string | null): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/found-items/${itemId}/return`, {
+        method: 'POST',
+        body: JSON.stringify({ claimantUserId }),
+      }),
+    dispose: async (orgId: string, libraryId: string, itemId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/found-items/${itemId}/dispose`, { method: 'POST' }),
+  },
+  feedback: {
+    send: async (orgId: string, libraryId: string, body: SendFeedbackRequest): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/feedback`, { method: 'POST', body: JSON.stringify(body) }),
+    mine: async (orgId: string, libraryId: string): Promise<FeedbackDto[]> =>
+      request<FeedbackDto[]>(`/organizations/${orgId}/libraries/${libraryId}/feedback/mine`),
+    list: async (orgId: string, libraryId: string): Promise<StaffFeedbackDto[]> =>
+      request<StaffFeedbackDto[]>(`/organizations/${orgId}/libraries/${libraryId}/feedback`),
+    reply: async (orgId: string, libraryId: string, id: string, reply: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/feedback/${id}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ reply }),
+      }),
+    setDone: async (orgId: string, libraryId: string, id: string, done: boolean): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/feedback/${id}/done`, {
+        method: 'POST',
+        body: JSON.stringify({ done }),
+      }),
+  },
+  roles: {
+    list: async (orgId: string, libraryId: string): Promise<CustomRoleDto[]> =>
+      request<CustomRoleDto[]>(`/organizations/${orgId}/libraries/${libraryId}/roles`),
+    create: async (orgId: string, libraryId: string, body: SaveRoleRequest): Promise<{ roleId: string }> =>
+      request<{ roleId: string }>(`/organizations/${orgId}/libraries/${libraryId}/roles`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    update: async (orgId: string, libraryId: string, roleId: string, body: SaveRoleRequest): Promise<{ roleId: string }> =>
+      request<{ roleId: string }>(`/organizations/${orgId}/libraries/${libraryId}/roles/${roleId}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    remove: async (orgId: string, libraryId: string, roleId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/roles/${roleId}`, { method: 'DELETE' }),
+    assign: async (orgId: string, libraryId: string, userId: string, roleId: string | null): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/members/${userId}/role`, {
+        method: 'PUT',
+        body: JSON.stringify({ roleId }),
+      }),
+  },
   quickFind: async (orgId: string, libraryId: string, q: string): Promise<QuickFindResponse> =>
     request<QuickFindResponse>(`/organizations/${orgId}/libraries/${libraryId}/quick-find?q=${encodeURIComponent(q)}`),
   suggestions: {
@@ -557,6 +735,14 @@ export const api = {
       }),
     getHistory: async (orgId: string, libraryId: string, copyId: string): Promise<CopyHistoryEntryDto[]> =>
       request<CopyHistoryEntryDto[]>(`/organizations/${orgId}/libraries/${libraryId}/copies/${copyId}/history`),
+    addPhoto: async (orgId: string, libraryId: string, copyId: string, entryId: string, photo: Blob): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/copies/${copyId}/history/${entryId}/photo`, {
+        method: 'PUT',
+        body: photo,
+        headers: { 'Content-Type': photo.type },
+      }),
+    photoUrl: (orgId: string, libraryId: string, copyId: string, entryId: string) =>
+      `${API_BASE}/organizations/${orgId}/libraries/${libraryId}/copies/${copyId}/history/${entryId}/photo`,
     getAlerts: async (orgId: string, libraryId: string): Promise<ConditionAlertDto[]> =>
       request<ConditionAlertDto[]>(`/organizations/${orgId}/libraries/${libraryId}/condition-alerts`),
     resolveAlert: async (orgId: string, libraryId: string, copyId: string, body: ResolveConditionAlertRequest): Promise<{ resolved: boolean }> =>
@@ -767,8 +953,8 @@ export const api = {
       orgId: string,
       libraryId: string,
       body: CheckoutRequest,
-    ): Promise<LoanDto> => {
-      return request<LoanDto>(`/organizations/${orgId}/libraries/${libraryId}/circulation/checkout`, {
+    ): Promise<CheckoutResponse> => {
+      return request<CheckoutResponse>(`/organizations/${orgId}/libraries/${libraryId}/circulation/checkout`, {
         method: 'POST',
         body: JSON.stringify(body),
       });
@@ -777,7 +963,7 @@ export const api = {
       orgId: string,
       libraryId: string,
       body: ReturnRequest,
-    ): Promise<{ loan?: LoanDto; copyStatus: string; nextReservation?: ReservationDto }> => {
+    ): Promise<ReturnResponse> => {
       return request(`/organizations/${orgId}/libraries/${libraryId}/circulation/return`, {
         method: 'POST',
         body: JSON.stringify(body),
@@ -848,11 +1034,12 @@ export const api = {
     getLoans: async (
       orgId: string,
       libraryId: string,
-      params?: { readerUserId?: string; status?: string; search?: string; limit?: number; offset?: number },
+      params?: { readerUserId?: string; status?: string; dueToday?: boolean; search?: string; limit?: number; offset?: number },
     ): Promise<{ items: LoanDto[]; total: number }> => {
       const q = new URLSearchParams();
       if (params?.readerUserId) q.set('readerUserId', params.readerUserId);
       if (params?.status) q.set('status', params.status);
+      if (params?.dueToday) q.set('dueToday', 'true');
       if (params?.search) q.set('search', params.search);
       if (params?.limit) q.set('limit', String(params.limit));
       if (params?.offset) q.set('offset', String(params.offset));
@@ -1036,6 +1223,8 @@ export const api = {
     },
   },
   fines: {
+    chargeDamageFee: async (orgId: string, libraryId: string, loanId: string): Promise<FineDto> =>
+      request<FineDto>(`/organizations/${orgId}/libraries/${libraryId}/fines/damage/${loanId}`, { method: 'POST' }),
     getRules: async (orgId: string, libraryId: string): Promise<FineRulesResponse> =>
       request<FineRulesResponse>(`/organizations/${orgId}/libraries/${libraryId}/fines/rules`),
     updateRules: async (orgId: string, libraryId: string, body: FineRulesDto): Promise<FineRulesResponse> =>

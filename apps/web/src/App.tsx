@@ -7,6 +7,7 @@ const PrivacyScreen = lazyScreen(() => import('./components/account/PrivacyScree
 const ForgotPasswordScreen = lazyScreen(() => import('./components/account/ForgotPasswordScreen'), 'ForgotPasswordScreen');
 const ResetPasswordScreen = lazyScreen(() => import('./components/account/ResetPasswordScreen'), 'ResetPasswordScreen');
 const TwoFactorRequiredScreen = lazyScreen(() => import('./components/account/TwoFactorRequiredScreen'), 'TwoFactorRequiredScreen');
+const FirstSignInScreen = lazyScreen(() => import('./components/members/FirstSignInScreen'), 'FirstSignInScreen');
 const KioskScreen = lazyScreen(() => import('./components/kiosk/KioskScreen'), 'KioskScreen');
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './theme/ThemeContext';
@@ -112,6 +113,15 @@ const MainApp: React.FC = () => {
           </div>
         </div>
       </>
+    );
+  }
+
+  if (pathname === paths.welcome) {
+    return (
+      <Suspense fallback={<PageSkeleton />}>
+        <ConnectionBanner />
+        <FirstSignInScreen />
+      </Suspense>
     );
   }
 

@@ -9,6 +9,7 @@ import { withProviders } from '../../test/queryTestUtils';
 const auth = vi.hoisted(() => ({
   currentOrg: { organization: { organizationId: 'org-1' } },
   currentLibrary: { libraryId: 'lib-1' },
+  currentRole: 'OWNER',
 }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 

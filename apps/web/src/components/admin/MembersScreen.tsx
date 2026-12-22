@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useQueryState } from '../../lib/useQueryState';
 
@@ -20,6 +20,7 @@ import { Chip, StatusBadge } from '../ui/Pill';
 import { LoadingState, EmptyState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import {
+  Upload,
   UserPlus,
   Mail,
   Shield,
@@ -30,10 +31,14 @@ import {
   UserCog,
 } from 'lucide-react';
 import { formatDate } from '../../lib/dates';
+import { WaitingMembers } from '../members/WaitingMembers';
+import { lazyScreen } from '../../lib/lazyScreens';
+
+const ImportMembersDialog = lazyScreen(() => import('../members/ImportMembersDialog'), 'ImportMembersDialog');
 
 interface MembersScreenProps {
   onOpenInviteModal?: () => void;
-  initialTab?: 'members' | 'invitations' | 'requests';
+  initialTab?: 'members' | 'invitations' | 'requests' | 'waiting';
   navigationNonce?: number;
   highlightRequestId?: string | null;
 }
@@ -47,7 +52,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
   const { currentOrg, currentLibrary, currentRole, activeLibrary, user } = useAuth();
   const { showToast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<'members' | 'invitations' | 'requests'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'members' | 'invitations' | 'requests' | 'waiting'>(initialTab);
 
   useEffect(() => {
     if (initialTab) {
@@ -55,6 +60,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
     }
   }, [initialTab, navigationNonce]);
 
+  const [importing, setImporting] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [selectedMemberForEdit, setSelectedMemberForEdit] = useState<OrganizationMemberDto | null>(null);
   const [editRole, setEditRole] = useState<'ADMIN' | 'LIBRARIAN' | 'READER'>('READER');
@@ -227,6 +233,11 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {importing && (
+        <Suspense fallback={null}>
+          <ImportMembersDialog onClose={() => setImporting(false)} />
+        </Suspense>
+      )}
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px' }}>
         <div>
@@ -238,7 +249,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <Button
             variant="secondary"
             size="sm"
@@ -247,6 +258,9 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
             iconLeft={<RefreshCw size={14} className={refreshing ? 'spin' : ''} />}
           >
             Refresh
+          </Button>
+          <Button size="sm" onClick={() => setImporting(true)} iconLeft={<Upload size={14} />}>
+            Import Members
           </Button>
           {isStaff && onOpenInviteModal && (
             <Button
@@ -270,12 +284,13 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
         >
           Reader Access Requests ({accessRequests.filter((r) => r.status === 'PENDING').length} Pending)
         </Chip>
-        <Chip
-          active={activeTab === 'members'}
-          onClick={() => setActiveTab('members')}
-          style={{ cursor: 'pointer' }}
-        >
-          Active Members ({members.length})
+        {isStaff && (
+          <Chip active={activeTab === 'members'} onClick={() => setActiveTab('members')} style={{ cursor: 'pointer' }}>
+            Active Members ({members.length})
+          </Chip>
+        )}
+        <Chip active={activeTab === 'waiting'} onClick={() => setActiveTab('waiting')} style={{ cursor: 'pointer' }}>
+          Not Signed In Yet
         </Chip>
         {isStaff && (
           <Chip
@@ -292,6 +307,8 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
         <div style={{ padding: '60px', display: 'flex', justifyContent: 'center' }}>
           <LoadingState message="Loading organization directory and access requests..." />
         </div>
+      ) : activeTab === 'waiting' ? (
+        <WaitingMembers />
       ) : activeTab === 'requests' ? (
         accessRequests.length === 0 ? (
           <EmptyState
@@ -421,7 +438,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                               </Button>
                             </div>
                           ) : isApproved ? (
-                            <span style={{ fontSize: '12px', color: 'var(--success)', fontWeight: 600 }}>
+                            <span style={{ fontSize: '12px', color: 'var(--status-success-text)', fontWeight: 600 }}>
                               Active Member
                             </span>
                           ) : (

@@ -7,6 +7,8 @@ import { CirculationModule } from '../circulation/circulation.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ReadingModule } from '../reading/reading.module';
 import { ReportsModule } from '../reports/reports.module';
+import { NoticesModule } from '../notices/notices.module';
+import { PlansModule } from '../plans/plans.module';
 import { AuditModule } from '../audit/audit.module';
 import { BackgroundJobsService } from './background-jobs.service';
 import { BackgroundJobsController } from './background-jobs.controller';
@@ -22,6 +24,8 @@ import { JobsSchedulerService } from './jobs-scheduler.service';
     AuditModule,
     ReadingModule,
     ReportsModule,
+    NoticesModule,
+    PlansModule,
   ],
   providers: [BackgroundJobsService, JobsSchedulerService],
   controllers: [BackgroundJobsController],

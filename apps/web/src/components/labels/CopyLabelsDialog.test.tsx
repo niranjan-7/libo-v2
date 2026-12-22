@@ -17,6 +17,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+vi.mock('../branding/useBranding', () => ({ useBranding: () => undefined }));
+
 describe('CopyLabelsDialog', () => {
   it('lays every label out in the print sheets', () => {
     render(<CopyLabelsDialog isOpen onClose={() => {}} labels={labels} libraryName="Main" />);

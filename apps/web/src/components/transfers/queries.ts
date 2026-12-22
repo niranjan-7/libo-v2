@@ -6,12 +6,12 @@ export type WhichBook = { bookId: string } | { editionId: string };
 
 const transfersKey = (orgId?: string, libraryId?: string) => ['transfers', orgId, libraryId] as const;
 
-export function useTransfers(show: 'open' | 'closed') {
+export function useTransfers(show: 'open' | 'closed', enabled = true) {
   const { orgId, libraryId } = useDeskIds();
   return useQuery({
     queryKey: [...transfersKey(orgId, libraryId), show],
     queryFn: ({ signal }) => withSignal(signal, () => api.transfers.list(orgId!, libraryId!, show)),
-    enabled: !!orgId && !!libraryId,
+    enabled: enabled && !!orgId && !!libraryId,
   });
 }
 

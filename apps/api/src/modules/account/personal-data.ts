@@ -6,7 +6,9 @@
 /** What a person's download contains; $1 is their user id. */
 export const EXPORT_SECTIONS: Record<string, string> = {
   Profile: `SELECT "display_name" AS "name", "phone", "address", "created_at" AS "since" FROM "reader_profiles" WHERE "user_id" = $1`,
-  Memberships: `SELECT l."name" AS "library", m."role", m."status", m."card_number" AS "card", m."joined_at" AS "joined"
+  Memberships: `SELECT l."name" AS "library", m."role", m."status", m."card_number" AS "card", m."joined_at" AS "joined",
+      (SELECT p."name" FROM "membership_plans" p WHERE p."plan_id" = m."plan_id") AS "plan", m."plan_expires_at" AS "planEnds",
+      (SELECT r."name" FROM "custom_roles" r WHERE r."role_id" = m."custom_role_id") AS "customRole"
     FROM "library_memberships" m JOIN "libraries" l USING ("library_id") WHERE m."user_id" = $1 ORDER BY m."joined_at"`,
   'Membership requests': `SELECT l."name" AS "library", r."applicant_name" AS "name", r."applicant_email" AS "email", r."notes", r."status",
       r."rejection_reason" AS "answer", r."created_at" AS "sent"
@@ -46,6 +48,12 @@ export const EXPORT_SECTIONS: Record<string, string> = {
   'Book suggestions': `SELECT s."title", s."author", s."isbn", s."status", s."suggested_by_user_id" = $1 AS "suggestedByYou",
       CASE WHEN s."suggested_by_user_id" = $1 THEN s."reason" END AS "reason", v."created_at" AS "date"
     FROM "purchase_suggestion_votes" v JOIN "purchase_suggestions" s USING ("suggestion_id") WHERE v."user_id" = $1 ORDER BY v."created_at"`,
+  'Notes staff keep about you': `SELECT l."name" AS "library", n."body" AS "note", n."created_at" AS "written"
+    FROM "reader_notes" n JOIN "libraries" l USING ("library_id") WHERE n."reader_user_id" = $1 ORDER BY n."created_at"`,
+  'Lost-and-found claims': `SELECT i."description" AS "item", c."message", c."status", c."created_at" AS "sent"
+    FROM "found_item_claims" c JOIN "found_items" i USING ("item_id") WHERE c."claimant_user_id" = $1 ORDER BY c."created_at"`,
+  'Messages to the library': `SELECT "body" AS "message", "status", "reply", "created_at" AS "sent"
+    FROM "feedback_messages" WHERE "sender_user_id" = $1 ORDER BY "created_at"`,
   Notifications: `SELECT "title", "body", "created_at" AS "sent", "read_at" AS "read" FROM "notifications" WHERE "user_id" = $1 ORDER BY "created_at"`,
   'Activity log': `SELECT "action", "entity_type" AS "on", "created_at" AS "date" FROM "system_audit_logs" WHERE "actor_user_id" = $1 ORDER BY "created_at"`,
 };
@@ -58,8 +66,10 @@ export const EXPORT_SECTIONS: Record<string, string> = {
  */
 export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'collections.creator_user_id': 'removed',
+  'feedback_messages.sender_user_id': 'removed',
   'fine_event_credits.reader_user_id': 'removed',
   'fine_waiver_requests.reader_user_id': 'removed',
+  'found_item_claims.claimant_user_id': 'removed',
   'library_memberships.user_id': 'removed',
   'loans.reader_user_id': 'removed',
   'notification_preferences.user_id': 'removed',
@@ -67,6 +77,7 @@ export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'purchase_suggestion_votes.user_id': 'removed',
   'reader_access_requests.user_id': 'removed',
   'reader_badges.user_id': 'removed',
+  'reader_notes.reader_user_id': 'removed',
   'reading_goals.user_id': 'removed',
   'reading_preferences.user_id': 'removed',
   'report_schedules.recipient_user_ids': 'removed',
@@ -86,13 +97,17 @@ export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'copy_replacements.requested_by_user_id': 'kept',
   'copy_transfers.created_by_user_id': 'kept',
   'fine_events.created_by_user_id': 'kept',
+  'feedback_messages.replied_by_user_id': 'kept',
   'fine_waiver_requests.decided_by_user_id': 'kept',
   'floor_plan_versions.created_by_user_id': 'kept',
+  'found_items.logged_by_user_id': 'kept',
   'kiosk_sessions.started_by_user_id': 'kept',
   'library_settings.updated_by_user_id': 'kept',
   'loans.checked_out_by_user_id': 'kept',
+  'notices.created_by_user_id': 'kept',
   'purchase_suggestions.decided_by_user_id': 'kept',
   'reader_access_requests.reviewed_by_user_id': 'kept',
+  'reader_notes.author_user_id': 'kept',
   'report_schedules.created_by_user_id': 'kept',
   'stocktake_scans.scanned_by_user_id': 'kept',
   'stocktakes.started_by_user_id': 'kept',

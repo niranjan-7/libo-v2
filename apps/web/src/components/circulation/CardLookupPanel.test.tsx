@@ -24,6 +24,7 @@ const member: LibraryCardLookupDto = {
   ],
   activeReservations: [],
   wallet: { balance: 250, currencyCode: 'INR' },
+  plan: null,
   outstandingFines: 30,
 };
 

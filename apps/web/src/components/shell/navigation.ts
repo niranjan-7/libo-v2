@@ -1,9 +1,13 @@
 import type { LucideIcon } from 'lucide-react';
-import type { SavedSearchCriteria } from '@library/contracts';
+import type { SavedSearchCriteria, StaffPermission } from '@library/contracts';
 import {
   ArrowRightLeft,
   BarChart3,
   Barcode,
+  CalendarCheck,
+  Megaphone,
+  MessageSquare,
+  Umbrella,
   BookOpen,
   Clock,
   FolderHeart,
@@ -28,6 +32,8 @@ export const paths = {
   organization: '/organization',
   account: '/account',
   privacy: '/privacy',
+  /** Where a library's link for a new member leads */
+  welcome: '/welcome',
   forgotPassword: '/forgot-password',
   /** Emailed by the API, with a token after a # */
   resetPassword: '/reset-password',
@@ -50,6 +56,10 @@ export const paths = {
 
 export type LibrarySection =
   | 'home'
+  | 'today'
+  | 'notices'
+  | 'lost-found'
+  | 'feedback'
   | 'want-to-read'
   | 'reading'
   | 'catalog'
@@ -87,6 +97,10 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
   // In the reader menu only, but anyone can borrow (loan notifications link here for staff too).
   'my-loans': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   suggestions: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  'lost-found': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  feedback: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  today: STAFF,
+  notices: STAFF,
   inventory: STAFF,
   transfers: STAFF,
   'copy-care': STAFF,
@@ -96,9 +110,33 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
   settings: ADMINS,
 };
 
-export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
+/** Sections a reader may also open with one of these permissions from a custom role. */
+const sectionPermissions: Partial<Record<LibrarySection, StaffPermission[]>> = {
+  today: ['CHECK_IN', 'CHECKOUT'],
+  circulation: ['CHECK_IN', 'CHECKOUT', 'FINES', 'MEMBERS'],
+  inventory: ['CATALOG'],
+  'copy-care': ['CATALOG'],
+  transfers: ['CATALOG'],
+  members: ['MEMBERS'],
+  analytics: ['REPORTS'],
+};
+
+export const canOpen = (section: LibrarySection, role: LibraryRole, permissions: StaffPermission[] = []): boolean =>
+  sectionRoles[section].includes(role) || !!sectionPermissions[section]?.some((p) => permissions.includes(p));
+
+export function libraryNavFor(role: LibraryRole, permissions: StaffPermission[] = []): LibraryNavItem[] {
   if (role === 'READER') {
+    const helping: LibraryNavItem[] = [
+      { section: 'today', label: 'Today', icon: CalendarCheck },
+      { section: 'circulation', label: 'Circulation Desk', icon: ArrowRightLeft },
+      { section: 'inventory', label: 'Copy Inventory', icon: Barcode },
+      { section: 'copy-care', label: 'Copy Care', icon: Wrench },
+      { section: 'transfers', label: 'Branch Transfers', icon: Truck },
+      { section: 'members', label: 'Members', icon: Users },
+      { section: 'analytics', label: 'Reports', icon: BarChart3 },
+    ];
     return [
+      ...helping.filter((i) => canOpen(i.section, role, permissions)),
       { section: 'home', label: 'Home', icon: Home },
       { section: 'catalog', label: 'Catalog & Search', icon: BookOpen },
       { section: 'map', label: 'Floor Map & Shelves', icon: MapPin },
@@ -108,9 +146,12 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
       { section: 'suggestions', label: 'Suggest a Book', icon: Lightbulb },
       { section: 'community', label: 'Community & Lists', icon: FolderHeart },
       { section: 'card', label: 'My Library Card', icon: IdCard },
+      { section: 'lost-found', label: 'Lost and Found', icon: Umbrella },
+      { section: 'feedback', label: 'Suggestion Box', icon: MessageSquare },
     ];
   }
   const staff: LibraryNavItem[] = [
+    { section: 'today', label: 'Today', icon: CalendarCheck },
     { section: 'catalog', label: 'Catalog Management', icon: BookOpen },
     { section: 'inventory', label: 'Copy Inventory', icon: Barcode },
     { section: 'copy-care', label: 'Copy Care', icon: Wrench },
@@ -118,6 +159,9 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
     { section: 'suggestions', label: 'Book Suggestions', icon: Lightbulb },
     { section: 'map', label: 'Floor Plans & Spatial Racks', icon: MapPin },
     { section: 'circulation', label: 'Circulation Desk', icon: ArrowRightLeft },
+    { section: 'notices', label: 'Notices', icon: Megaphone },
+    { section: 'lost-found', label: 'Lost and Found', icon: Umbrella },
+    { section: 'feedback', label: 'Suggestion Box', icon: MessageSquare },
   ];
   if (role === 'LIBRARIAN') {
     return [
@@ -144,6 +188,10 @@ export const landingSection = (role: LibraryRole): LibrarySection => (role === '
 
 const SECTION_TITLES: Record<LibrarySection, string> = {
   home: 'Home',
+  today: 'Today at the Desk',
+  notices: 'Notices',
+  'lost-found': 'Lost and Found',
+  feedback: 'Suggestion Box',
   'want-to-read': 'Want to Read',
   reading: 'My Reading',
   catalog: 'Catalog & Search',

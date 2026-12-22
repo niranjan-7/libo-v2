@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { OrgRole, PurchaseSuggestionDto, SuggestionStatus } from '@library/contracts';
+import { PurchaseSuggestionDto, SuggestionStatus } from '@library/contracts';
 import { ThumbsUp } from 'lucide-react';
 import { api, withSignal } from '../../api/client';
-import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../lib/dates';
 import { ImportBooksDialog } from '../catalog/ImportBooksDialog';
 import { useDeskIds } from '../circulation/desk/queries';
 import { paths } from '../shell/navigation';
+import { useCan } from '../shell/useCan';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FormField, Textarea, TextInput } from '../ui/Input';
@@ -27,8 +27,7 @@ const STATUSES: Record<SuggestionStatus, { label: string; color: PillVariant }> 
 
 /** Readers ask for books the library doesn't have and vote on each other's; staff decide and add what arrives. */
 export const SuggestionsScreen: React.FC = () => {
-  const { currentRole, activeLibrary } = useAuth();
-  const isStaff = currentRole === OrgRole.OWNER || currentRole === OrgRole.ADMIN || activeLibrary?.role === 'LIBRARIAN';
+  const isStaff = useCan()('CATALOG');
   const { orgId, libraryId } = useDeskIds();
   const [params, setParams] = useSearchParams();
   const show = params.get('show') === 'closed' ? 'closed' : 'open';

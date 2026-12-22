@@ -17,7 +17,7 @@ export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
   @Get(':file')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('REPORTS')
   async download(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,

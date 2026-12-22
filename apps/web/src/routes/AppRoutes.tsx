@@ -7,10 +7,10 @@ import { AppShell } from '../components/shell/AppShell';
 import { useShell } from '../components/shell/ShellContext';
 import { useLibraryModel } from '../components/shell/useLibraryModel';
 import { paths } from '../components/shell/navigation';
-import { LibraryDirectoryScreen } from '../components/catalog/LibraryDirectoryScreen';
 import { MyLibrariesPage } from '../pages/MyLibrariesPage';
 import { lazyScreen } from '../lib/lazyScreens';
 const OrganizationHubPage = lazyScreen(() => import('../pages/OrganizationHubPage'), 'OrganizationHubPage');
+const LibraryDirectoryScreen = lazyScreen(() => import('../components/catalog/LibraryDirectoryScreen'), 'LibraryDirectoryScreen');
 const AccountScreen = lazyScreen(() => import('../components/account/AccountScreen'), 'AccountScreen');
 const ApiExplorerScreen = lazyScreen(() => import('../components/api-docs/ApiExplorerScreen'), 'ApiExplorerScreen');
 const ComponentShowcase = lazyScreen(() => import('../components/showcase/ComponentShowcase'), 'ComponentShowcase');
@@ -33,6 +33,10 @@ import {
   RequireSection,
   SettingsPage,
   SuggestionsPage,
+  TodayPage,
+  NoticesPage,
+  LostFoundPage,
+  FeedbackPage,
   TransfersPage,
   WantToReadPage,
 } from './LibraryRoutes';
@@ -139,6 +143,10 @@ export const AppRoutes: React.FC = () => (
         <Route path="my-loans" element={<MyLoansPage />} />
         <Route path="card" element={<LibraryCardPage />} />
         <Route path="suggestions" element={<SuggestionsPage />} />
+        <Route path="today" element={<RequireSection section="today"><TodayPage /></RequireSection>} />
+        <Route path="lost-found" element={<RequireSection section="lost-found"><LostFoundPage /></RequireSection>} />
+        <Route path="feedback" element={<RequireSection section="feedback"><FeedbackPage /></RequireSection>} />
+        <Route path="notices" element={<RequireSection section="notices"><NoticesPage /></RequireSection>} />
         <Route path="transfers" element={<RequireSection section="transfers"><TransfersPage /></RequireSection>} />
         <Route path="inventory" element={<RequireSection section="inventory"><InventoryPage /></RequireSection>} />
         <Route path="copy-care" element={<RequireSection section="copy-care"><CopyCarePage /></RequireSection>} />

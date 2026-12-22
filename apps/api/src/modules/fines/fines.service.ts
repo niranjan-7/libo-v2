@@ -14,9 +14,12 @@ import { AuditService } from '../audit/audit.service';
 import { findUndoable } from '../audit/undo-window';
 import { WalletService } from '../wallet/wallet.service';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
+import { DEFAULT_POLICY as CIRCULATION_DEFAULTS } from '../circulation/circulation-policy.service';
+import { gotWorse } from '../copy-care/copy-history';
 import { startAmnesties } from './fine-events';
 import { loadAmnesties, loadFineRules, OverdueDay, overdueCharges } from './fine-rules';
 import {
+  CopyCondition,
   FineDto,
   FineType,
   FineStatus,
@@ -31,6 +34,7 @@ import {
   WaiveFinesDto,
 } from './dto/fines.dto';
 
+const DEFAULT_DAMAGE_FEE = CIRCULATION_DEFAULTS.damageFee;
 const DEFAULT_POLICY = {
   dailyOverdueFineRate: 10.0,
   currencyCode: 'INR',
@@ -180,71 +184,117 @@ export class FinesService {
   ): Promise<FineDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
+    return tenantDs.transaction((manager) => this.assess(manager, organizationId, libraryId, staffUserId, dto));
+  }
+
+  /** The library's set fee, once, for a book that was recorded as worse when it came back. */
+  async chargeDamageFee(organizationId: string, libraryId: string, staffUserId: string, loanId: string): Promise<FineDto> {
+    const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
     return tenantDs.transaction(async (manager) => {
-      const fine = this.extractRow(
-        await manager.query(
-          `INSERT INTO "fines" (
-            "library_id", "reader_user_id", "loan_id", "fine_type", "amount", "outstanding_amount", "status", "created_at", "updated_at"
-          ) VALUES ($1, $2, $3, $4, $5, $5, 'UNPAID', NOW(), NOW())
-          RETURNING *`,
-          [
-            libraryId,
-            dto.readerUserId,
-            dto.loanId || null,
-            dto.fineType,
-            dto.amount.toFixed(2),
-          ],
-        ),
+      const [loan] = await manager.query(`SELECT * FROM "loans" WHERE "loan_id" = $1 AND "library_id" = $2 FOR UPDATE`, [
+        loanId,
+        libraryId,
+      ]);
+      if (!loan?.reader_user_id) throw new NotFoundException('Loan not found');
+      const entries: { from: CopyCondition; to: CopyCondition }[] = loan.returned_at
+        ? await manager.query(
+            `SELECT h."old_condition" AS "from", h."new_condition" AS "to" FROM "copy_history" h JOIN "loans" n USING ("loan_id")
+             WHERE h."loan_id" = $1 AND h."kind" = 'CONDITION' AND h."created_at" >= n."returned_at"`,
+            [loanId],
+          )
+        : [];
+      if (!entries.some((e) => gotWorse(e.from, e.to))) {
+        throw new BadRequestException("This book wasn't recorded as worse when it came back.");
+      }
+      const [charged] = await manager.query(`SELECT 1 FROM "fines" WHERE "loan_id" = $1 AND "fine_type" = 'DAMAGE_FEE'`, [loanId]);
+      if (charged) throw new ConflictException('A damage fee was already charged for this loan.');
+      const [settings] = await manager.query(
+        `SELECT ("value"->>'damageFee')::float AS "fee" FROM "library_settings"
+         WHERE "library_id" = $1 AND "setting_key" = 'circulation_policy'`,
+        [libraryId],
       );
-
-      // Record Audit Log
-      await this.auditService.log(
-        organizationId,
-        {
-          libraryId,
-          actorUserId: staffUserId,
-          action: 'CREATE_MANUAL_FINE',
-          entityType: 'FINE',
-          entityId: fine.fine_id,
-          newValue: {
-            readerUserId: dto.readerUserId,
-            fineType: dto.fineType,
-            amount: dto.amount,
-            notes: dto.notes,
-          },
-        },
-        manager,
-      );
-
-      // Emit Notification
-      await this.notificationsService.createNotification(
-        organizationId,
-        {
-          userId: dto.readerUserId,
-          libraryId,
-          eventType: 'FINE_INCURRED',
-          title: `Library Fine Assessed: ${dto.fineType}`,
-          body: `A fine of ${dto.amount.toFixed(2)} was charged for ${dto.notes || dto.fineType}. Outstanding: ${dto.amount.toFixed(2)}.`,
-          dedupeKey: `notif-fine-${fine.fine_id}`,
-          payload: { fineId: fine.fine_id, amount: dto.amount },
-        },
-        manager,
-      );
-
-      return {
-        fineId: fine.fine_id,
-        libraryId: fine.library_id,
-        readerUserId: fine.reader_user_id,
-        loanId: fine.loan_id,
-        fineType: fine.fine_type,
-        fineDate: null,
-        amount: parseFloat(fine.amount),
-        outstandingAmount: parseFloat(fine.outstanding_amount),
-        status: FineStatus.UNPAID,
-        createdAt: new Date(fine.created_at).toISOString(),
-        updatedAt: new Date(fine.updated_at).toISOString(),
-      };
+      const amount: number = settings?.fee ?? DEFAULT_DAMAGE_FEE;
+      if (amount <= 0) throw new BadRequestException("This library doesn't charge a damage fee.");
+      return this.assess(manager, organizationId, libraryId, staffUserId, {
+        readerUserId: loan.reader_user_id,
+        loanId,
+        fineType: FineType.DAMAGE_FEE,
+        amount,
+        notes: 'damage to a returned book',
+      });
     });
+  }
+
+  private async assess(
+    manager: EntityManager,
+    organizationId: string,
+    libraryId: string,
+    staffUserId: string,
+    dto: CreateManualFineDto,
+  ): Promise<FineDto> {
+    const fine = this.extractRow(
+      await manager.query(
+        `INSERT INTO "fines" (
+          "library_id", "reader_user_id", "loan_id", "fine_type", "amount", "outstanding_amount", "status", "created_at", "updated_at"
+        ) VALUES ($1, $2, $3, $4, $5, $5, 'UNPAID', NOW(), NOW())
+        RETURNING *`,
+        [
+          libraryId,
+          dto.readerUserId,
+          dto.loanId || null,
+          dto.fineType,
+          dto.amount.toFixed(2),
+        ],
+      ),
+    );
+
+    // Record Audit Log
+    await this.auditService.log(
+      organizationId,
+      {
+        libraryId,
+        actorUserId: staffUserId,
+        action: 'CREATE_MANUAL_FINE',
+        entityType: 'FINE',
+        entityId: fine.fine_id,
+        newValue: {
+          readerUserId: dto.readerUserId,
+          fineType: dto.fineType,
+          amount: dto.amount,
+          notes: dto.notes,
+        },
+      },
+      manager,
+    );
+
+    // Emit Notification
+    await this.notificationsService.createNotification(
+      organizationId,
+      {
+        userId: dto.readerUserId,
+        libraryId,
+        eventType: 'FINE_INCURRED',
+        title: `Library Fine Assessed: ${dto.fineType}`,
+        body: `A fine of ${dto.amount.toFixed(2)} was charged for ${dto.notes || dto.fineType}. Outstanding: ${dto.amount.toFixed(2)}.`,
+        dedupeKey: `notif-fine-${fine.fine_id}`,
+        payload: { fineId: fine.fine_id, amount: dto.amount },
+      },
+      manager,
+    );
+
+    return {
+      fineId: fine.fine_id,
+      libraryId: fine.library_id,
+      readerUserId: fine.reader_user_id,
+      loanId: fine.loan_id,
+      fineType: fine.fine_type,
+      fineDate: null,
+      amount: parseFloat(fine.amount),
+      outstandingAmount: parseFloat(fine.outstanding_amount),
+      status: FineStatus.UNPAID,
+      createdAt: new Date(fine.created_at).toISOString(),
+      updatedAt: new Date(fine.updated_at).toISOString(),
+    };
   }
 
   /**
@@ -536,8 +586,9 @@ export class FinesService {
     staffUserId: string,
     fineId: string,
     dto: WaiveFineDto,
+    ownAllowed = true,
   ): Promise<FineDto> {
-    await this.waiveFines(organizationId, libraryId, staffUserId, { fineIds: [fineId], reason: dto.reason });
+    await this.waiveFines(organizationId, libraryId, staffUserId, { fineIds: [fineId], reason: dto.reason }, ownAllowed);
     return this.getFineById(organizationId, libraryId, fineId);
   }
 
@@ -547,6 +598,7 @@ export class FinesService {
     libraryId: string,
     staffUserId: string,
     dto: WaiveFinesDto,
+    ownAllowed = true,
   ): Promise<WaiveFinesResponse> {
     const reason = dto.reason?.trim();
     if (!reason) {
@@ -557,6 +609,9 @@ export class FinesService {
 
     return tenantDs.transaction(async (manager) => {
       const fines = await this.lockFines(manager, libraryId, fineIds);
+      if (!ownAllowed && fines.some((f) => f.reader_user_id === staffUserId)) {
+        throw new ForbiddenException("You can't waive your own fines. Ask someone else at the library.");
+      }
       const settled = fines.find((f) => [FineStatus.PAID, FineStatus.WAIVED].includes(f.status));
       if (settled) {
         throw new BadRequestException(

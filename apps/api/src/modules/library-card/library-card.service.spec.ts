@@ -17,9 +17,14 @@ describe('normalizeCardNumber', () => {
 
   it('rejects anything that cannot be a card number', () => {
     expect(normalizeCardNumber('')).toBeNull();
-    expect(normalizeCardNumber('7K3QD-X9M2')).toBeNull(); // too short
-    expect(normalizeCardNumber('7K3QD-X9M2AB')).toBeNull(); // too long
-    expect(normalizeCardNumber('7K3QD-X9M2U')).toBeNull(); // U is not in the alphabet
+    expect(normalizeCardNumber('123')).toBeNull(); // too short
+    expect(normalizeCardNumber('1'.repeat(21))).toBeNull(); // too long
+    expect(normalizeCardNumber('NODIGITS-X')).toBeNull();
     expect(normalizeCardNumber("' OR 1=1 --")).toBeNull();
+  });
+
+  it("keeps the numbers on a library's own older cards", () => {
+    expect(normalizeCardNumber(' lib-00123 ')).toBe('LIB-00123');
+    expect(normalizeCardNumber('20 0451')).toBe('200451');
   });
 });

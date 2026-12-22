@@ -11,6 +11,8 @@ import { ReadingService } from '../reading/reading.service';
 import { SavedSearchesService } from '../reading/saved-searches.service';
 import { WishlistService } from '../reading/wishlist.service';
 import { ReportSchedulesService } from '../reports/report-schedules.service';
+import { NoticesService } from '../notices/notices.service';
+import { PlansService } from '../plans/plans.service';
 import { AuditService } from '../audit/audit.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { JobRunResultDto, NotificationChannel } from '@library/contracts';
@@ -25,6 +27,8 @@ export type JobName =
   | 'LOAN_PRIVACY_SWEEP'
   | 'SAVED_SEARCH_SWEEP'
   | 'REPORT_EMAIL_SWEEP'
+  | 'NOTICE_SWEEP'
+  | 'PLAN_ENDING_SWEEP'
   | 'NOTIFICATION_DELIVERY_SWEEP';
 
 /**
@@ -52,6 +56,8 @@ export class BackgroundJobsService {
     private readonly readingService: ReadingService,
     private readonly savedSearchesService: SavedSearchesService,
     private readonly reportSchedulesService: ReportSchedulesService,
+    private readonly noticesService: NoticesService,
+    private readonly plansService: PlansService,
   ) {}
 
   /** Lock key inside the tenant database (one database per organization). */
@@ -194,6 +200,22 @@ export class BackgroundJobsService {
         }
         return { ...result };
       }),
+    );
+  }
+
+  /** Warns members whose plan ends within a week; quiet outside 9:00-21:00 library time. */
+  async runPlanEndingSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'PLAN_ENDING_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({ ...(await this.plansService.sendEndingWarnings(organizationId, libraryId)) })),
+    );
+  }
+
+  /** Notifies members of notices whose first day has come. */
+  async runNoticeSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'NOTICE_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({ ...(await this.noticesService.sendDue(organizationId, libraryId)) })),
     );
   }
 

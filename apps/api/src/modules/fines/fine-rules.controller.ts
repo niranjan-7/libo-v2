@@ -1,7 +1,9 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { OrgRole } from '@library/contracts';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
+import { can } from '../../common/auth/permissions';
+import { CurrentLibraryAccess, LibraryAccess } from '../../common/decorators/library-access.decorator';
+import { RequireAdminOr, RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
@@ -20,7 +22,7 @@ export class FineRulesController {
   ) {}
 
   @Get('rules')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('FINES')
   getRules(@Param('orgId') org: string, @Param('libraryId') lib: string) {
     return this.rules.getRules(org, lib);
   }
@@ -73,7 +75,7 @@ export class FineRulesController {
     @CurrentUser() user: AuthenticatedUser,
     @Req() req: any,
   ) {
-    return this.waivers.list(org, lib, req.libraryAccess?.isStaff === true ? undefined : user.userId);
+    return this.waivers.list(org, lib, can(req.libraryAccess, 'FINES') ? undefined : user.userId);
   }
 
   @Post('waiver-requests')
@@ -87,7 +89,7 @@ export class FineRulesController {
   }
 
   @Post('waiver-requests/:requestId/decide')
-  @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
+  @RequireAdminOr('FINES')
   @HttpCode(HttpStatus.OK)
   decideWaiverRequest(
     @Param('orgId') org: string,
@@ -95,7 +97,8 @@ export class FineRulesController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('requestId', new ParseUUIDPipe()) requestId: string,
     @Body() dto: DecideWaiverDto,
+    @CurrentLibraryAccess() access: LibraryAccess,
   ) {
-    return this.waivers.decide(org, lib, user.userId, requestId, dto);
+    return this.waivers.decide(org, lib, user.userId, requestId, dto, access.role === 'ADMIN');
   }
 }

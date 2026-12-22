@@ -4,6 +4,7 @@ import { Printer } from 'lucide-react';
 import { Dialog } from '../ui/Dialog';
 import { Button } from '../ui/Button';
 import { FormField, Select, TextInput } from '../ui/Input';
+import { useBranding } from '../branding/useBranding';
 import { BarcodeSvg } from './BarcodeSvg';
 import {
   LABEL_TEMPLATES,
@@ -35,6 +36,8 @@ function initialTemplateId(): string {
 
 /** Prints copy barcode labels onto a sticker sheet, with a preview of the first sheet. */
 export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onClose, labels, libraryName }) => {
+  const branding = useBranding();
+  const brand = { name: branding?.displayName ?? libraryName, logo: branding?.logo };
   const [templateId, setTemplateId] = useState(initialTemplateId);
   const [startPosition, setStartPosition] = useState(1);
   const [labelsPerCopy, setLabelsPerCopy] = useState(1);
@@ -146,7 +149,7 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
           aria-label="Preview of the first sheet"
         >
           <div style={{ transform: `scale(${previewScale})`, transformOrigin: 'top left' }}>
-            <LabelSheet template={template} cells={sheets[0] ?? []} libraryName={libraryName} />
+            <LabelSheet template={template} cells={sheets[0] ?? []} brand={brand} />
           </div>
         </div>
         {sheets.length > 1 && (
@@ -158,7 +161,7 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
         createPortal(
           <div className="label-print-root" aria-hidden="true">
             {sheets.map((cells, i) => (
-              <LabelSheet key={i} template={template} cells={cells} libraryName={libraryName} />
+              <LabelSheet key={i} template={template} cells={cells} brand={brand} />
             ))}
           </div>,
           document.body,
@@ -170,10 +173,10 @@ export const CopyLabelsDialog: React.FC<CopyLabelsDialogProps> = ({ isOpen, onCl
 interface LabelSheetProps {
   template: LabelTemplate;
   cells: (LabelData | null)[];
-  libraryName?: string;
+  brand: { name?: string; logo?: string | null };
 }
 
-const LabelSheet: React.FC<LabelSheetProps> = ({ template: t, cells, libraryName }) => (
+const LabelSheet: React.FC<LabelSheetProps> = ({ template: t, cells, brand }) => (
   <div
     className="label-sheet"
     style={{
@@ -192,7 +195,12 @@ const LabelSheet: React.FC<LabelSheetProps> = ({ template: t, cells, libraryName
         <div className="copy-label" key={i} data-testid="copy-label">
           <div className="copy-label-meta">
             <span className="copy-label-title">{label.title}</span>
-            {libraryName && <span className="copy-label-library">{libraryName}</span>}
+            {brand.name && (
+              <span className="copy-label-library">
+                {brand.logo && <img src={brand.logo} alt="" />}
+                {brand.name}
+              </span>
+            )}
           </div>
           <BarcodeSvg value={label.barcode} height={t.labelHeight < 30 ? '9mm' : '13mm'} />
           <div className="copy-label-footer">

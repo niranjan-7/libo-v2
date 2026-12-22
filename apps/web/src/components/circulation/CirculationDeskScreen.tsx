@@ -1,6 +1,6 @@
 import React, { Suspense, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { FineDto, ReservationDto } from '@library/contracts';
 import {
   AlertTriangle,
@@ -20,6 +20,7 @@ import { api } from '../../api/client';
 import { Button } from '../ui/Button';
 import { Card, KpiCard } from '../ui/Card';
 import { Tabs } from '../ui/Tabs';
+import { useCan } from '../shell/useCan';
 import { useToast } from '../ui/Toast';
 import { CardLookupPanel } from './CardLookupPanel';
 import { useCirculationPolicy, useCirculationStats, useDeskIds, useFines, useRefreshDesk, useWaiverRequests } from './desk/queries';
@@ -49,7 +50,11 @@ export const CirculationDeskScreen: React.FC = () => {
   const { showToast } = useToast();
   const refresh = useRefreshDesk();
 
-  const [activeTab, setActiveTab] = useState<DeskTab>('loans');
+  // What the daily summary's counts open
+  const [show] = useState(useSearchParams()[0].get('show'));
+  const can = useCan();
+  const lends = can('CHECK_IN', 'CHECKOUT');
+  const [activeTab, setActiveTab] = useState<DeskTab>(show === 'ready' ? 'reservations' : lends ? 'loans' : 'fines');
   const [checkout, setCheckout] = useState<CheckoutPrefill | null>(null);
   const [returnBarcode, setReturnBarcode] = useState<string | null>(null);
   const [assessReaderId, setAssessReaderId] = useState<string | null>(null);
@@ -61,8 +66,8 @@ export const CirculationDeskScreen: React.FC = () => {
 
   const stats = useCirculationStats();
   const policy = useCirculationPolicy();
-  const allFines = useFines('all'); // outstanding total for the fines tile (shared with the Fines tab's default view)
-  const waivers = useWaiverRequests();
+  const allFines = useFines('all', can('FINES')); // outstanding total for the fines tile (shared with the Fines tab's default view)
+  const waivers = useWaiverRequests(can('FINES'));
   const waiting = waivers.data?.filter((r) => r.status === 'PENDING').length;
   const currency = policy.data?.currencyCode || 'INR';
 
@@ -129,97 +134,117 @@ export const CirculationDeskScreen: React.FC = () => {
           <p>Process walk-in checkouts, fast returns, 72-hour hold queues, member fines, and audit trails</p>
         </div>
         <div className="head-actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <Button
-            variant="secondary"
-            onClick={() => overdueSweep.mutate()}
-            disabled={overdueSweep.isPending}
-            iconLeft={<Play size={14} />}
-          >
-            {overdueSweep.isPending ? 'Sweeping...' : 'Run Daily Overdue Sweep'}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => expirySweep.mutate()}
-            disabled={expirySweep.isPending}
-            iconLeft={<Clock size={14} />}
-          >
-            {expirySweep.isPending ? 'Sweeping...' : '72h Expiry Sweep'}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => reminderRun.mutate()}
-            disabled={reminderRun.isPending}
-            iconLeft={<BellRing size={14} />}
-            title="Send due-soon and overdue reminders that haven't gone out yet"
-          >
-            {reminderRun.isPending ? 'Sending...' : 'Send Due Reminders'}
-          </Button>
-          <Button variant="secondary" onClick={() => setShowKiosk(true)} iconLeft={<MonitorSmartphone size={14} />}>
-            Self-Checkout
-          </Button>
-          <Button variant="secondary" onClick={() => setReturnBarcode('')} iconLeft={<CheckCircle2 size={14} />}>
-            Fast Return
-          </Button>
-          <Button variant="primary" onClick={() => openCheckout()} iconLeft={<Plus size={14} />}>
-            Walk-in Checkout
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => setShowPolicy(true)}
-            iconLeft={<Settings size={15} />}
-            aria-label="Circulation policy settings"
-          />
+          {can() && (
+            <Button
+              variant="secondary"
+              onClick={() => overdueSweep.mutate()}
+              disabled={overdueSweep.isPending}
+              iconLeft={<Play size={14} />}
+            >
+              {overdueSweep.isPending ? 'Sweeping...' : 'Run Daily Overdue Sweep'}
+            </Button>
+          )}
+          {can() && (
+            <Button
+              variant="secondary"
+              onClick={() => expirySweep.mutate()}
+              disabled={expirySweep.isPending}
+              iconLeft={<Clock size={14} />}
+            >
+              {expirySweep.isPending ? 'Sweeping...' : '72h Expiry Sweep'}
+            </Button>
+          )}
+          {can() && (
+            <Button
+              variant="secondary"
+              onClick={() => reminderRun.mutate()}
+              disabled={reminderRun.isPending}
+              iconLeft={<BellRing size={14} />}
+              title="Send due-soon and overdue reminders that haven't gone out yet"
+            >
+              {reminderRun.isPending ? 'Sending...' : 'Send Due Reminders'}
+            </Button>
+          )}
+          {can() && (
+            <Button variant="secondary" onClick={() => setShowKiosk(true)} iconLeft={<MonitorSmartphone size={14} />}>
+              Self-Checkout
+            </Button>
+          )}
+          {can('CHECK_IN') && (
+            <Button variant="secondary" onClick={() => setReturnBarcode('')} iconLeft={<CheckCircle2 size={14} />}>
+              Fast Return
+            </Button>
+          )}
+          {can('CHECKOUT') && (
+            <Button variant="primary" onClick={() => openCheckout()} iconLeft={<Plus size={14} />}>
+              Walk-in Checkout
+            </Button>
+          )}
+          {can() && (
+            <Button
+              variant="ghost"
+              onClick={() => setShowPolicy(true)}
+              iconLeft={<Settings size={15} />}
+              aria-label="Circulation policy settings"
+            />
+          )}
         </div>
       </div>
 
       {/* KPI tiles: placeholders until loaded, a dash if they couldn't load */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px' }}>
-        <KpiCard
-          loading={stats.isPending}
-          label="Active Loans"
-          value={statsFailed ? '—' : String(s?.activeLoansCount ?? 0)}
-          caption={statsFailed ? "Couldn't load" : 'Currently checked out by readers'}
-          icon={<BookOpen size={20} />}
-        />
-        <KpiCard
-          loading={stats.isPending}
-          label="Overdue Loans"
-          value={statsFailed ? '—' : String(s?.overdueLoansCount ?? 0)}
-          caption={
-            statsFailed
-              ? "Couldn't load"
-              : (s?.overdueLoansCount ?? 0) > 0
-                ? 'Accruing daily overdue fines'
-                : 'All loans in good standing'
-          }
-          icon={
-            <AlertTriangle
-              size={20}
-              color={(s?.overdueLoansCount ?? 0) > 0 ? 'var(--status-danger-text)' : undefined}
+        {lends && (
+          <>
+            <KpiCard
+              loading={stats.isPending}
+              label="Active Loans"
+              value={statsFailed ? '—' : String(s?.activeLoansCount ?? 0)}
+              caption={statsFailed ? "Couldn't load" : 'Currently checked out by readers'}
+              icon={<BookOpen size={20} />}
             />
-          }
-        />
-        <KpiCard
-          loading={stats.isPending}
-          label="Ready on Hold Shelf"
-          value={statsFailed ? '—' : String(s?.readyForPickupCount ?? 0)}
-          caption={statsFailed ? "Couldn't load" : '72-hour pickup countdown running'}
-          icon={
-            <Clock size={20} color={(s?.readyForPickupCount ?? 0) > 0 ? 'var(--status-warning-text)' : undefined} />
-          }
-        />
-        <KpiCard
-          loading={allFines.isPending}
-          label="Total Outstanding Fines"
-          value={allFines.data ? `${currency} ${allFines.data.totalOutstanding.toFixed(2)}` : '—'}
-          caption={allFines.data ? `${allFines.data.total} fine records in ledger` : "Couldn't load"}
-          icon={
-            <Receipt
-              size={20}
-              color={(allFines.data?.totalOutstanding ?? 0) > 0 ? 'var(--status-danger-text)' : undefined}
+            <KpiCard
+              loading={stats.isPending}
+              label="Overdue Loans"
+              value={statsFailed ? '—' : String(s?.overdueLoansCount ?? 0)}
+              caption={
+                statsFailed
+                  ? "Couldn't load"
+                  : (s?.overdueLoansCount ?? 0) > 0
+                    ? 'Accruing daily overdue fines'
+                    : 'All loans in good standing'
+              }
+              icon={
+                <AlertTriangle
+                  size={20}
+                  color={(s?.overdueLoansCount ?? 0) > 0 ? 'var(--status-danger-text)' : undefined}
+                />
+              }
             />
-          }
-        />
+            <KpiCard
+              loading={stats.isPending}
+              label="Ready on Hold Shelf"
+              value={statsFailed ? '—' : String(s?.readyForPickupCount ?? 0)}
+              caption={statsFailed ? "Couldn't load" : '72-hour pickup countdown running'}
+              icon={
+                <Clock size={20} color={(s?.readyForPickupCount ?? 0) > 0 ? 'var(--status-warning-text)' : undefined} />
+              }
+            />
+          </>
+        )}
+        {can('FINES') && (
+          <KpiCard
+            loading={allFines.isPending}
+            label="Total Outstanding Fines"
+            value={allFines.data ? `${currency} ${allFines.data.totalOutstanding.toFixed(2)}` : '—'}
+            caption={allFines.data ? `${allFines.data.total} fine records in ledger` : "Couldn't load"}
+            icon={
+              <Receipt
+                size={20}
+                color={(allFines.data?.totalOutstanding ?? 0) > 0 ? 'var(--status-danger-text)' : undefined}
+              />
+            }
+          />
+        )}
       </div>
 
       {/* Barcode quick actions */}
@@ -244,29 +269,38 @@ export const CirculationDeskScreen: React.FC = () => {
           </div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          <Button size="sm" variant="secondary" onClick={() => openAssess()} iconLeft={<Receipt size={14} />}>
-            Assess Fine
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => openCheckout()} iconLeft={<Plus size={14} />}>
-            Checkout Copy
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setReturnBarcode('')} iconLeft={<CheckCircle2 size={14} />}>
-            Return Copy
-          </Button>
+          {can('FINES') && (
+            <Button size="sm" variant="secondary" onClick={() => openAssess()} iconLeft={<Receipt size={14} />}>
+              Assess Fine
+            </Button>
+          )}
+          {can('CHECKOUT') && (
+            <Button size="sm" variant="primary" onClick={() => openCheckout()} iconLeft={<Plus size={14} />}>
+              Checkout Copy
+            </Button>
+          )}
+          {can('CHECK_IN') && (
+            <Button size="sm" variant="secondary" onClick={() => setReturnBarcode('')} iconLeft={<CheckCircle2 size={14} />}>
+              Return Copy
+            </Button>
+          )}
         </div>
       </Card>
 
       {/* Member lookup by library card */}
-      <CardLookupPanel
-        orgId={orgId}
-        libraryId={libraryId}
-        openCard={linkedCard}
-        openKey={location.key}
-        onCheckoutForReader={(reader) =>
-          openCheckout({ readerId: reader.userId, readerLabel: `${reader.name} · card ${reader.cardNumber}` })
-        }
-        onAssessFineForReader={(userId) => openAssess(userId)}
-      />
+      {can('CHECKOUT', 'FINES', 'MEMBERS') && (
+        <CardLookupPanel
+          orgId={orgId}
+          libraryId={libraryId}
+          openCard={linkedCard}
+          openKey={location.key}
+          onCheckoutForReader={(reader) =>
+            openCheckout({ readerId: reader.userId, readerLabel: `${reader.name} · card ${reader.cardNumber}` })
+          }
+          onAssessFineForReader={(userId) => openAssess(userId)}
+          can={can}
+        />
+      )}
 
       <div
         style={{
@@ -279,20 +313,34 @@ export const CirculationDeskScreen: React.FC = () => {
       >
         <Tabs
           tabs={[
-            { id: 'loans', label: 'Active & Recent Loans' },
-            { id: 'reservations', label: 'Hold Waitlist & Ready Copies' },
-            { id: 'fines', label: allFines.data ? `Fines & Waivers (${allFines.data.total})` : 'Fines & Waivers' },
-            { id: 'waivers', label: 'Waiver Requests', count: waiting || undefined },
-            { id: 'audit', label: 'System Audit Logs' },
+            ...(lends
+              ? [
+                  { id: 'loans', label: 'Active & Recent Loans' },
+                  { id: 'reservations', label: 'Hold Waitlist & Ready Copies' },
+                ]
+              : []),
+            ...(can('FINES')
+              ? [
+                  { id: 'fines', label: allFines.data ? `Fines & Waivers (${allFines.data.total})` : 'Fines & Waivers' },
+                  { id: 'waivers', label: 'Waiver Requests', count: waiting || undefined },
+                ]
+              : []),
+            ...(can() ? [{ id: 'audit', label: 'System Audit Logs' }] : []),
           ]}
           activeTab={activeTab}
           onChange={(tab) => setActiveTab(tab as DeskTab)}
         />
       </div>
 
-      {activeTab === 'loans' && <LoansTab onReturn={(barcode) => setReturnBarcode(barcode)} />}
+      {activeTab === 'loans' && (
+        <LoansTab
+          onReturn={(barcode) => setReturnBarcode(barcode)}
+          initialFilter={show === 'overdue' ? 'OVERDUE' : show === 'due-today' ? 'DUE_TODAY' : undefined}
+        />
+      )}
       {activeTab === 'reservations' && (
         <ReservationsTab
+          initialFilter={show === 'ready' ? 'READY_FOR_PICKUP' : undefined}
           onCheckoutHold={(res: ReservationDto) =>
             openCheckout({
               barcode: res.assignedBarcode ?? '',
@@ -303,7 +351,7 @@ export const CirculationDeskScreen: React.FC = () => {
           }
         />
       )}
-      {activeTab === 'fines' && <FinesTab currency={currency} onAssess={() => openAssess()} onWaive={setWaiveFines} />}
+      {activeTab === 'fines' && can('FINES') && <FinesTab currency={currency} onAssess={() => openAssess()} onWaive={setWaiveFines} />}
       {activeTab === 'waivers' && <WaiverRequestsTab query={waivers} currency={currency} />}
       {activeTab === 'audit' && <AuditTab />}
 

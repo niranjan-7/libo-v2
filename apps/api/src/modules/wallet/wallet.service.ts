@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -253,5 +253,29 @@ export class WalletService {
         isDuplicate: false,
       };
     });
+  }
+
+  /** Takes money out of a wallet inside the caller's transaction, or refuses if there isn't enough. */
+  async debit(
+    manager: EntityManager,
+    payment: { libraryId: string; userId: string; amount: number; type: WalletTransactionType; notes: string },
+  ): Promise<void> {
+    const { wallet_id: walletId } = await this.getOrCreateWallet(manager, payment.libraryId, payment.userId);
+    const [wallet] = await manager.query(`SELECT * FROM "wallets" WHERE "wallet_id" = $1 FOR UPDATE`, [walletId]);
+    const balance = parseFloat(wallet.balance_cache || '0');
+    if (balance < payment.amount) {
+      throw new BadRequestException(
+        `There is ${wallet.currency_code} ${balance.toFixed(2)} in your wallet, and this costs ${wallet.currency_code} ${payment.amount.toFixed(2)}. Top up first.`,
+      );
+    }
+    await manager.query(`UPDATE "wallets" SET "balance_cache" = "balance_cache" - $2, "updated_at" = NOW() WHERE "wallet_id" = $1`, [
+      walletId,
+      payment.amount.toFixed(2),
+    ]);
+    await manager.query(
+      `INSERT INTO "wallet_transactions" ("wallet_id", "transaction_type", "direction", "amount", "currency_code", "idempotency_key", "notes")
+       VALUES ($1, $2, 'DEBIT', $3, $4, $5, $6)`,
+      [walletId, payment.type, payment.amount.toFixed(2), wallet.currency_code, `debit-${randomUUID()}`, payment.notes],
+    );
   }
 }
