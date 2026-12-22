@@ -24,6 +24,9 @@ export class AuthService {
   async register(dto: RegisterDto, userAgent?: string): Promise<AuthResponse> {
     const existing = await this.userRepo.findOne({ where: { email: dto.email } });
     if (existing) {
+      if (existing.status === 'INVITED') {
+        throw new ConflictException('Your library has already made an account for this address. Use the link it gave you, or ask for a new one.');
+      }
       throw new ConflictException('A user with this email address already exists');
     }
 

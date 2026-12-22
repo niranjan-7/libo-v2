@@ -12,6 +12,7 @@ import { TenantConnectionService } from '../tenant-connection/tenant-connection.
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { SYSTEM_ACTOR_ID } from '../../common/system-actor';
+import { requireCurrentPlan } from './member-plan';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import { formatLibraryDate } from '../../common/library-date';
@@ -53,7 +54,8 @@ export class ReservationsService {
 
     return tenantDs.transaction(async (manager) => {
       const targetUserId = dto.readerUserId || actorUserId;
-      const policy = await this.policyService.getCirculationPolicyWithManager(manager, libraryId);
+      const policy = await this.policyService.forReader(manager, libraryId, targetUserId);
+      await requireCurrentPlan(manager, policy, libraryId);
 
       // 1. Check pending reservations limit
       const pendingCountRes = await manager.query(

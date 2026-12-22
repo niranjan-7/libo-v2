@@ -64,7 +64,7 @@ export class CatalogController {
    */
   @Post('catalog/lookup')
   @HttpCode(HttpStatus.OK)
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CATALOG')
   async lookupIsbns(@Param('orgId') orgId: string, @Body() dto: BookLookupDto): Promise<BookLookupResult[]> {
     return this.catalogImportService.lookupIsbns(orgId, dto.isbns);
   }
@@ -75,7 +75,7 @@ export class CatalogController {
    */
   @Post('catalog/import')
   @HttpCode(HttpStatus.OK)
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CATALOG')
   async importBooks(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
@@ -88,7 +88,7 @@ export class CatalogController {
   /** Looks for covers of up to 20 of this library's books that have none yet. */
   @Post('catalog/covers/refresh')
   @HttpCode(HttpStatus.OK)
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CATALOG')
   async refreshCovers(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
@@ -150,7 +150,7 @@ export class CatalogController {
    * Register a new physical copy into the library's physical inventory
    */
   @Post('inventory')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CATALOG')
   async createCopy(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
@@ -161,7 +161,7 @@ export class CatalogController {
 
   /** Marks up to 200 copies lost, withdrawn or back in circulation, changes their condition, or moves them. */
   @Post('inventory/batch')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CATALOG')
   @HttpCode(HttpStatus.OK)
   async updateCopies(
     @Param('orgId') orgId: string,
@@ -174,7 +174,7 @@ export class CatalogController {
 
   /** Every shelf in the library, for choosing where copies go */
   @Get('locations/shelves')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CATALOG')
   async getShelves(@Param('orgId') orgId: string, @Param('libraryId') libraryId: string): Promise<ShelfOptionDto[]> {
     return this.copyBatchService.getShelves(orgId, libraryId);
   }

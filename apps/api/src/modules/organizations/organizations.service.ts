@@ -448,7 +448,7 @@ export class OrganizationsService {
         await tenantDs.query(
           `INSERT INTO "library_memberships" ("library_id", "user_id", "role", "status")
            VALUES ($1, $2, $3, 'ACTIVE')
-           ON CONFLICT ("library_id", "user_id") DO UPDATE SET "role" = EXCLUDED."role", "status" = 'ACTIVE'`,
+           ON CONFLICT ("library_id", "user_id") DO UPDATE SET "role" = EXCLUDED."role", "status" = 'ACTIVE', "custom_role_id" = NULL`,
           [invite.target_library_id, userId, libraryRole],
         );
       }
@@ -560,6 +560,15 @@ export class OrganizationsService {
       }
     }
 
+    // Someone the library made an account for hasn't chosen a password yet: whoever holds their
+    // first sign-in link could take the new role over.
+    if (dto.role === OrgRole.ADMIN || dto.role === OrgRole.OWNER || dto.role === 'LIBRARIAN') {
+      const target = await this.userRepo.findOne({ where: { user_id: targetUserId } });
+      if (target?.status === 'INVITED') {
+        throw new BadRequestException('This person has to sign in once before they can get a staff role');
+      }
+    }
+
     const previousRole = targetMembership.role;
     const previousStatus = targetMembership.status;
 
@@ -589,6 +598,7 @@ export class OrganizationsService {
         await tenantDs.query(
           `UPDATE "library_memberships"
            SET "role" = COALESCE($1, "role"),
+               "custom_role_id" = CASE WHEN $1 IS NULL THEN "custom_role_id" END,
                "status" = COALESCE($2, "status")
            WHERE "library_id" = $3 AND "user_id" = $4`,
           [dto.role ? targetLibRole : null, dto.status || null, dto.targetLibraryId, targetUserId],
@@ -597,6 +607,7 @@ export class OrganizationsService {
         await tenantDs.query(
           `UPDATE "library_memberships"
            SET "role" = COALESCE($1, "role"),
+               "custom_role_id" = CASE WHEN $1 IS NULL THEN "custom_role_id" END,
                "status" = COALESCE($2, "status")
            WHERE "user_id" = $3`,
           [dto.role ? targetLibRole : null, dto.status || null, targetUserId],

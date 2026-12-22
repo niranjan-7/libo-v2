@@ -1,4 +1,6 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body, Controller, Get, Header, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query, StreamableFile, UseGuards,
+} from '@nestjs/common';
 import { OrgRole, WeedingCandidateDto } from '@library/contracts';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
@@ -19,6 +21,7 @@ import {
   StocktakeScanDto,
   WeedingQueryDto,
 } from './dto';
+import { loadPhoto, savePhoto } from './copy-photos';
 import { ReplacementsService } from './replacements.service';
 import { StocktakesService } from './stocktakes.service';
 import { weedingCandidates } from './weeding';
@@ -28,7 +31,7 @@ const uuid = () => new ParseUUIDPipe();
 /** Looking after copies, for library staff. Only owners and admins approve spending on a replacement. */
 @Controller('organizations/:orgId/libraries/:libraryId')
 @UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
-@RequireLibraryStaff()
+@RequireLibraryStaff('CATALOG')
 export class CopyCareController {
   constructor(
     private readonly replacements: ReplacementsService,
@@ -103,6 +106,34 @@ export class CopyCareController {
     return this.replacements.history(org, lib, copyId);
   }
 
+  /** The body is the image itself. */
+  @Put('copies/:copyId/history/:entryId/photo')
+  @RequireLibraryStaff('CATALOG', 'CHECK_IN', 'CHECKOUT')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async addPhoto(
+    @Param('orgId') org: string,
+    @Param('libraryId') lib: string,
+    @Param('copyId', uuid()) copyId: string,
+    @Param('entryId', uuid()) entryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() image: unknown,
+  ): Promise<void> {
+    const db = await this.tenantConnectionService.getTenantConnection(org);
+    await savePhoto(db, { libraryId: lib, copyId, entryId, actorUserId: user.userId }, image);
+  }
+
+  @Get('copies/:copyId/history/:entryId/photo')
+  @Header('Cache-Control', 'private, max-age=86400')
+  async photo(
+    @Param('orgId') org: string,
+    @Param('libraryId') lib: string,
+    @Param('copyId', uuid()) copyId: string,
+    @Param('entryId', uuid()) entryId: string,
+  ): Promise<StreamableFile> {
+    const { type, image } = await loadPhoto(await this.tenantConnectionService.getTenantConnection(org), lib, copyId, entryId);
+    return new StreamableFile(image, { type });
+  }
+
   @Get('condition-alerts')
   conditionAlerts(@Param('orgId') org: string, @Param('libraryId') lib: string) {
     return this.replacements.alerts(org, lib);
@@ -121,6 +152,7 @@ export class CopyCareController {
   }
 
   @Post('circulation/loans/:loanId/lost')
+  @RequireLibraryStaff()
   @HttpCode(HttpStatus.OK)
   markLoanLost(
     @Param('orgId') org: string,

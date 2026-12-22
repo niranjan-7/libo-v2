@@ -167,7 +167,8 @@ export class ReplacementsService {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
     return tenantDs.query(
       `SELECT h."entry_id" AS "entryId", h."kind", h."old_condition" AS "oldCondition",
-              h."new_condition" AS "newCondition", h."note", p."display_name" AS "actorName", h."created_at" AS "createdAt"
+              h."new_condition" AS "newCondition", h."note", p."display_name" AS "actorName", h."created_at" AS "createdAt",
+              EXISTS (SELECT 1 FROM "copy_photos" i WHERE i."entry_id" = h."entry_id") AS "hasPhoto"
        FROM "copy_history" h
        LEFT JOIN "reader_profiles" p ON p."user_id" = h."actor_user_id"
        WHERE h."library_id" = $1 AND h."copy_id" = $2

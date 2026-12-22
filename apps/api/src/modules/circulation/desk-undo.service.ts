@@ -54,6 +54,10 @@ export class DeskUndoService {
       }
 
       if (before.releasedCopy) await this.setAsideAgain(manager, before.releasedCopy);
+      await manager.query(`DELETE FROM "copy_history" WHERE "loan_id" = $1`, [loanId]);
+      if (before.condition) {
+        await manager.query(`UPDATE "book_copies" SET "condition" = $2 WHERE "copy_id" = $1`, [copy.copy_id, before.condition]);
+      }
       await manager.query(`DELETE FROM "loans" WHERE "loan_id" = $1`, [loanId]);
       if (before.reservation) {
         await manager.query(
@@ -170,7 +174,17 @@ export class DeskUndoService {
           throw new ConflictException("The replacement request has moved on since the return, so it can't be undone.");
         }
       }
-      await manager.query(`DELETE FROM "copy_history" WHERE "loan_id" = $1`, [loanId]);
+      const [fee] = await manager.query(
+        `SELECT 1 FROM "fines" WHERE "loan_id" = $1 AND "fine_type" = 'DAMAGE_FEE' AND "status" <> 'WAIVED'`,
+        [loanId],
+      );
+      if (fee) throw new ConflictException('A damage fee was charged for this return. Waive it first, then undo the return.');
+      // What was written down when the book went out stays.
+      await manager.query(
+        `DELETE FROM "copy_history" h USING "loans" n
+         WHERE h."loan_id" = $1 AND n."loan_id" = $1 AND h."created_at" >= n."returned_at"`,
+        [loanId],
+      );
       if (before.credit) await takeBackCredit(manager, loanId, before.credit);
       if (hold) await this.backToWaitlist(manager, hold.reservation_id);
       await manager.query(

@@ -18,7 +18,7 @@ import { TransfersService } from './transfers.service';
 /** Staff only, always acting for the library in the address. */
 @Controller('organizations/:orgId/libraries/:libraryId/transfers')
 @UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
-@RequireLibraryStaff()
+@RequireLibraryStaff('CATALOG')
 export class TransfersController {
   constructor(private readonly transfers: TransfersService) {}
 

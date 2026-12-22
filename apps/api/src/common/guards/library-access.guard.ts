@@ -7,9 +7,10 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { OrgRole } from '@library/contracts';
+import { OrgRole, StaffPermission } from '@library/contracts';
 import { TenantConnectionService } from '../../modules/tenant-connection/tenant-connection.service';
-import { REQUIRE_LIBRARY_STAFF_KEY } from '../decorators/require-library-staff.decorator';
+import { can, knownPermissions } from '../auth/permissions';
+import { REQUIRE_ADMIN_OR_KEY, REQUIRE_LIBRARY_STAFF_KEY } from '../decorators/require-library-staff.decorator';
 import { LibraryAccess } from '../decorators/library-access.decorator';
 
 /**
@@ -21,7 +22,10 @@ import { LibraryAccess } from '../decorators/library-access.decorator';
  * - Everyone else: needs an ACTIVE row in the tenant's `library_memberships`
  *   for this exact library. LIBRARIAN counts as staff, READER does not.
  *
- * Routes marked with @RequireLibraryStaff() additionally reject non-staff.
+ *   A READER may also have a custom role, which adds single permissions.
+ *
+ * Routes marked with @RequireLibraryStaff() additionally reject everyone who is neither
+ * staff nor has a permission the route names; @RequireAdminOr() rejects librarians too.
  * The resolved access is stored on `request.libraryAccess`.
  */
 @Injectable()
@@ -59,26 +63,36 @@ export class LibraryAccessGuard implements CanActivate {
 
     let access: LibraryAccess;
     if (orgMembership.role === OrgRole.OWNER || orgMembership.role === OrgRole.ADMIN) {
-      access = { libraryId, role: 'ADMIN', isStaff: true };
+      access = { libraryId, role: 'ADMIN', isStaff: true, permissions: [] };
     } else {
       const rows = await tenantDs.query(
-        `SELECT "role" FROM "library_memberships"
-         WHERE "library_id"::text = $1 AND "user_id"::text = $2 AND "status" = 'ACTIVE'`,
+        `SELECT m."role", r."permissions" FROM "library_memberships" m
+         LEFT JOIN "custom_roles" r ON r."role_id" = m."custom_role_id" AND r."library_id" = m."library_id"
+         WHERE m."library_id"::text = $1 AND m."user_id"::text = $2 AND m."status" = 'ACTIVE'`,
         [libraryId, user.userId],
       );
       if (rows.length === 0) {
         throw new ForbiddenException('Access denied: You are not a member of this library');
       }
       const role = rows[0].role === 'LIBRARIAN' ? 'LIBRARIAN' : 'READER';
-      access = { libraryId, role, isStaff: role === 'LIBRARIAN' };
+      access = {
+        libraryId,
+        role,
+        isStaff: role === 'LIBRARIAN',
+        permissions: role === 'READER' ? knownPermissions(rows[0].permissions) : [],
+      };
     }
 
-    const requireStaff = this.reflector.getAllAndOverride<boolean>(REQUIRE_LIBRARY_STAFF_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    if (requireStaff && !access.isStaff) {
+    const required = (key: string) =>
+      this.reflector.getAllAndOverride<StaffPermission[] | undefined>(key, [context.getHandler(), context.getClass()]);
+    const staffOr = required(REQUIRE_LIBRARY_STAFF_KEY);
+    if (staffOr && !can(access, ...staffOr)) {
       throw new ForbiddenException('Access denied: Library staff (Librarian, Admin, or Owner) required');
+    }
+
+    const adminOr = required(REQUIRE_ADMIN_OR_KEY);
+    if (adminOr && access.role !== 'ADMIN' && !adminOr.some((p) => access.permissions.includes(p))) {
+      throw new ForbiddenException('Access denied: Only an owner, an admin or someone given this permission can do that');
     }
 
     request.libraryAccess = access;

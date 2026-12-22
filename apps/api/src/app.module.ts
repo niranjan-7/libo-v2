@@ -27,6 +27,14 @@ import { OpeningHoursModule } from './modules/opening-hours/opening-hours.module
 import { ReadingModule } from './modules/reading/reading.module';
 import { CopyCareModule } from './modules/copy-care/copy-care.module';
 import { QuickFindModule } from './modules/quick-find/quick-find.module';
+import { NoticesModule } from './modules/notices/notices.module';
+import { MembersModule } from './modules/members/members.module';
+import { PlansModule } from './modules/plans/plans.module';
+import { BrandingModule } from './modules/branding/branding.module';
+import { LostFoundModule } from './modules/lost-found/lost-found.module';
+import { FeedbackModule } from './modules/feedback/feedback.module';
+import { RolesModule } from './modules/roles/roles.module';
+import { DeskModule } from './modules/desk/desk.module';
 import { SuggestionsModule } from './modules/suggestions/suggestions.module';
 import { TransfersModule } from './modules/transfers/transfers.module';
 import { KioskModule } from './modules/kiosk/kiosk.module';
@@ -68,6 +76,14 @@ import { AppController } from './app.controller';
     OpeningHoursModule,
     ReadingModule,
     QuickFindModule,
+    DeskModule,
+    RolesModule,
+    LostFoundModule,
+    FeedbackModule,
+    BrandingModule,
+    PlansModule,
+    MembersModule,
+    NoticesModule,
     CopyCareModule,
     SuggestionsModule,
     TransfersModule,

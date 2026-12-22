@@ -15,6 +15,9 @@ import {
 } from '@library/contracts';
 import { LibrariesService } from './libraries.service';
 import { CreateAccessRequestDto, ReviewAccessRequestDto } from './dto/access-request.dto';
+import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
+import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
+import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -61,7 +64,8 @@ export class LibrariesController {
 }
 
 @Controller('organizations/:orgId/libraries/:libraryId/access-requests')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
+@RequireLibraryStaff('MEMBERS')
 export class StaffAccessRequestsController {
   constructor(private readonly librariesService: LibrariesService) {}
 

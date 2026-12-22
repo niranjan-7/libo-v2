@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { CirculationPolicyDto } from '@library/contracts';
+import { ReaderPolicy, withMemberPlan } from './member-plan';
 import { AuditService } from '../audit/audit.service';
 import { UpdateCirculationPolicyDto } from './dto/circulation.dto';
 
@@ -16,6 +17,7 @@ export const DEFAULT_POLICY: CirculationPolicyDto = {
   currencyCode: 'INR',
   dailyOverdueFineRate: 10.0,
   loanHistoryYears: 2,
+  damageFee: 100,
 };
 
 /**
@@ -67,7 +69,13 @@ export class CirculationPolicyService {
       currencyCode: val.currencyCode ?? DEFAULT_POLICY.currencyCode,
       dailyOverdueFineRate: val.dailyOverdueFineRate ?? DEFAULT_POLICY.dailyOverdueFineRate,
       loanHistoryYears: val.loanHistoryYears ?? DEFAULT_POLICY.loanHistoryYears,
+      damageFee: val.damageFee ?? DEFAULT_POLICY.damageFee,
     };
+  }
+
+  /** The rules for one reader: the library's, with their membership plan's limits. */
+  async forReader(manager: EntityManager, libraryId: string, readerUserId: string): Promise<ReaderPolicy> {
+    return withMemberPlan(manager, await this.getCirculationPolicyWithManager(manager, libraryId), libraryId, readerUserId);
   }
 
   /**
@@ -94,6 +102,7 @@ export class CirculationPolicyService {
         currencyCode: dto.currencyCode ?? current.currencyCode,
         dailyOverdueFineRate: dto.dailyOverdueFineRate ?? current.dailyOverdueFineRate,
         loanHistoryYears: dto.loanHistoryYears ?? current.loanHistoryYears,
+        damageFee: dto.damageFee ?? current.damageFee,
       };
 
       await manager.query(

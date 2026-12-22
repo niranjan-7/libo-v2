@@ -2,11 +2,12 @@ import { ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundExce
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import { DataSource } from 'typeorm';
-import { KioskCheckoutDto, KioskDto, KioskReaderDto } from '@library/contracts';
+import { KioskCheckoutDto, KioskDto, KioskReaderDto, LibraryBrandingDto } from '@library/contracts';
 import { KioskClaims, signKioskToken } from '../../common/auth/session-token';
 import { AuditService } from '../audit/audit.service';
 import { CirculationPolicyService } from '../circulation/circulation-policy.service';
 import { LoansService } from '../circulation/loans.service';
+import { loadBranding } from '../branding/branding';
 import { normalizeCardNumber } from '../library-card/library-card.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 
@@ -19,6 +20,7 @@ export interface KioskSession {
   libraryId: string;
   libraryName: string;
   timezone: string;
+  branding: LibraryBrandingDto;
   /** Who turned kiosk mode on. Loans made here are recorded under them. */
   staffUserId: string;
 }
@@ -93,11 +95,13 @@ export class KioskService {
     if (!member || (!['OWNER', 'ADMIN'].includes(member.role) && !row.librarian)) {
       throw new UnauthorizedException('Kiosk mode has ended on this device.');
     }
+    const branding = await loadBranding(tenantDs, row.library_id);
     return {
       kioskId,
       organizationId,
       libraryId: row.library_id,
-      libraryName: row.name,
+      libraryName: branding.displayName ?? row.name,
+      branding,
       timezone: row.timezone,
       staffUserId: row.started_by_user_id,
     };
@@ -165,10 +169,12 @@ export class KioskService {
     if (!row) throw new NotFoundException("That card isn't from this library. Try again, or ask at the desk.");
     await tenantDs.query(`UPDATE "kiosk_sessions" SET "last_used_at" = NOW() WHERE "kiosk_id" = $1`, [kiosk.kioskId]);
 
-    const policy = await this.policyService.getCirculationPolicy(organizationId, libraryId);
+    const policy = await this.policyService.forReader(tenantDs.manager, libraryId, row.user_id);
     const blocked =
       row.status !== 'ACTIVE'
         ? "This card can't be used at the moment. Please ask at the desk."
+        : policy.plan?.ended
+          ? 'Your membership plan has ended. Renew it online, or ask at the desk.'
         : row.owed > policy.renewalFineLimit
           ? 'There are fines to settle before you can borrow. Please ask at the desk.'
           : row.loans >= policy.maxActiveLoans

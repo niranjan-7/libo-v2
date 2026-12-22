@@ -9,6 +9,9 @@ import {
 } from '@library/contracts';
 import { UserEntity } from '../../database/control-plane/entities/user.entity';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
+import { DEFAULT_POLICY } from '../circulation/circulation-policy.service';
+import { loadBranding } from '../branding/branding';
+import { withMemberPlan } from '../circulation/member-plan';
 import { LoansService } from '../circulation/loans.service';
 import { ReservationsService } from '../circulation/reservations.service';
 import { WalletService } from '../wallet/wallet.service';
@@ -17,11 +20,14 @@ import { AuditService } from '../audit/audit.service';
 
 /** Crockford base32 as used by generate_library_card_number(): no I, L, O or U. */
 const CARD_CHARS = /^[0-9A-HJKMNP-TV-Z]{10}$/;
+/** Numbers a library brought with it when it imported its members. */
+const OWN_NUMBER = /^(?=.*\d)[A-Z0-9][A-Z0-9-]{3,19}$/;
 
 /**
  * Normalizes what a scanner or a person typed into the stored "XXXXX-XXXXX"
  * form, or returns null if it can't be a card number. Accepts lower case,
- * spaces and dashes, and reads the look-alikes O→0 and I/L→1.
+ * spaces and dashes, and reads the look-alikes O→0 and I/L→1. Anything else
+ * that looks like a number on a library's own older cards is kept as it is.
  */
 export function normalizeCardNumber(raw: string): string | null {
   const compact = raw
@@ -29,7 +35,10 @@ export function normalizeCardNumber(raw: string): string | null {
     .replace(/[\s-]/g, '')
     .replace(/O/g, '0')
     .replace(/[IL]/g, '1');
-  if (!CARD_CHARS.test(compact)) return null;
+  if (!CARD_CHARS.test(compact)) {
+    const own = raw.toUpperCase().replace(/\s/g, '');
+    return OWN_NUMBER.test(own) ? own : null;
+  }
   return `${compact.slice(0, 5)}-${compact.slice(5)}`;
 }
 
@@ -64,7 +73,7 @@ export class LibraryCardService {
         WHERE m."library_id" = $1 AND ${where} = $2`,
       [libraryId, value],
     );
-    return row as Record<string, any> | undefined;
+    return (row && { ...row, branding: await loadBranding(tenantDs, libraryId) }) as Record<string, any> | undefined;
   }
 
   private toCard(row: Record<string, any>, holderName: string): LibraryCardDto {
@@ -72,11 +81,12 @@ export class LibraryCardService {
       cardNumber: row.card_number,
       issuedAt: new Date(row.card_issued_at).toISOString(),
       libraryId: row.library_id,
-      libraryName: row.library_name,
+      libraryName: row.branding.displayName ?? row.library_name,
       holderName,
       role: row.role,
       status: row.status,
       memberSince: new Date(row.joined_at).toISOString(),
+      branding: row.branding,
     };
   }
 
@@ -118,7 +128,12 @@ export class LibraryCardService {
   }
 
   /** Staff lookup at the desk: the card holder plus their current loans, holds, wallet and fines in this library. */
-  async lookup(organizationId: string, libraryId: string, rawCardNumber: string): Promise<LibraryCardLookupDto> {
+  async lookup(
+    organizationId: string,
+    libraryId: string,
+    rawCardNumber: string,
+    { showEmail = true } = {},
+  ): Promise<LibraryCardLookupDto> {
     const cardNumber = normalizeCardNumber(rawCardNumber);
     // Same answer for "malformed" and "unknown", so lookups reveal nothing about other libraries.
     const notFound = new NotFoundException('No member of this library has that card number.');
@@ -127,25 +142,28 @@ export class LibraryCardService {
     if (!row) throw notFound;
 
     const userId: string = row.user_id;
-    const [user, loans, holds, wallet, fines] = await Promise.all([
+    const db = await this.tenantConnectionService.getTenantConnection(organizationId);
+    const [user, loans, holds, wallet, fines, { plan }] = await Promise.all([
       this.userRepo.findOne({ where: { user_id: userId } }),
       this.loansService.getLoans(organizationId, libraryId, { readerUserId: userId, limit: 100, offset: 0 }),
       this.reservationsService.getReservations(organizationId, libraryId, { readerUserId: userId, limit: 100, offset: 0 }),
       this.walletService.getWallet(organizationId, libraryId, userId),
       this.finesService.getFines(organizationId, libraryId, { readerUserId: userId, limit: 1, offset: 0 }),
+      withMemberPlan(db, DEFAULT_POLICY, libraryId, userId),
     ]);
 
     return {
       cardNumber: row.card_number,
       userId,
-      holderName: row.display_name || user?.display_name || user?.email || 'Library member',
-      email: user?.email ?? null,
+      holderName: row.display_name || user?.display_name || (showEmail && user?.email) || 'Library member',
+      email: (showEmail && user?.email) || null,
       role: row.role,
       status: row.status,
       memberSince: new Date(row.joined_at).toISOString(),
       activeLoans: loans.items.filter((l) => ACTIVE_LOAN.has(l.status)),
       activeReservations: holds.items.filter((r) => ACTIVE_HOLD.has(r.status)),
       wallet: { balance: wallet.balance, currencyCode: wallet.currencyCode },
+      plan,
       outstandingFines: fines.totalOutstanding,
     };
   }

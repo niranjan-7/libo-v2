@@ -5,6 +5,8 @@ import {
   IsUUID,
   IsOptional,
   IsEnum,
+  IsIn,
+  MaxLength,
   IsInt,
   Min,
   Max,
@@ -24,6 +26,21 @@ export class CheckoutDto {
   @IsUUID()
   @IsOptional()
   reservationId?: string;
+
+  /** How the copy looks; left out: the same as before */
+  @IsEnum(CopyCondition)
+  @IsOptional()
+  condition?: CopyCondition;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  conditionNote?: string;
+
+  /** Keep a condition record even if nothing changed, so a photo can be added to it */
+  @IsBoolean()
+  @IsOptional()
+  recordCondition?: boolean;
 }
 
 export class ReturnDto {
@@ -31,14 +48,25 @@ export class ReturnDto {
   @IsNotEmpty()
   barcode!: string;
 
-  @IsEnum(CopyCondition)
-  @IsOptional()
-  condition?: CopyCondition;
-
   /** Also ask for this copy to be replaced */
   @IsBoolean()
   @IsOptional()
   requestReplacement?: boolean;
+
+  /** How the copy looks; left out: the same as before */
+  @IsEnum(CopyCondition)
+  @IsOptional()
+  condition?: CopyCondition;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  conditionNote?: string;
+
+  /** Keep a condition record even if nothing changed, so a photo can be added to it */
+  @IsBoolean()
+  @IsOptional()
+  recordCondition?: boolean;
 }
 
 export class CreateReservationDto {
@@ -91,6 +119,13 @@ export class UpdateCirculationPolicyDto {
 
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100_000)
+  damageFee?: number;
+
+  @IsOptional()
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(20)
@@ -133,6 +168,11 @@ export class LoansQueryDto {
   @IsOptional()
   @IsEnum(LoanStatus)
   status?: LoanStatus;
+
+  /** Still out and due back today, by the library's calendar */
+  @IsOptional()
+  @IsIn(['true'])
+  dueToday?: 'true';
 
   @IsOptional()
   @Type(() => Number)

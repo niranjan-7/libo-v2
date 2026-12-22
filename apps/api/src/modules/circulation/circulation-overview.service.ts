@@ -77,7 +77,8 @@ export class CirculationOverviewService {
       maxPendingReservations: number;
     };
   }> {
-    const policy = await this.policyService.getCirculationPolicy(organizationId, libraryId);
+    const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
+    const policy = await this.policyService.forReader(tenantDs.manager, libraryId, readerUserId);
     // ACTIVE covers loans the daily sweep has already marked OVERDUE (see getLoans).
     const { items: activeLoans } = await this.loansService.getLoans(organizationId, libraryId, {
       readerUserId,

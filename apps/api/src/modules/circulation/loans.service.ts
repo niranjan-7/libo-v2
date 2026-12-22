@@ -11,17 +11,20 @@ import { EntityManager } from 'typeorm';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
+import { planLoanDays, requireCurrentPlan } from './member-plan';
 import { CirculationPolicyService } from './circulation-policy.service';
 import { extractRow } from './circulation-sql';
 import { releaseCopy } from './release-copy';
-import { recordCondition } from '../copy-care/copy-history';
+import { gotWorse, recordCondition } from '../copy-care/copy-history';
 import { hasOpenReplacement, raiseReplacement } from '../copy-care/raise-replacement';
 import { creditReturnedBook } from '../fines/fine-events';
 import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import { formatLibraryDate } from '../../common/library-date';
 import { RenewalFacts, renewalFor } from './loan-renewal';
 import {
+  CheckoutResponse,
   LoanDto,
+  ReturnResponse,
   ReservationDto,
   LoanStatus,
   ReservationStatus,
@@ -82,11 +85,12 @@ export class LoansService {
     staffUserId: string,
     dto: CheckoutDto,
     { selfCheckout = false }: { selfCheckout?: boolean } = {},
-  ): Promise<LoanDto> {
+  ): Promise<CheckoutResponse> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
     return tenantDs.transaction(async (manager) => {
-      const policy = await this.policyService.getCirculationPolicyWithManager(manager, libraryId);
+      const policy = await this.policyService.forReader(manager, libraryId, dto.readerUserId);
+      await requireCurrentPlan(manager, policy, libraryId);
 
       // 1. Check reader's active loan limit
       const activeCountRes = await manager.query(
@@ -223,10 +227,11 @@ export class LoansService {
       // 6. Update Copy status to LOANED
       await manager.query(
         `UPDATE "book_copies"
-         SET "status" = 'LOANED', "current_location_id" = NULL, "updated_at" = NOW()
+         SET "status" = 'LOANED', "condition" = COALESCE($2, "condition"), "current_location_id" = NULL, "updated_at" = NOW()
          WHERE "copy_id" = $1`,
-        [copy.copy_id],
+        [copy.copy_id, dto.condition ?? null],
       );
+      const conditionEntryId = await this.logCondition(manager, copy, staffUserId, newLoan.loan_id, dto);
 
       // 7. Fulfill linked reservation if present
       let reservationBefore: Record<string, any> | null = null;
@@ -291,6 +296,7 @@ export class LoansService {
             oldValue: {
               copyStatus: copy.status,
               copyLocationId: copy.current_location_id,
+              condition: copy.condition,
               reservation: reservationBefore,
               releasedCopy,
             },
@@ -327,7 +333,27 @@ export class LoansService {
         extensionCount: 0,
         isOverdue: false,
         policySnapshot,
+        conditionEntryId,
       };
+    });
+  }
+
+  private logCondition(
+    manager: EntityManager,
+    copy: { library_id: string; copy_id: string; condition: CopyCondition },
+    actorUserId: string,
+    loanId: string | undefined,
+    seen: { condition?: CopyCondition; conditionNote?: string; recordCondition?: boolean },
+  ) {
+    return recordCondition(manager, {
+      libraryId: copy.library_id,
+      copyId: copy.copy_id,
+      actorUserId,
+      from: copy.condition,
+      to: seen.condition ?? copy.condition,
+      loanId,
+      note: seen.conditionNote,
+      always: seen.recordCondition,
     });
   }
 
@@ -370,7 +396,7 @@ export class LoansService {
     libraryId: string,
     staffUserId: string,
     dto: ReturnDto,
-  ): Promise<{ loan?: LoanDto; copyStatus: CopyStatus; nextReservation?: ReservationDto }> {
+  ): Promise<ReturnResponse> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
     return tenantDs.transaction(async (manager) => {
@@ -458,11 +484,7 @@ export class LoansService {
       }
 
       const loanId = closedLoan?.loanId;
-      if (dto.condition) {
-        await recordCondition(manager, {
-          libraryId, copyId: copy.copy_id, actorUserId: staffUserId, from: copy.condition, to: dto.condition, loanId,
-        });
-      }
+      const conditionEntryId = await this.logCondition(manager, copy, staffUserId, loanId, dto);
       const replacementId =
         dto.requestReplacement && !(await hasOpenReplacement(manager, copy.copy_id))
           ? await raiseReplacement(manager, copy, {
@@ -559,10 +581,17 @@ export class LoansService {
         }
       }
 
+      const worse = closedLoan && dto.condition && gotWorse(copy.condition, dto.condition);
+      const { damageFee } = worse
+        ? await this.policyService.getCirculationPolicyWithManager(manager, libraryId)
+        : { damageFee: 0 };
       return {
         loan: closedLoan,
+        copyId: copy.copy_id,
         copyStatus: finalCopyStatus,
         nextReservation,
+        conditionEntryId,
+        damageFee: damageFee || null,
       };
     });
   }
@@ -581,8 +610,6 @@ export class LoansService {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
     return tenantDs.transaction(async (manager) => {
-      const policy = await this.policyService.getCirculationPolicyWithManager(manager, libraryId);
-
       // 1. Lock the loan
       const loanRows = await manager.query(
         `SELECT
@@ -613,6 +640,7 @@ export class LoansService {
       }
       const loan = loanRows[0];
       const ownLoan = loan.reader_user_id === actorUserId;
+      const policy = await this.policyService.forReader(manager, libraryId, loan.reader_user_id);
 
       if (!asStaff && !ownLoan) {
         throw new ForbiddenException('Access denied: You can only extend your own loans');
@@ -744,6 +772,14 @@ export class LoansService {
       pIdx++;
     }
 
+    if (query.dueToday) {
+      where.push(
+        `l.status IN ('ACTIVE', 'OVERDUE') AND EXISTS (
+           SELECT 1 FROM "libraries" lib WHERE lib.library_id = l.library_id
+             AND (l.due_at AT TIME ZONE lib.timezone)::date = (NOW() AT TIME ZONE lib.timezone)::date)`,
+      );
+    }
+
     if (search && search.trim()) {
       params.push(`%${search.trim().toLowerCase()}%`);
       where.push(`(
@@ -790,10 +826,11 @@ export class LoansService {
 
     const now = Date.now();
     const anyOut = rows.some((r: any) => isOut(r.status));
-    const [policy, calendar] = anyOut
+    const [policy, calendar, loanDays] = anyOut
       ? await Promise.all([
           this.policyService.getCirculationPolicyWithManager(tenantDs.manager, libraryId),
           loadLibraryCalendar(tenantDs, libraryId),
+          planLoanDays(tenantDs, libraryId, [...new Set<string>(rows.map((r: any) => r.reader_user_id).filter(Boolean))]),
         ])
       : [];
     const items: LoanDto[] = rows.map((r: any) => ({
@@ -816,7 +853,14 @@ export class LoansService {
       isOverdue:
         r.status === LoanStatus.OVERDUE || (r.status === LoanStatus.ACTIVE && new Date(r.due_at).getTime() < now),
       renewal:
-        policy && calendar && isOut(r.status) ? renewalFor(renewalFacts(r), policy, calendar, new Date(now)) : undefined,
+        policy && calendar && isOut(r.status)
+          ? renewalFor(
+              renewalFacts(r),
+              { ...policy, loanPeriodDays: loanDays?.get(r.reader_user_id) ?? policy.loanPeriodDays },
+              calendar,
+              new Date(now),
+            )
+          : undefined,
     }));
 
     return { items, total };

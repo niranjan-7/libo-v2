@@ -2,6 +2,7 @@ import {
   Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, UseGuards,
 } from '@nestjs/common';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { can } from '../../common/auth/permissions';
 import { CurrentLibraryAccess, LibraryAccess } from '../../common/decorators/library-access.decorator';
 import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -21,10 +22,10 @@ export class SuggestionsController {
     @Param('orgId') org: string,
     @Param('libraryId') lib: string,
     @CurrentUser() { userId }: AuthenticatedUser,
-    @CurrentLibraryAccess() { isStaff }: LibraryAccess,
+    @CurrentLibraryAccess() access: LibraryAccess,
     @Query() query: SuggestionsQueryDto,
   ) {
-    return this.suggestions.list(org, lib, { userId, isStaff }, query.show ?? 'open');
+    return this.suggestions.list(org, lib, { userId, isStaff: can(access, 'CATALOG') }, query.show ?? 'open');
   }
 
   @Post()
@@ -32,10 +33,10 @@ export class SuggestionsController {
     @Param('orgId') org: string,
     @Param('libraryId') lib: string,
     @CurrentUser() { userId }: AuthenticatedUser,
-    @CurrentLibraryAccess() { isStaff }: LibraryAccess,
+    @CurrentLibraryAccess() access: LibraryAccess,
     @Body() dto: CreateSuggestionDto,
   ) {
-    return this.suggestions.create(org, lib, { userId, isStaff }, dto);
+    return this.suggestions.create(org, lib, { userId, isStaff: can(access, 'CATALOG') }, dto);
   }
 
   @Post(':id/vote')
@@ -45,9 +46,9 @@ export class SuggestionsController {
     @Param('libraryId') lib: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() { userId }: AuthenticatedUser,
-    @CurrentLibraryAccess() { isStaff }: LibraryAccess,
+    @CurrentLibraryAccess() access: LibraryAccess,
   ) {
-    return this.suggestions.vote(org, lib, { userId, isStaff }, id);
+    return this.suggestions.vote(org, lib, { userId, isStaff: can(access, 'CATALOG') }, id);
   }
 
   @Delete(':id/vote')
@@ -62,7 +63,7 @@ export class SuggestionsController {
   }
 
   @Post(':id/decide')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CATALOG')
   @HttpCode(HttpStatus.OK)
   decide(
     @Param('orgId') org: string,

@@ -27,6 +27,8 @@ export interface SweepSummary {
  * - Want-to-read alerts: every 5 minutes, between 9:00 and 21:00 library time.
  * - Saved searches and scheduled reports: hourly, but each goes out once on its
  *   day, from 9:00 library time.
+ * - Notices: hourly; each is put in members' notifications once, on its first day.
+ * - Membership plans: hourly; one warning a week before a plan ends.
  * - Loan privacy: daily; old, settled loans lose their borrower.
  * - Notification delivery retries: every 5 minutes.
  */
@@ -70,6 +72,16 @@ export class JobsSchedulerService {
     if (this.enabled) await this.sweepAllLibraries('LOAN_PRIVACY_SWEEP');
   }
 
+  @Cron('10 * * * *', { name: 'notice-sweep' })
+  async scheduledNotices(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('NOTICE_SWEEP');
+  }
+
+  @Cron('30 * * * *', { name: 'plan-ending-sweep' })
+  async scheduledPlanWarnings(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('PLAN_ENDING_SWEEP');
+  }
+
   @Cron('25 * * * *', { name: 'saved-search-sweep' })
   async scheduledSavedSearches(): Promise<void> {
     if (this.enabled) await this.sweepAllLibraries('SAVED_SEARCH_SWEEP');
@@ -110,6 +122,8 @@ export class JobsSchedulerService {
           if (jobName === 'HOLD_EXPIRY_SWEEP') return this.jobs.runHoldExpirySweep(orgId, libraryId);
           if (jobName === 'DUE_DATE_REMINDER_SWEEP') return this.jobs.runDueDateReminderSweep(orgId, libraryId);
           if (jobName === 'WISHLIST_ALERT_SWEEP') return this.jobs.runWishlistAlertSweep(orgId, libraryId);
+          if (jobName === 'PLAN_ENDING_SWEEP') return this.jobs.runPlanEndingSweep(orgId, libraryId);
+          if (jobName === 'NOTICE_SWEEP') return this.jobs.runNoticeSweep(orgId, libraryId);
           if (jobName === 'LOAN_PRIVACY_SWEEP') return this.jobs.runLoanPrivacySweep(orgId, libraryId);
           if (jobName === 'SAVED_SEARCH_SWEEP') return this.jobs.runSavedSearchSweep(orgId, libraryId);
           if (jobName === 'REPORT_EMAIL_SWEEP') return this.jobs.runReportEmailSweep(orgId, libraryId);

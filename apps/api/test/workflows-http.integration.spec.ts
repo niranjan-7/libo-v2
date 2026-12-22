@@ -230,7 +230,11 @@ describe('Workflows over HTTP', () => {
         await kiosk(cookie, 'get', path).expect(401);
       }
       await fx.api().get('/api/v1/kiosk').set(fx.auth(fx.librarian)).expect(401);
-      expect((await kiosk(cookie, 'get', '/kiosk').expect(200)).body).toEqual({ libraryName: 'Branch One', timezone: 'Asia/Kolkata' });
+      expect((await kiosk(cookie, 'get', '/kiosk').expect(200)).body).toEqual({
+        libraryName: 'Branch One',
+        timezone: 'Asia/Kolkata',
+        branding: { displayName: null, accent: null, logo: null },
+      });
 
       await addBook('Self Served', [{ lib: fx.lib1, barcode: 'KIOSK-1' }, { lib: fx.lib2, barcode: 'KIOSK-2' }]);
       const cardNumber = await cardOf(fx.readerB);

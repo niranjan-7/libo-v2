@@ -3,6 +3,8 @@ import { LibraryCardDto, LibraryCardLookupDto } from '@library/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
+import { can } from '../../common/auth/permissions';
+import { CurrentLibraryAccess, LibraryAccess } from '../../common/decorators/library-access.decorator';
 import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { LibraryCardService } from './library-card.service';
@@ -35,12 +37,13 @@ export class LibraryCardController {
 
   /** Circulation desk: who holds this card, and their loans, holds, wallet and fines here. */
   @Get('lookup/:cardNumber')
-  @RequireLibraryStaff()
+  @RequireLibraryStaff('CHECKOUT', 'FINES', 'MEMBERS')
   lookup(
     @Param('orgId') orgId: string,
     @Param('libraryId') libraryId: string,
     @Param('cardNumber') cardNumber: string,
+    @CurrentLibraryAccess() access: LibraryAccess,
   ): Promise<LibraryCardLookupDto> {
-    return this.cards.lookup(orgId, libraryId, cardNumber);
+    return this.cards.lookup(orgId, libraryId, cardNumber, { showEmail: can(access, 'MEMBERS') });
   }
 }

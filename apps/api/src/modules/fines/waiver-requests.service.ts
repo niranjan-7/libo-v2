@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { WaiverRequestDto, WaiverRequestStatus } from '@library/contracts';
 import { AuditService } from '../audit/audit.service';
@@ -51,6 +51,7 @@ export class WaiverRequestsService {
     actorUserId: string,
     requestId: string,
     dto: DecideWaiverDto,
+    ownAllowed = true,
   ): Promise<WaiverRequestDto> {
     if (dto.decision === 'REJECT' && !dto.note) throw new BadRequestException('Tell the reader why.');
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
@@ -60,6 +61,9 @@ export class WaiverRequestsService {
         [libraryId, requestId],
       );
       if (!request) throw new NotFoundException('That request no longer exists.');
+      if (!ownAllowed && request.reader_user_id === actorUserId) {
+        throw new ForbiddenException("You can't decide on your own request. Ask someone else at the library.");
+      }
       if (request.status !== 'PENDING') throw new ConflictException('Someone has already answered this request.');
 
       const who = { libraryId, readerUserId: request.reader_user_id, fineIds: request.fine_ids };

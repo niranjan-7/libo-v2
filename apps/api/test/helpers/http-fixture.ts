@@ -50,7 +50,8 @@ export interface HttpFixture {
 const PASSWORD = 'Password123!';
 
 export async function createHttpFixture(name: string): Promise<HttpFixture> {
-  const suffix = `${name}${Date.now()}`.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(-14);
+  // Suites run side by side, so the name has to survive the cut as well as the time.
+  const suffix = `${name}${Date.now().toString(36)}`.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(-14);
 
   // Tests trigger jobs directly; the cron schedule must not fire mid-test.
   process.env.SCHEDULED_JOBS_ENABLED = 'false';
