@@ -13,6 +13,8 @@ import { WishlistService } from '../reading/wishlist.service';
 import { ReportSchedulesService } from '../reports/report-schedules.service';
 import { NoticesService } from '../notices/notices.service';
 import { EventsService } from '../events/events.service';
+import { PeriodicalsService } from '../periodicals/periodicals.service';
+import { YearReviewService } from '../reading/year-review.service';
 import { PlansService } from '../plans/plans.service';
 import { AuditService } from '../audit/audit.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
@@ -31,6 +33,8 @@ export type JobName =
   | 'NOTICE_SWEEP'
   | 'PLAN_ENDING_SWEEP'
   | 'EVENT_REMINDER_SWEEP'
+  | 'PERIODICAL_ARCHIVE_SWEEP'
+  | 'YEAR_REVIEW_SWEEP'
   | 'NOTIFICATION_DELIVERY_SWEEP';
 
 /**
@@ -61,6 +65,8 @@ export class BackgroundJobsService {
     private readonly noticesService: NoticesService,
     private readonly plansService: PlansService,
     private readonly eventsService: EventsService,
+    private readonly periodicalsService: PeriodicalsService,
+    private readonly yearReviewService: YearReviewService,
   ) {}
 
   /** Lock key inside the tenant database (one database per organization). */
@@ -211,6 +217,22 @@ export class BackgroundJobsService {
     const jobName: JobName = 'PLAN_ENDING_SWEEP';
     return this.withJobLock(organizationId, jobName, libraryId, () =>
       this.timed(jobName, async () => ({ ...(await this.plansService.sendEndingWarnings(organizationId, libraryId)) })),
+    );
+  }
+
+  /** Withdraws issues of magazines and newspapers older than their library keeps them. */
+  async runPeriodicalArchiveSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'PERIODICAL_ARCHIVE_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({ ...(await this.periodicalsService.archiveOld(organizationId, libraryId)) })),
+    );
+  }
+
+  /** In December, tells readers their year in books is ready; quiet outside 9:00-21:00 library time. */
+  async runYearReviewSweep(organizationId: string, libraryId: string): Promise<JobRunResultDto> {
+    const jobName: JobName = 'YEAR_REVIEW_SWEEP';
+    return this.withJobLock(organizationId, jobName, libraryId, () =>
+      this.timed(jobName, async () => ({ ...(await this.yearReviewService.announce(organizationId, libraryId)) })),
     );
   }
 

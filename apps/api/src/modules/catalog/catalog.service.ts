@@ -92,7 +92,7 @@ export class CatalogService {
     if (yearFrom) edition.push(`xe.publication_date >= make_date(${param(yearFrom)}, 1, 1)`);
     if (yearTo) edition.push(`xe.publication_date < make_date(${param(yearTo + 1)}, 1, 1)`);
     if (status === 'available') {
-      edition.push(`EXISTS (SELECT 1 FROM "book_copies" xc WHERE xc.edition_id = xe.edition_id AND xc.library_id = $1 AND xc.status = 'AVAILABLE')`);
+      edition.push(`EXISTS (SELECT 1 FROM "book_copies" xc WHERE xc.edition_id = xe.edition_id AND xc.library_id = $1 AND xc.status = 'AVAILABLE' AND NOT xc.reference_only)`);
     }
     if (edition.length > 0) {
       where.push(`EXISTS (SELECT 1 FROM "book_editions" xe WHERE xe.book_id = b.book_id AND ${edition.join(' AND ')})`);
@@ -111,7 +111,8 @@ export class CatalogService {
           FROM "book_authors" ba JOIN "authors" a ON a.author_id = ba.author_id WHERE ba.book_id = b.book_id), '[]') AS authors,
         COALESCE((SELECT json_agg(json_build_object('categoryId', cat.category_id, 'name', cat.name) ORDER BY cat.name)
           FROM "book_categories" bc JOIN "categories" cat ON cat.category_id = bc.category_id WHERE bc.book_id = b.book_id), '[]') AS categories,
-        ${FIRST_PUBLISHED} AS publication_year, ${copies('')} AS total_copies, ${copies(`AND c.status = 'AVAILABLE'`)} AS available_copies
+        ${FIRST_PUBLISHED} AS publication_year, ${copies('')} AS total_copies, ${copies(`AND c.status = 'AVAILABLE' AND NOT c.reference_only`)} AS available_copies,
+        ${copies(`AND c.status = 'AVAILABLE' AND c.reference_only`)} AS reference_copies
        ${from} ORDER BY ${orderBy} LIMIT $${filterCount + 1} OFFSET $${filterCount + 2}`,
       [...params, limit, offset],
     );
@@ -127,6 +128,7 @@ export class CatalogService {
       categories: r.categories,
       totalCopies: r.total_copies,
       availableCopies: r.available_copies,
+      referenceCopies: r.reference_copies,
       averageRating: 4.5, // Seed/default rating
       reviewCount: 12,
       publicationYear: r.publication_year ?? undefined,
@@ -212,8 +214,11 @@ export class CatalogService {
         p.name as "publisherName"
        FROM "book_editions" e
        JOIN "publishers" p ON p.publisher_id = e.publisher_id
-       WHERE e.book_id = $1`,
-      [bookId],
+       WHERE e.book_id = $1 AND NOT EXISTS ( -- old issues of a magazine that were put away
+         SELECT 1 FROM "periodical_issues" i JOIN "periodicals" m ON m.periodical_id = i.periodical_id
+         WHERE i.edition_id = e.edition_id AND m.library_id = $2 AND i.archived_at IS NOT NULL)
+       ORDER BY e.publication_date DESC NULLS LAST, e.created_at`,
+      [bookId, libraryId],
     );
 
     // 5. Fetch all copies of these editions in this library
@@ -229,6 +234,7 @@ export class CatalogService {
           c.barcode,
           c.status,
           c.condition,
+          c.reference_only as "referenceOnly",
           hl.location_id as "homeLocationId",
           hl.code as "homeLocationCode",
           hl.name as "homeLocationName",
@@ -253,6 +259,7 @@ export class CatalogService {
           barcode: row.barcode,
           status: row.status as CopyStatus,
           condition: row.condition as CopyCondition,
+          referenceOnly: row.referenceOnly,
           bookId: book.book_id,
           bookTitle: book.title,
           editionLabel: 'Standard',
@@ -294,6 +301,11 @@ export class CatalogService {
     }));
 
     const allCopies = Object.values(copiesByEdition).flat();
+    const donors = await tenantDs.query(
+      `SELECT DISTINCT p.display_name AS "name" FROM "book_donations" d JOIN "reader_profiles" p ON p.user_id = d.donor_user_id
+       WHERE d.book_id = $1 AND d.library_id = $2 AND d.status = 'RECEIVED' AND d.show_name ORDER BY 1`,
+      [bookId, libraryId],
+    );
 
     return {
       bookId: book.book_id,
@@ -306,7 +318,9 @@ export class CatalogService {
       categories,
       editions: editionDtos,
       totalCopies: allCopies.length,
-      availableCopies: allCopies.filter((c) => c.status === CopyStatus.AVAILABLE).length,
+      availableCopies: allCopies.filter((c) => c.status === CopyStatus.AVAILABLE && !c.referenceOnly).length,
+      referenceCopies: allCopies.filter((c) => c.status === CopyStatus.AVAILABLE && c.referenceOnly).length,
+      donors: donors.map((d: { name: string }) => d.name),
       averageRating: 4.5,
       reviewCount: 14,
       createdAt: new Date(book.created_at).toISOString(),
@@ -374,6 +388,7 @@ export class CatalogService {
         c.barcode,
         c.status,
         c.condition,
+        c.reference_only as "referenceOnly",
         b.book_id as "bookId",
         b.title as "bookTitle",
         e.edition_label as "editionLabel",
@@ -409,6 +424,7 @@ export class CatalogService {
       barcode: r.barcode,
       status: r.status,
       condition: r.condition,
+      referenceOnly: r.referenceOnly,
       bookId: r.bookId,
       bookTitle: r.bookTitle,
       editionLabel: r.editionLabel,

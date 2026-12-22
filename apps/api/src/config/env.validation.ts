@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, MinLength, validateSync } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min, MinLength, validateSync } from 'class-validator';
 
 export enum Environment {
   Development = 'development',
@@ -42,6 +42,13 @@ export class EnvironmentVariables {
   @IsOptional()
   @MinLength(32, { message: 'TWO_FACTOR_KEY must be at least 32 characters' })
   TWO_FACTOR_KEY?: string;
+
+  // Registrations allowed from one address in 15 minutes; 30 when unset. Raise it only for
+  // a day when many people sign up behind one address.
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  REGISTRATION_LIMIT?: number;
 
   // Set to 'false' to stop looking up book details and covers on Open Library
   // (openlibrary.org) by ISBN or title. On by default.

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { Megaphone } from 'lucide-react';
 import { DeskTodayItem, DeskTodayList } from '@library/contracts';
 import { api, withSignal } from '../../api/client';
 import { formatDate, formatDateTime, formatTime } from '../../lib/dates';
@@ -8,6 +9,9 @@ import { circulationKey, useDeskIds } from '../circulation/desk/queries';
 import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 import { useCan } from '../shell/useCan';
 import { paths } from '../shell/navigation';
+import { OverdueMessageDialog } from './OverdueMessageDialog';
+import { SeatCounter } from '../seats/SeatCounter';
+import { Button } from '../ui/Button';
 import { SectionStatus } from '../ui/SectionStatus';
 
 const List: React.FC<{
@@ -53,6 +57,7 @@ export const TodayScreen: React.FC = () => {
     refetchInterval: 5 * 60_000, // left open on the desk all day
   });
   const can = useCan();
+  const [writing, setWriting] = useState(false);
   if (!libraryId) return null;
   const desk = (show: string) => `${paths.librarySection(libraryId, 'circulation')}?show=${show}`;
   return (
@@ -63,7 +68,16 @@ export const TodayScreen: React.FC = () => {
           <p>{formatDate(new Date().toISOString())}</p>
           <OpeningHoursLine />
         </div>
+        {can() && (
+          <div className="head-actions">
+            <Button iconLeft={<Megaphone size={14} />} onClick={() => setWriting(true)}>
+              Write to overdue readers
+            </Button>
+          </div>
+        )}
       </div>
+      <SeatCounter />
+      {writing && <OverdueMessageDialog onClose={() => setWriting(false)} />}
       <SectionStatus query={query} loadingMessage="Loading today's work...">
         {({ dueToday, readyForPickup, overdue, newMembers }) => (
           <div className="today-grid">

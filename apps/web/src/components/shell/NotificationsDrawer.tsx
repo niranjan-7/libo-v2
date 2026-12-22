@@ -79,8 +79,15 @@ export function notificationTarget(n: NotificationDto, fallbackLibraryId?: strin
   }
   if (n.eventType.startsWith('EVENT_')) return paths.librarySection(libraryId, 'events');
   if (n.eventType === 'CHALLENGE_COMPLETED') return paths.community(libraryId, 'challenges');
+  if (n.eventType === 'YEAR_REVIEW_READY') return `${paths.librarySection(libraryId, 'reading')}?view=review`;
+  if (n.eventType.startsWith('SHIFT_')) return `${paths.librarySection(libraryId, 'events')}?tab=shifts`;
+  if (n.eventType.startsWith('DONATION_')) {
+    return n.payload?.bookId ? paths.book(libraryId, n.payload.bookId) : `${paths.librarySection(libraryId, 'suggestions')}?show=donations`;
+  }
   // About a child's card, or being linked to one
   if (n.payload?.childUserId || n.eventType === 'FAMILY_LINKED') return paths.librarySection(libraryId, 'family');
+  // Where a quote or note can be kept
+  if (n.eventType === 'LOAN_RETURNED' && n.payload?.bookId) return paths.book(libraryId, n.payload.bookId);
   if (/^(LOAN_|RESERVATION_|FINE_|WALLET_)/.test(n.eventType)) {
     return paths.librarySection(libraryId, 'my-loans');
   }

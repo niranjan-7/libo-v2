@@ -11,7 +11,7 @@ const COPIES = `
   FROM "book_copies" c
   JOIN "book_editions" e ON e.edition_id = c.edition_id
   WHERE e.book_id = w.book_id AND c.library_id = w.library_id`;
-const ON_SHELF = `EXISTS (SELECT 1 ${COPIES} AND c.status = 'AVAILABLE')`;
+const ON_SHELF = `EXISTS (SELECT 1 ${COPIES} AND c.status = 'AVAILABLE' AND NOT c.reference_only)`;
 const OWN_LOAN = `EXISTS (
   SELECT 1 FROM "loans" l
   JOIN "book_copies" c ON c.copy_id = l.copy_id
@@ -25,9 +25,9 @@ const OWN_HOLD = `EXISTS (
     AND r.reader_user_id = w.user_id AND r.status IN ('WAITLISTED', 'ALLOCATED', 'READY_FOR_PICKUP'))`;
 /** An edition to place a hold on: one on the shelf, else the one with the most copies to lend. */
 const HOLD_EDITION = `(
-  SELECT c.edition_id ${COPIES} AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN', 'IN_TRANSIT')
+  SELECT c.edition_id ${COPIES} AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN', 'IN_TRANSIT') AND NOT c.reference_only
   GROUP BY c.edition_id
-  ORDER BY COUNT(*) FILTER (WHERE c.status = 'AVAILABLE') DESC, COUNT(*) DESC, c.edition_id
+  ORDER BY COUNT(*) FILTER (WHERE c.status = 'AVAILABLE' AND NOT c.reference_only) DESC, COUNT(*) DESC, c.edition_id
   LIMIT 1)`;
 
 /**
@@ -50,7 +50,7 @@ export class WishlistService {
            WHERE ba.book_id = b.book_id ORDER BY a.name LIMIT 1) AS author_name,
          (SELECT cat.name FROM "categories" cat JOIN "book_categories" bc ON bc.category_id = cat.category_id
            WHERE bc.book_id = b.book_id ORDER BY cat.name LIMIT 1) AS category_name,
-         (SELECT COUNT(*)::int ${COPIES} AND c.status = 'AVAILABLE') AS available_copies,
+         (SELECT COUNT(*)::int ${COPIES} AND c.status = 'AVAILABLE' AND NOT c.reference_only) AS available_copies,
          (SELECT COUNT(*)::int ${COPIES} AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN', 'IN_TRANSIT')) AS total_copies,
          ${HOLD_EDITION} AS hold_edition_id,
          ${OWN_LOAN} AS on_loan,

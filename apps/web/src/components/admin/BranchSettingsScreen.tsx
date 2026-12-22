@@ -11,6 +11,7 @@ import { Switch } from '../ui/Switch';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { BrandingCard } from '../branding/BrandingCard';
+import { SeatsCard } from '../seats/SeatsCard';
 import { RolesCard } from '../roles/RolesCard';
 import { PlansCard } from '../plans/PlansCard';
 import { FineRulesCard } from './FineRulesCard';
@@ -156,6 +157,7 @@ export const BranchSettingsScreen: React.FC = () => {
 
       <OpeningHoursCard canEdit={isStaff} />
       <BrandingCard />
+      <SeatsCard />
       <PlansCard />
       <RolesCard />
       <FineRulesCard canEdit={isStaff} />

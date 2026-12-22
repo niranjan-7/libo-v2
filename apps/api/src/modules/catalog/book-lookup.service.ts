@@ -52,6 +52,7 @@ export class BookLookupService {
       authors: (book.authors || []).map((a: any) => a?.name).filter(Boolean),
       publisher: book.publishers?.[0]?.name || undefined,
       publicationYear: year ? Number(year) : undefined,
+      pages: Number.isInteger(book.number_of_pages) && book.number_of_pages > 0 && book.number_of_pages <= 20000 ? book.number_of_pages : undefined,
       synopsis: this.trimText(notes || excerpt),
       coverUrl: book.cover?.medium || book.cover?.large || undefined,
     };

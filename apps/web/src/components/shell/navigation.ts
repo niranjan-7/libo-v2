@@ -53,7 +53,8 @@ export const paths = {
     return `/l/${libraryId}/catalog?${q}`;
   },
   savedSearches: (libraryId: string) => `/l/${libraryId}/catalog?saved=1`,
-  community: (libraryId: string, tab: 'challenges' | 'readers') => `/l/${libraryId}/community?tab=${tab}`,
+  community: (libraryId: string, tab: 'challenges' | 'readers' | 'blind-dates') => `/l/${libraryId}/community?tab=${tab}`,
+  shelf: (libraryId: string, shelfId: string) => `/l/${libraryId}/shelf/${shelfId}`,
   map: (libraryId: string, rack?: string) => `/l/${libraryId}/map${rack ? `?rack=${encodeURIComponent(rack)}` : ''}`,
 };
 
@@ -78,6 +79,7 @@ export type LibrarySection =
   | 'events'
   | 'family'
   | 'suggestions'
+  | 'shelf'
   | 'transfers'
   | 'card';
 
@@ -102,6 +104,8 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
   // In the reader menu only, but anyone can borrow (loan notifications link here for staff too).
   'my-loans': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   events: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  // Opened from the label on a shelf; not in any menu.
+  shelf: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   family: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   suggestions: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   'lost-found': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
@@ -217,6 +221,7 @@ const SECTION_TITLES: Record<LibrarySection, string> = {
   settings: 'Branch Settings',
   community: 'Community & Lists',
   events: 'Events',
+  shelf: 'Shelf',
   family: 'Family',
   suggestions: 'Book Suggestions',
   transfers: 'Branch Transfers',

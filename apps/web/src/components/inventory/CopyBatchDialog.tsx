@@ -8,7 +8,7 @@ import { FormField, Select, TextInput } from '../ui/Input';
 import { useToast } from '../ui/Toast';
 import { useDeskIds, useRefreshDesk } from '../circulation/desk/queries';
 
-type Change = 'LOST' | 'WITHDRAWN' | 'AVAILABLE' | 'condition' | 'shelf';
+type Change = 'LOST' | 'WITHDRAWN' | 'AVAILABLE' | 'condition' | 'shelf' | 'reference' | 'lend';
 
 const CHANGES: { value: Change; label: string }[] = [
   { value: 'LOST', label: 'Mark as lost' },
@@ -16,6 +16,8 @@ const CHANGES: { value: Change; label: string }[] = [
   { value: 'AVAILABLE', label: 'Put back in circulation' },
   { value: 'condition', label: 'Change condition' },
   { value: 'shelf', label: 'Move to a shelf' },
+  { value: 'reference', label: 'Read in the library only' },
+  { value: 'lend', label: 'Lend again' },
 ];
 const CONDITIONS = [
   { value: CopyCondition.NEW, label: 'New' },
@@ -76,7 +78,9 @@ export const CopyBatchDialog: React.FC<{
         ? { condition }
         : change === 'shelf'
           ? { homeLocationId: shelfId }
-          : { status: change as CopyStatus.LOST | CopyStatus.WITHDRAWN | CopyStatus.AVAILABLE }),
+          : change === 'reference' || change === 'lend'
+            ? { referenceOnly: change === 'reference' }
+            : { status: change as CopyStatus.LOST | CopyStatus.WITHDRAWN | CopyStatus.AVAILABLE }),
     });
   };
 

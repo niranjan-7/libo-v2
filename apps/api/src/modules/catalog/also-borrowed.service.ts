@@ -53,7 +53,7 @@ export class AlsoBorrowedService {
            WHERE ba.book_id = b.book_id ORDER BY a.name LIMIT 1) AS author_name,
          (SELECT cat.name FROM "categories" cat JOIN "book_categories" bc ON bc.category_id = cat.category_id
            WHERE bc.book_id = b.book_id ORDER BY cat.name LIMIT 1) AS category_name,
-         COUNT(*) FILTER (WHERE c.status = 'AVAILABLE')::int AS available_copies,
+         COUNT(*) FILTER (WHERE c.status = 'AVAILABLE' AND NOT c.reference_only)::int AS available_copies,
          COUNT(*) FILTER (WHERE c.status <> 'WITHDRAWN')::int AS total_copies
        FROM "books" b
        JOIN "book_editions" e ON e.book_id = b.book_id

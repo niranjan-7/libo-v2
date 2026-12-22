@@ -20,6 +20,7 @@ import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Dialog } from '../ui/Dialog';
 import { CopyLabelsDialog } from '../labels/CopyLabelsDialog';
+import { ShelfLabelsDialog } from '../labels/ShelfLabelsDialog';
 import type { DeskLinkState } from '../shell/QuickFind';
 import { CopyBatchDialog } from './CopyBatchDialog';
 import { RequestReplacementDialog } from '../copy-care/RequestReplacementDialog';
@@ -32,6 +33,7 @@ import {
   MapPin,
   PencilLine,
   Printer,
+  QrCode,
 } from 'lucide-react';
 
 const toLabel = (copy: BookCopyDto): LabelData => ({
@@ -81,6 +83,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
   // Copies picked for label printing or a batch change. Kept by id so a pick survives changing the filters.
   const [selected, setSelected] = useState<Map<string, BookCopyDto>>(new Map());
   const [showLabels, setShowLabels] = useState(false);
+  const [shelfLabels, setShelfLabels] = useState(false);
   const [showBatch, setShowBatch] = useState(false);
   const [caringFor, setCaringFor] = useState<BookCopyDto | null>(null);
 
@@ -276,6 +279,10 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
             title={selected.size === 0 ? 'Select copies in the table to print their labels' : undefined}
           >
             Print labels{selected.size > 0 ? ` (${selected.size})` : ''}
+          </Button>
+
+          <Button variant="secondary" size="sm" onClick={() => setShelfLabels(true)} iconLeft={<QrCode size={14} />}>
+            Shelf labels
           </Button>
 
           {canManage && (
@@ -501,6 +508,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
         </div>
       )}
 
+      {shelfLabels && <ShelfLabelsDialog onClose={() => setShelfLabels(false)} />}
       <CopyLabelsDialog
         isOpen={showLabels}
         onClose={() => setShowLabels(false)}

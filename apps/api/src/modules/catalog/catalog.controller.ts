@@ -28,6 +28,7 @@ import {
   CoverRefreshResponse,
   AlsoBorrowedBookDto,
   ShelfOptionDto,
+  ShelfPageDto,
   UpdateCopiesResponse,
 } from '@library/contracts';
 import { CatalogService } from './catalog.service';
@@ -121,6 +122,16 @@ export class CatalogController {
   @Get('catalog/facets')
   async getFacets(@Param('orgId') orgId: string): Promise<CatalogFacetsDto> {
     return this.discoveryService.facets(orgId);
+  }
+
+  /** Opened by scanning a shelf's label */
+  @Get('shelves/:shelfId')
+  async getShelf(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @Param('shelfId', new ParseUUIDPipe()) shelfId: string,
+  ): Promise<ShelfPageDto> {
+    return this.discoveryService.shelf(orgId, libraryId, shelfId);
   }
 
   @Get('catalog/suggestions')

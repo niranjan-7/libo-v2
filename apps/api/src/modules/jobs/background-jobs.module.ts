@@ -9,6 +9,7 @@ import { ReadingModule } from '../reading/reading.module';
 import { ReportsModule } from '../reports/reports.module';
 import { NoticesModule } from '../notices/notices.module';
 import { EventsModule } from '../events/events.module';
+import { PeriodicalsModule } from '../periodicals/periodicals.module';
 import { PlansModule } from '../plans/plans.module';
 import { AuditModule } from '../audit/audit.module';
 import { BackgroundJobsService } from './background-jobs.service';
@@ -28,6 +29,7 @@ import { JobsSchedulerService } from './jobs-scheduler.service';
     NoticesModule,
     PlansModule,
     EventsModule,
+    PeriodicalsModule,
   ],
   providers: [BackgroundJobsService, JobsSchedulerService],
   controllers: [BackgroundJobsController],

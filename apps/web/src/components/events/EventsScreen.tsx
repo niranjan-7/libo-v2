@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EventsDto, LibraryEventDto } from '@library/contracts';
 import { Plus } from 'lucide-react';
@@ -18,9 +18,11 @@ import { Tabs } from '../ui/Tabs';
 import { useToast } from '../ui/Toast';
 import { AttendanceDialog } from './AttendanceDialog';
 import { EventDialog } from './EventDialog';
+import { ShiftsPanel } from './ShiftsPanel';
 import { SignUpDialog } from './SignUpDialog';
 import { AUDIENCE_LABEL, collapseSeries, KIND_LABEL, placesText, whenText } from './eventText';
 
+type Showing = 'coming' | 'past' | 'shifts';
 type Open =
   | { kind: 'edit'; event: LibraryEventDto | null }
   | { kind: 'signUp' | 'attendance' | 'cancel'; event: LibraryEventDto }
@@ -32,7 +34,9 @@ export const EventsScreen: React.FC = () => {
   const isStaff = useCan()();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const [showing, setShowing] = useState<'coming' | 'past'>('coming');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab');
+  const showing: Showing = tab === 'shifts' || (tab === 'past' && isStaff) ? tab : 'coming';
   const [open, setOpen] = useState<Open | null>(null);
   const [laterToo, setLaterToo] = useState(false);
   const key = ['events', orgId, libraryId];
@@ -47,7 +51,7 @@ export const EventsScreen: React.FC = () => {
       withSignal(signal, async () =>
         showing === 'past' ? { events: await eventsApi.past(orgId!, libraryId!), people: [] } : eventsApi.coming(orgId!, libraryId!),
       ),
-    enabled: !!orgId && !!libraryId,
+    enabled: !!orgId && !!libraryId && showing !== 'shifts',
   });
   const signUp = useMutation({
     mutationFn: ({ event, userId, later }: { event: LibraryEventDto; userId: string; later: boolean }) =>
@@ -75,19 +79,18 @@ export const EventsScreen: React.FC = () => {
         title="Events"
         about={isStaff ? 'Plan events, see who is coming and check people in at the door.' : 'What is on at the library. Sign up to keep a place.'}
       >
-        {isStaff && (
+        {isStaff && showing !== 'shifts' && (
           <Button variant="primary" iconLeft={<Plus size={14} />} onClick={() => show({ kind: 'edit', event: null })}>
             Add an event
           </Button>
         )}
       </PageHead>
-      {isStaff && (
-        <Tabs
-          tabs={[{ id: 'coming', label: 'Coming up' }, { id: 'past', label: 'Past' }]}
-          activeTab={showing}
-          onChange={(id) => setShowing(id as typeof showing)}
-        />
-      )}
+      <Tabs
+        tabs={[{ id: 'coming', label: 'Coming up' }, ...(isStaff ? [{ id: 'past', label: 'Past' }] : []), { id: 'shifts', label: 'Volunteering' }]}
+        activeTab={showing}
+        onChange={(id) => setParams(id === 'coming' ? {} : { tab: id }, { replace: true })}
+      />
+      {showing === 'shifts' ? <ShiftsPanel /> : (
       <SectionStatus query={query} loadingMessage="Loading events...">
         {({ events, people }) =>
           events.length === 0 ? (
@@ -110,6 +113,7 @@ export const EventsScreen: React.FC = () => {
           )
         }
       </SectionStatus>
+      )}
 
       {open?.kind === 'edit' && (
         <EventDialog

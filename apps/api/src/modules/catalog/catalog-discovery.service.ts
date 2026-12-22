@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { CatalogFacetsDto, CatalogSuggestionDto } from '@library/contracts';
+import { CatalogFacetsDto, CatalogSuggestionDto, ShelfPageDto } from '@library/contracts';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
+import { shelfPage } from './shelf-page';
 
 const PER_KIND = { books: 5, authors: 3, genres: 2 };
 /** Escapes what LIKE would read as a wildcard. */
@@ -32,6 +33,10 @@ export class CatalogDiscoveryService {
     ]);
     const names = (rows: { name: string }[]) => rows.map((r) => r.name);
     return { genres: names(genres), languages: names(languages), formats: names(formats), years: years.from === null ? null : years };
+  }
+
+  async shelf(organizationId: string, libraryId: string, shelfId: string): Promise<ShelfPageDto> {
+    return shelfPage(await this.tenantConnectionService.getTenantConnection(organizationId), libraryId, shelfId);
   }
 
   /** Titles, authors and genres with a word that starts like this; those that start with it come first. */

@@ -113,3 +113,19 @@ This document provides transparent disclosure of current system boundaries, appr
 - **Limitation:** Word forms are known for English only. In other languages, type the start of the word.
 - **Limitation:** Very short typos, such as "wier" for "Weir", are too different for "Did you mean".
 - **Behavior:** A reader who has a copy sent from another branch gets a hold at their own branch, and the other branch is asked for its copy. Its staff decide whether to send it. Collecting at the other branch needs a membership there.
+
+---
+
+## 13. More Lending and Engagement
+
+- **Behavior:** A copy that is read in the library only can't be lent or reserved by anyone, staff included, until that is changed. The list of suggested copies is worked out each time it is opened, rather than once a week.
+- **Limitation:** Page counts come from Open Library when a book is imported by ISBN. Books added before have none, so they don't count as short and can't be the longest book of a year.
+- **Behavior:** A magazine is a book in the catalog and each issue an edition. The next issue is expected a fixed time after the last; a double issue or a changed rhythm means editing the date.
+- **Behavior:** Issues past their time are withdrawn by a daily job. One that is out or reserved waits until it is back.
+- **Behavior:** A shelf's label holds the address of the site it was printed from. If the site moves, print the labels again. Whoever scans it has to be signed in as a member.
+- **Behavior:** Quotes and notes are private in the app. Someone with access to the database itself could still read them.
+- **Behavior:** Seats start at zero every day and aren't shown after closing time or on closed days.
+- **Behavior:** Readers who switched off due-date reminders get a message about overdue books in the app, but not by email.
+- **Behavior:** Asking for a blind date happens at the desk, by its number. It can't be reserved, because a hold would show the title. Anyone else's hold on the same edition can still take the copy.
+- **Limitation:** A volunteer certificate is printed from the browser and isn't signed or numbered.
+- **Behavior:** A year in books appears in December and changes until the year is over.

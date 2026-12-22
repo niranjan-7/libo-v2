@@ -288,7 +288,7 @@ export class TransfersService {
          FROM "book_copies" c
          JOIN "book_editions" e ON e."edition_id" = c."edition_id"
          JOIN "libraries" l ON l."library_id" = c."library_id" AND l."status" = 'ACTIVE'
-         WHERE c."status" = 'AVAILABLE' AND ${where}
+         WHERE c."status" = 'AVAILABLE' AND NOT c."reference_only" AND ${where}
          GROUP BY l."library_id", e."edition_id"
        ) x WHERE "available" > 0 ORDER BY "libraryName", "editionLabel"`,
       params,

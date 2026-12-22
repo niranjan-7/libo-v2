@@ -23,6 +23,7 @@ import {
   FolderHeart,
   Award,
   Settings,
+  HeartHandshake,
   Target,
   Users,
   Plus,
@@ -40,9 +41,10 @@ import {
 import { formatDate } from '../../lib/dates';
 
 const ChallengesPanel = lazyScreen(() => import('./ChallengesPanel'), 'ChallengesPanel');
+const BlindDatesPanel = lazyScreen(() => import('./BlindDatesPanel'), 'BlindDatesPanel');
 const ReadersPanel = lazyScreen(() => import('./ReadersPanel'), 'ReadersPanel');
 
-const SUB_TABS = ['collections', 'challenges', 'badges', 'readers', 'policies'] as const;
+const SUB_TABS = ['collections', 'challenges', 'badges', 'readers', 'blind-dates', 'policies'] as const;
 type SubTab = (typeof SUB_TABS)[number];
 
 interface CommunityScreenProps {
@@ -323,6 +325,14 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
           >
             Readers
           </Button>
+          <Button
+            variant={activeSubTab === 'blind-dates' ? 'primary' : 'secondary'}
+            size="sm"
+            iconLeft={<HeartHandshake size={14} />}
+            onClick={() => setActiveSubTab('blind-dates')}
+          >
+            Blind dates
+          </Button>
           {isStaff && (
             <Button
               variant={activeSubTab === 'policies' ? 'primary' : 'secondary'}
@@ -339,6 +349,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
       <Suspense fallback={<LoadingState message="Loading..." />}>
         {activeSubTab === 'challenges' && <ChallengesPanel />}
         {activeSubTab === 'readers' && <ReadersPanel />}
+        {activeSubTab === 'blind-dates' && <BlindDatesPanel />}
       </Suspense>
 
       {/* SUB-TAB 1: COLLECTIONS */}

@@ -141,6 +141,9 @@ export class LoansService {
         throw new ConflictException(`Copy '${dto.barcode}' is already checked out on loan`);
       }
       if (copy.status === CopyStatus.IN_TRANSIT) throw this.inTransit(copy.barcode);
+      if (copy.reference_only) {
+        throw new BadRequestException(`"${copy.bookTitle}" (${copy.barcode}) can only be read in the library, so it can't be borrowed.`);
+      }
       if ([CopyStatus.LOST, CopyStatus.DAMAGED, CopyStatus.WITHDRAWN].includes(copy.status)) {
         throw new BadRequestException(`Copy '${dto.barcode}' is currently ${copy.status} and cannot be checked out`);
       }
@@ -253,6 +256,9 @@ export class LoansService {
         );
       }
       const releasedCopy = await this.releaseUnusedCopy(manager, libraryId, reservationBefore, copy.copy_id);
+
+      // Someone has met their blind date.
+      await manager.query(`UPDATE "blind_dates" SET "taken_at" = NOW() WHERE "copy_id" = $1 AND "taken_at" IS NULL`, [copy.copy_id]);
 
       // The book has left the reader's want-to-read list: they have it now.
       const wished = extractRow(
@@ -552,9 +558,9 @@ export class LoansService {
               libraryId,
               eventType: 'LOAN_RETURNED',
               title: `Book Returned: ${closedLoan.bookTitle}`,
-              body: `You returned "${closedLoan.bookTitle}" (${closedLoan.barcode}). Thank you!${credit ? ` ${credit.eventName}: ${credit.amount.toFixed(2)} came off your fines.` : ''}`,
+              body: `You returned "${closedLoan.bookTitle}" (${closedLoan.barcode}). Thank you! Want to keep a quote or note from it? You can on the book's page.${credit ? ` ${credit.eventName}: ${credit.amount.toFixed(2)} came off your fines.` : ''}`,
               dedupeKey: `notif-return-${closedLoan.loanId}`,
-              payload: { loanId: closedLoan.loanId, barcode: closedLoan.barcode, returnedAt: closedLoan.returnedAt },
+              payload: { loanId: closedLoan.loanId, bookId: copy.bookId, barcode: closedLoan.barcode, returnedAt: closedLoan.returnedAt },
             },
             manager,
           );

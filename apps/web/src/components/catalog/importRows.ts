@@ -78,6 +78,7 @@ export function rowsFromLookup(results: BookLookupResult[], copies: number): Dra
       authors: r.authors,
       publisher: r.publisher,
       publicationYear: r.publicationYear,
+      pages: r.pages,
       synopsis: r.synopsis,
       coverUrl: r.coverUrl,
       copies,
@@ -92,8 +93,11 @@ export function rowsFromLookup(results: BookLookupResult[], copies: number): Dra
   );
 }
 
-/** One copy of a suggested book, with its details when the ISBN lookup found them. */
-export function rowFromSuggestion(s: PurchaseSuggestionDto, found?: BookLookupResult): DraftRow {
+/** A suggested or donated book that has come in */
+export type ArrivedBook = Pick<PurchaseSuggestionDto, 'title' | 'author' | 'isbn'> & { suggestionId?: string; donationId?: string };
+
+/** One copy of a suggested or donated book, with its details when the ISBN lookup found them. */
+export function rowFromSuggestion(s: ArrivedBook, found?: BookLookupResult): DraftRow {
   const [row] = rowsFromLookup([{ ...found, isbn: s.isbn ?? '', found: true, authors: found?.authors ?? [] }], 1);
   return checkRow({
     ...row,
@@ -101,6 +105,7 @@ export function rowFromSuggestion(s: PurchaseSuggestionDto, found?: BookLookupRe
     title: row.title || s.title,
     authors: row.authors.length ? row.authors : s.author ? [s.author] : [],
     suggestionId: s.suggestionId,
+    donationId: s.donationId,
   });
 }
 

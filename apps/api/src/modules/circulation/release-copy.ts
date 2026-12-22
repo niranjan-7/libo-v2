@@ -4,7 +4,8 @@ import { extractRow } from './circulation-sql';
 /**
  * Puts a copy that is free again back to use, at its home shelf: set aside for the
  * first reader waiting for its edition, or available if nobody is.
- * Returns the reservation it went to. The caller has locked the copy.
+ * Returns the reservation it went to. The caller has locked the copy. One that is only
+ * read in the library never goes to a reader.
  */
 export async function releaseCopy(
   manager: EntityManager,
@@ -13,10 +14,11 @@ export async function releaseCopy(
   const [next] = await manager.query(
     `SELECT "reservation_id" FROM "reservations"
      WHERE "library_id" = $1 AND "edition_id" = $2 AND "status" = 'WAITLISTED'
+       AND NOT EXISTS (SELECT 1 FROM "book_copies" WHERE "copy_id" = $3 AND "reference_only")
      ORDER BY "created_at" ASC
      LIMIT 1
      FOR UPDATE`,
-    [copy.libraryId, copy.editionId],
+    [copy.libraryId, copy.editionId, copy.copyId],
   );
   // The pickup countdown doesn't start until staff mark the copy ready.
   const allocated = next

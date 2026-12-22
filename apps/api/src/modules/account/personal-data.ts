@@ -54,6 +54,12 @@ export const EXPORT_SECTIONS: Record<string, string> = {
     FROM "found_item_claims" c JOIN "found_items" i USING ("item_id") WHERE c."claimant_user_id" = $1 ORDER BY c."created_at"`,
   'Messages to the library': `SELECT "body" AS "message", "status", "reply", "created_at" AS "sent"
     FROM "feedback_messages" WHERE "sender_user_id" = $1 ORDER BY "created_at"`,
+  'Quotes and notes': `SELECT b."title" AS "book", n."kind", n."page", n."body" AS "text", n."created_at" AS "saved"
+    FROM "book_notes" n JOIN "books" b USING ("book_id") WHERE n."user_id" = $1 ORDER BY n."created_at"`,
+  'Books you offered': `SELECT "title", "author", "isbn", "condition", "message", "show_name" AS "nameShown", "status", "staff_note" AS "answer", "created_at" AS "offered"
+    FROM "book_donations" WHERE "donor_user_id" = $1 ORDER BY "created_at"`,
+  'Volunteer shifts': `SELECT s."title" AS "shift", s."starts_at" AS "starts", s."ends_at" AS "ends", u."status", u."attended"
+    FROM "shift_signups" u JOIN "volunteer_shifts" s USING ("shift_id") WHERE u."user_id" = $1 ORDER BY s."starts_at"`,
   'Event sign-ups': `SELECT v."title" AS "event", v."starts_at" AS "starts", s."status", s."signed_up_at" AS "signedUp", s."attended_at" AS "attended"
     FROM "event_signups" s JOIN "events" v USING ("event_id") WHERE s."user_id" = $1 ORDER BY v."starts_at"`,
   'Reading challenges': `SELECT c."title" AS "challenge", e."completed_at" AS "completed", e."show_name" AS "nameOnLeaderboard"
@@ -77,6 +83,8 @@ export const EXPORT_SECTIONS: Record<string, string> = {
  *   because the account and profile behind it are emptied.
  */
 export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
+  'book_donations.donor_user_id': 'removed',
+  'book_notes.user_id': 'removed',
   'challenge_entries.user_id': 'removed',
   'collections.creator_user_id': 'removed',
   'event_signups.user_id': 'removed',
@@ -105,6 +113,7 @@ export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'review_votes.user_id': 'removed',
   'reviews.user_id': 'removed',
   'saved_searches.user_id': 'removed',
+  'shift_signups.user_id': 'removed',
   'wishlist_items.user_id': 'removed',
 
   'fines.reader_user_id': 'kept',
@@ -112,6 +121,8 @@ export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'reader_profiles.user_id': 'kept', // renamed "Deleted account", with nothing else in it
   'purchase_suggestions.suggested_by_user_id': 'kept', // others may have voted; the reason is removed
   'system_audit_logs.actor_user_id': 'kept',
+  'blind_dates.created_by_user_id': 'kept',
+  'book_donations.decided_by_user_id': 'kept',
   'challenges.created_by_user_id': 'kept',
   'copy_history.actor_user_id': 'kept',
   'copy_replacements.requested_by_user_id': 'kept',
@@ -127,12 +138,16 @@ export const USER_COLUMNS: Record<string, 'removed' | 'kept'> = {
   'library_settings.updated_by_user_id': 'kept',
   'loans.checked_out_by_user_id': 'kept',
   'notices.created_by_user_id': 'kept',
+  'overdue_broadcasts.sent_by_user_id': 'kept',
+  'periodicals.created_by_user_id': 'kept',
   'purchase_suggestions.decided_by_user_id': 'kept',
   'reader_access_requests.reviewed_by_user_id': 'kept',
   'reader_notes.author_user_id': 'kept',
+  'reference_dismissals.dismissed_by_user_id': 'kept',
   'report_schedules.created_by_user_id': 'kept',
   'stocktake_scans.scanned_by_user_id': 'kept',
   'stocktakes.started_by_user_id': 'kept',
+  'volunteer_shifts.created_by_user_id': 'kept',
 };
 
 export const DELETED_NAME = 'Deleted account';
