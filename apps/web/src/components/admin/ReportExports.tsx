@@ -6,13 +6,15 @@ import { Button } from '../ui/Button';
 import { FormField, Select, TextInput } from '../ui/Input';
 import { useToast } from '../ui/Toast';
 
-type Kind = 'loans' | 'fines' | 'inventory' | 'members';
+type Kind = 'loans' | 'fines' | 'inventory' | 'members' | 'replacements' | 'weeding';
 type Period = '30' | '90' | '365' | 'all' | 'custom';
 
 const REPORTS: { kind: Kind; label: string; detail: string; dated: boolean }[] = [
   { kind: 'loans', label: 'Loan history', detail: 'Every checkout with borrower, due and return dates, days late', dated: true },
   { kind: 'fines', label: 'Fines', detail: 'Each fine with its book, amount, what is still owed and status', dated: true },
   { kind: 'inventory', label: 'Copy inventory', detail: 'Every copy with shelf, status, condition and who has it now', dated: false },
+  { kind: 'replacements', label: 'Replacements', detail: 'Every replacement request with its reason, cost and outcome', dated: true },
+  { kind: 'weeding', label: 'Weeding', detail: 'Copies not borrowed for 2 years, damaged, or more than needed', dated: false },
   { kind: 'members', label: 'Members', detail: 'Card numbers, books out, overdue items, fines owed, wallet balance', dated: false },
 ];
 
@@ -64,7 +66,7 @@ export const ReportExports: React.FC<{ orgId: string; libraryId: string }> = ({ 
           </p>
         </div>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <FormField label="Loans and fines from">
+          <FormField label="Loans, fines and replacements from">
             <Select
               aria-label="Report period"
               value={period}

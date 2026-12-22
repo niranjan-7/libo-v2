@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { BookCopyDto, CopyCondition, CopyStatus, UpdateCopiesRequest } from '@library/contracts';
+import { CopyCondition, CopyStatus, UpdateCopiesRequest } from '@library/contracts';
 import { api, withSignal } from '../../api/client';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -28,7 +28,7 @@ const copyCount = (n: number) => `${n} ${n === 1 ? 'copy' : 'copies'}`;
 /** One change for every selected copy. The server makes all of it or none of it. */
 export const CopyBatchDialog: React.FC<{
   isOpen: boolean;
-  copies: BookCopyDto[];
+  copies: { copyId: string }[];
   onClose: () => void;
   onDone: () => void;
 }> = ({ isOpen, copies, onClose, onDone }) => {

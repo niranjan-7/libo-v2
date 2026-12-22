@@ -12,16 +12,29 @@ interface CameraScannerDialogProps {
   onDetected: (text: string) => void;
   kind: ScanKind;
   title?: string;
+  /** Stay open and hand back one code after another, for counting a shelf. */
+  keepScanning?: boolean;
 }
 
 type Status = { state: 'starting' } | { state: 'scanning' } | { state: 'error'; message: string };
 
-/** Live camera preview that decodes until it reads one code. */
-export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({ isOpen, onClose, onDetected, kind, title }) => {
+/** The same code held in front of the camera is read once, unless this long has passed. */
+const REPEAT_MS = 3000;
+
+/** Live camera preview that decodes until it reads one code, or until closed with `keepScanning`. */
+export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({
+  isOpen,
+  onClose,
+  onDetected,
+  kind,
+  title,
+  keepScanning = false,
+}) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<Status>({ state: 'starting' });
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState<string | undefined>(undefined);
+  const [lastRead, setLastRead] = useState('');
   // Keep the latest callbacks without restarting the camera when the parent re-renders.
   const onDetectedRef = useRef(onDetected);
   onDetectedRef.current = onDetected;
@@ -39,6 +52,7 @@ export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({ isOpen
     let controls: IScannerControls | null = null;
     let cancelled = false;
     let done = false;
+    let last = { text: '', at: 0 };
     setStatus({ state: 'starting' });
 
     (async () => {
@@ -47,6 +61,16 @@ export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({ isOpen
         if (cancelled || !videoRef.current) return;
         const handle = (result: { getText(): string } | undefined) => {
           if (!result || done) return;
+          if (keepScanning) {
+            const text = result.getText().trim();
+            const repeat = text === last.text && Date.now() - last.at < REPEAT_MS;
+            last = { text, at: Date.now() };
+            if (repeat) return;
+            navigator.vibrate?.(60);
+            setLastRead(text);
+            onDetectedRef.current(text);
+            return;
+          }
           done = true;
           controls?.stop();
           navigator.vibrate?.(60);
@@ -79,13 +103,14 @@ export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({ isOpen
       cancelled = true;
       controls?.stop();
     };
-  }, [isOpen, kind, deviceId]);
+  }, [isOpen, kind, deviceId, keepScanning]);
 
   // Fresh start each time the dialog opens.
   useEffect(() => {
     if (!isOpen) {
       setStatus({ state: 'starting' });
       setDeviceId(undefined);
+      setLastRead('');
     }
   }, [isOpen]);
 
@@ -99,7 +124,7 @@ export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({ isOpen
       description={`Point the camera at ${what}. It reads automatically.`}
       icon={<Camera size={18} />}
       size="sm"
-      footer={<Button onClick={onClose}>Type it instead</Button>}
+      footer={<Button onClick={onClose}>{keepScanning ? 'Done' : 'Type it instead'}</Button>}
     >
       {status.state === 'error' ? (
         <div role="alert" style={{ padding: '18px', borderRadius: '12px', background: 'var(--canvas)', fontSize: '13px', lineHeight: 1.5 }}>
@@ -110,7 +135,7 @@ export const CameraScannerDialog: React.FC<CameraScannerDialogProps> = ({ isOpen
           <video ref={videoRef} className="scanner-video" muted playsInline aria-hidden="true" />
           <div className={`scanner-frame ${kind === 'card' ? 'square' : 'wide'}`} aria-hidden="true" />
           <div className="scanner-status" role="status" aria-live="polite">
-            {status.state === 'starting' ? 'Starting camera…' : 'Scanning…'}
+            {status.state === 'starting' ? 'Starting camera…' : lastRead ? `Read ${lastRead}` : 'Scanning…'}
           </div>
         </div>
       )}
@@ -143,10 +168,11 @@ interface CameraScanButtonProps {
   /** Accessible name, e.g. "Scan the borrower's card with the camera". */
   label?: string;
   disabled?: boolean;
+  keepScanning?: boolean;
 }
 
 /** Camera icon button that opens the scanner and hands back what it read. */
-export const CameraScanButton: React.FC<CameraScanButtonProps> = ({ kind, onScanned, label, disabled }) => {
+export const CameraScanButton: React.FC<CameraScanButtonProps> = ({ kind, onScanned, label, disabled, keepScanning }) => {
   const [open, setOpen] = useState(false);
   const name = label ?? (kind === 'card' ? 'Scan library card with camera' : 'Scan barcode with camera');
   return (
@@ -162,7 +188,7 @@ export const CameraScanButton: React.FC<CameraScanButtonProps> = ({ kind, onScan
       >
         <Camera size={17} />
       </button>
-      <CameraScannerDialog isOpen={open} onClose={() => setOpen(false)} onDetected={onScanned} kind={kind} />
+      <CameraScannerDialog isOpen={open} onClose={() => setOpen(false)} onDetected={onScanned} kind={kind} keepScanning={keepScanning} />
     </>
   );
 };

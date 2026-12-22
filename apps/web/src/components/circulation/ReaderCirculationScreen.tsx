@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { formatDate, formatDateTime, formatTime } from '../../lib/dates';
 import { queueText } from './holdWait';
+import { AnsweredWaivers, AskToWaive, FineEventNotices, useMyWaiverRequests } from './ReaderFineHelp';
 import { myCirculationKey, useMyCirculation } from './useMyCirculation';
 
 interface ReaderCirculationScreenProps {
@@ -188,6 +189,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
 
   const unpaidFines = fines.filter((f) => f.status === FineStatus.UNPAID);
   const currency = wallet?.currencyCode || 'INR';
+  const waiverRequests = useMyWaiverRequests().data ?? [];
   const currentBalance = wallet?.balance ?? 0;
 
   return (
@@ -507,6 +509,8 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
               </h2>
             </div>
 
+            <FineEventNotices currency={currency} />
+            <AnsweredWaivers requests={waiverRequests} currency={currency} />
             {unpaidFines.length === 0 ? (
               <Card style={{ padding: '20px', textAlign: 'center', color: 'var(--muted)' }}>
                 <CheckCircle2 size={32} color="var(--status-success-text)" style={{ margin: '0 auto 8px' }} />
@@ -558,7 +562,8 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
+                        <AskToWaive fine={fine} requests={waiverRequests} />
                         <div style={{ textAlign: 'right' }}>
                           <div style={{ fontWeight: 800, fontSize: '16px', color: 'var(--status-danger-text)' }}>
                             {currency} {fine.outstandingAmount.toFixed(2)}

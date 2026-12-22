@@ -772,6 +772,12 @@ body.dark .book-card:hover {
   white-space: nowrap;
 }
 
+/* :where keeps this below the coloured pills. */
+:where(body.dark) .pill {
+  background: color-mix(in srgb, var(--muted) 18%, var(--surface));
+  color: var(--muted);
+}
+
 .pill.green {
   background: var(--success);
   color: var(--success-text);
@@ -2621,4 +2627,99 @@ body.dark .home-section-head a {
 }
 .quick-find [role='option'][aria-selected='true'] {
   background: var(--accent-soft);
+}
+
+/* ============================================================
+   Copy care and fine rules
+   ============================================================ */
+.care-table {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.care-table .data-table {
+  min-width: 680px;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.care-table th {
+  padding: 12px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.care-table td {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.care-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.care-history {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.care-history li .care-note {
+  display: block;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.event-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.event-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.stocktake-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.stocktake-counts > div {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.stocktake-counts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.stocktake-counts dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 700;
 }

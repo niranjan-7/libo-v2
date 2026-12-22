@@ -80,6 +80,15 @@ export function useFines(status: FineFilter, enabled = true) {
   });
 }
 
+export function useWaiverRequests() {
+  const { orgId, libraryId } = useDeskIds();
+  return useQuery({
+    queryKey: [...circulationKey(orgId, libraryId), 'waiverRequests'],
+    queryFn: ({ signal }) => withSignal(signal, () => api.fines.getWaiverRequests(orgId!, libraryId!)),
+    enabled: !!orgId && !!libraryId,
+  });
+}
+
 export function useAuditLogs(enabled = true) {
   const { orgId, libraryId } = useDeskIds();
   return useQuery({
@@ -98,5 +107,6 @@ export function useRefreshDesk() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: circulationKey(orgId, libraryId) }),
       queryClient.invalidateQueries({ queryKey: ['inventory', orgId, libraryId] }),
+      queryClient.invalidateQueries({ queryKey: ['copyCare', orgId, libraryId] }),
     ]);
 }

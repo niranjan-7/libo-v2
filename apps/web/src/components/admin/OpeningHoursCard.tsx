@@ -73,7 +73,7 @@ const HoursForm: React.FC<{ hours: OpeningHoursDto; canEdit: boolean }> = ({ hou
         void queryClient.invalidateQueries({ queryKey: ['myCirculation', orgId, libraryId] });
       }
       const moved =
-        movedLoans > 0 ? ` ${movedLoans} due ${movedLoans === 1 ? 'date' : 'dates'} moved to the next open day.` : '';
+        movedLoans > 0 ? ` ${movedLoans} due ${movedLoans === 1 ? 'date' : 'dates'} moved to suit.` : '';
       showToast(`Opening hours saved.${moved}`, 'success');
     },
     onError: (err: Error) => showToast(err.message || "The opening hours couldn't be saved", 'error'),

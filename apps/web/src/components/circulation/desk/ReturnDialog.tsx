@@ -21,13 +21,21 @@ export const ReturnDialog: React.FC<{ isOpen: boolean; barcode: string; onClose:
   const showUndo = useUndoToast();
   const [barcode, setBarcode] = useState('');
   const [condition, setCondition] = useState<CopyCondition>(CopyCondition.GOOD);
+  const [replace, setReplace] = useState(false);
+  const mayReplace = condition === CopyCondition.DAMAGED || condition === CopyCondition.MINOR_WEAR;
 
   useEffect(() => {
-    if (isOpen) setBarcode(initialBarcode);
+    if (!isOpen) return;
+    setBarcode(initialBarcode);
+    setReplace(false);
   }, [isOpen, initialBarcode]);
 
   const returnCopy = useMutation({
-    mutationFn: () => api.circulation.returnCopy(orgId!, libraryId!, { barcode: barcode.trim(), condition }),
+    mutationFn: () => api.circulation.returnCopy(orgId!, libraryId!, {
+        barcode: barcode.trim(),
+        condition,
+        ...(replace && mayReplace ? { requestReplacement: true } : {}),
+      }),
     onSuccess: (res) => {
       const message = res.nextReservation
         ? `Book returned! Copy assigned to waitlisted reservation #${res.nextReservation.reservationId.slice(0, 8)}. Ready to place on hold shelf.`
@@ -87,6 +95,12 @@ export const ReturnDialog: React.FC<{ isOpen: boolean; barcode: string; onClose:
             <option value={CopyCondition.DAMAGED}>DAMAGED (Requires fee / repair)</option>
           </Select>
         </FormField>
+        {mayReplace && (
+          <label className="check-row">
+            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+            Ask for this copy to be replaced
+          </label>
+        )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
           <Button variant="secondary" onClick={onClose} type="button">
             Cancel

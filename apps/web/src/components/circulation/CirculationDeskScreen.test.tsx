@@ -28,6 +28,7 @@ describe('CirculationDeskScreen', () => {
   beforeEach(() => {
     vi.spyOn(api.circulation, 'getPolicy').mockResolvedValue({ currencyCode: 'INR' } as never);
     vi.spyOn(api.fines, 'getFines').mockResolvedValue({ items: [], total: 0, totalOutstanding: 0 } as never);
+    vi.spyOn(api.fines, 'getWaiverRequests').mockResolvedValue([]);
     vi.spyOn(api.circulation, 'getLoans').mockResolvedValue({ items: [loan], total: 1 } as never);
     vi.spyOn(api.circulation, 'getReservations').mockResolvedValue({ items: [], total: 0 } as never);
     vi.spyOn(api.auditLogs, 'getAuditLogs').mockResolvedValue({ items: [], total: 0 } as never);

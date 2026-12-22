@@ -9,6 +9,7 @@ import {
   Heart,
   History,
   Home,
+  Wrench,
   IdCard,
   MapPin,
   Settings,
@@ -36,6 +37,7 @@ export type LibrarySection =
   | 'reading'
   | 'catalog'
   | 'inventory'
+  | 'copy-care'
   | 'map'
   | 'circulation'
   | 'my-loans'
@@ -66,6 +68,7 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
   // In the reader menu only, but anyone can borrow (loan notifications link here for staff too).
   'my-loans': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   inventory: STAFF,
+  'copy-care': STAFF,
   circulation: STAFF,
   members: STAFF,
   analytics: ADMINS,
@@ -88,6 +91,7 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
   const staff: LibraryNavItem[] = [
     { section: 'catalog', label: 'Catalog Management', icon: BookOpen },
     { section: 'inventory', label: 'Copy Inventory', icon: Barcode },
+    { section: 'copy-care', label: 'Copy Care', icon: Wrench },
     { section: 'map', label: 'Floor Plans & Spatial Racks', icon: MapPin },
     { section: 'circulation', label: 'Circulation Desk', icon: ArrowRightLeft },
   ];
@@ -120,6 +124,7 @@ const SECTION_TITLES: Record<LibrarySection, string> = {
   reading: 'My Reading',
   catalog: 'Catalog & Search',
   inventory: 'Copy Inventory',
+  'copy-care': 'Copy Care',
   map: 'Floor Map & Shelves',
   circulation: 'Circulation Desk',
   'my-loans': 'My Loans & Holds',

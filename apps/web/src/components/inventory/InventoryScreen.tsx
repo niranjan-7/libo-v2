@@ -22,6 +22,7 @@ import { Dialog } from '../ui/Dialog';
 import { CopyLabelsDialog } from '../labels/CopyLabelsDialog';
 import type { DeskLinkState } from '../shell/QuickFind';
 import { CopyBatchDialog } from './CopyBatchDialog';
+import { RequestReplacementDialog } from '../copy-care/RequestReplacementDialog';
 import { LabelData } from '../labels/labelTemplates';
 import {
   Barcode,
@@ -81,6 +82,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
   const [selected, setSelected] = useState<Map<string, BookCopyDto>>(new Map());
   const [showLabels, setShowLabels] = useState(false);
   const [showBatch, setShowBatch] = useState(false);
+  const [caringFor, setCaringFor] = useState<BookCopyDto | null>(null);
 
   const libraryId = currentLibrary?.libraryId;
   useEffect(() => {
@@ -471,6 +473,14 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
                             Locate
                           </Button>
                         )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setCaringFor(copy)}
+                          aria-label={`History and replacement of ${copy.barcode}`}
+                        >
+                          Care
+                        </Button>
                         {onSelectBook && (
                           <Button
                             variant="secondary"
@@ -506,6 +516,8 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
           setSelected(new Map());
         }}
       />
+
+      {caringFor && <RequestReplacementDialog copy={caringFor} onClose={() => setCaringFor(null)} />}
 
       {/* Register Physical Copy Modal */}
       <Dialog
