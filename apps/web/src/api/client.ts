@@ -68,6 +68,8 @@ import {
   UpdateMemberAccessRequest,
   LibraryCardDto,
   OpeningHoursDto,
+  ReadingYearDto,
+  WishlistItemDto,
   UpdateOpeningHoursRequest,
   UpdateOpeningHoursResponse,
   LibraryCardLookupDto,
@@ -150,6 +152,34 @@ async function request<T>(endpoint: string, options: RequestInit = {}, timing: {
   }
 
   return data as T;
+}
+
+/** Fetches a file and hands it to the browser to save. Returns the name it was saved under. */
+async function downloadFile(endpoint: string, fallbackName: string): Promise<string> {
+  const response = await resilientFetch(
+    `${API_BASE}${endpoint}`,
+    { headers: API_REQUEST_HEADERS, credentials: 'include' },
+    { timeoutMs: SLOW_CALL_TIMEOUT_MS },
+  );
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const message = Array.isArray(data?.message) ? data.message.join(', ') : data?.message;
+    const fallback =
+      response.status >= 500
+        ? MESSAGES.serverDown(response.status)
+        : `The file couldn't be downloaded (${response.status}).`;
+    throw new ApiError(message || fallback, 'http', response.status);
+  }
+  const filename = response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
 }
 
 export const api = {
@@ -256,13 +286,14 @@ export const api = {
     search: async (
       orgId: string,
       libraryId: string,
-      params?: { search?: string; category?: string; status?: string; sort?: string; limit?: number; offset?: number },
+      params?: { search?: string; category?: string; status?: string; sort?: string; addedWithinDays?: number; limit?: number; offset?: number },
     ): Promise<CatalogSearchResponse> => {
       const q = new URLSearchParams();
       if (params?.search) q.set('search', params.search);
       if (params?.category) q.set('category', params.category);
       if (params?.status) q.set('status', params.status);
       if (params?.sort) q.set('sort', params.sort);
+      if (params?.addedWithinDays) q.set('addedWithinDays', String(params.addedWithinDays));
       if (params?.limit) q.set('limit', String(params.limit));
       if (params?.offset) q.set('offset', String(params.offset));
       const qs = q.toString() ? `?${q.toString()}` : '';
@@ -325,31 +356,7 @@ export const api = {
       if (range.from) q.set('from', range.from);
       if (range.to) q.set('to', range.to);
       const qs = q.toString() ? `?${q}` : '';
-      const response = await resilientFetch(
-        `${API_BASE}/organizations/${orgId}/libraries/${libraryId}/reports/${kind}.csv${qs}`,
-        { headers: API_REQUEST_HEADERS, credentials: 'include' },
-        { timeoutMs: SLOW_CALL_TIMEOUT_MS },
-      );
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        const message = Array.isArray(data?.message) ? data.message.join(', ') : data?.message;
-        const fallback =
-          response.status >= 500
-            ? MESSAGES.serverDown(response.status)
-            : `The report couldn't be downloaded (${response.status}).`;
-        throw new ApiError(message || fallback, 'http', response.status);
-      }
-      const filename =
-        response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? `${kind}.csv`;
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      return filename;
+      return downloadFile(`/organizations/${orgId}/libraries/${libraryId}/reports/${kind}.csv${qs}`, `${kind}.csv`);
     },
   },
   inventory: {
@@ -676,6 +683,36 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(body),
       }),
+  },
+  /** The signed-in reader's private want-to-read list. */
+  wishlist: {
+    list: async (orgId: string, libraryId: string): Promise<WishlistItemDto[]> =>
+      request<WishlistItemDto[]>(`/organizations/${orgId}/libraries/${libraryId}/wishlist`),
+    add: async (orgId: string, libraryId: string, bookId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/wishlist/${bookId}`, { method: 'PUT' }),
+    remove: async (orgId: string, libraryId: string, bookId: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/wishlist/${bookId}`, { method: 'DELETE' }),
+  },
+  /** The signed-in reader's own history and goal; staff can't see anyone else's. */
+  reading: {
+    getYear: async (orgId: string, libraryId: string, year?: number): Promise<ReadingYearDto> => {
+      const qs = year ? `?year=${year}` : '';
+      return request<ReadingYearDto>(`/organizations/${orgId}/libraries/${libraryId}/reading${qs}`);
+    },
+    setGoal: async (orgId: string, libraryId: string, target: number | null): Promise<ReadingYearDto> =>
+      request<ReadingYearDto>(`/organizations/${orgId}/libraries/${libraryId}/reading/goal`, {
+        method: 'PUT',
+        body: JSON.stringify({ target }),
+      }),
+    setKeepHistory: async (orgId: string, libraryId: string, keepHistory: boolean): Promise<ReadingYearDto> =>
+      request<ReadingYearDto>(`/organizations/${orgId}/libraries/${libraryId}/reading/preferences`, {
+        method: 'PUT',
+        body: JSON.stringify({ keepHistory }),
+      }),
+    clearHistory: async (orgId: string, libraryId: string): Promise<ReadingYearDto> =>
+      request<ReadingYearDto>(`/organizations/${orgId}/libraries/${libraryId}/reading/history`, { method: 'DELETE' }),
+    download: async (orgId: string, libraryId: string): Promise<string> =>
+      downloadFile(`/organizations/${orgId}/libraries/${libraryId}/reading/history.csv`, 'my-reading.csv'),
   },
   libraryCard: {
     getMine: async (orgId: string, libraryId: string): Promise<LibraryCardDto> =>

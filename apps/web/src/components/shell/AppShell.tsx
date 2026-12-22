@@ -9,7 +9,10 @@ import { InviteMemberModal } from '../InviteMemberModal';
 import { AcceptInviteModal } from '../AcceptInviteModal';
 import { AppearanceDrawer } from '../theme/AppearanceDrawer';
 import { HubSidebar, LibrarySidebar } from './Sidebars';
+import { MobileTabBar } from './MobileTabBar';
 import { TopBar } from './TopBar';
+import { useLibraryModel } from './useLibraryModel';
+import { useKeepCardForOffline } from '../library-card/savedCards';
 import { NotificationsDrawer, useNotifications } from './NotificationsDrawer';
 import { ShellActions, ShellProvider } from './ShellContext';
 import { titleForPath } from './navigation';
@@ -41,8 +44,14 @@ export const AppShell: React.FC = () => {
   }, [inviteToken, searchParams, setSearchParams]);
 
   // The browser tab names the page and, inside a library, the library.
-  const { currentLibrary } = useAuth();
-  const libraryName = libraryId && currentLibrary?.libraryId === libraryId ? currentLibrary.name : null;
+  const { currentOrg, currentLibrary } = useAuth();
+  const { effectiveRole } = useLibraryModel();
+  const isOpenLibrary = !!libraryId && currentLibrary?.libraryId === libraryId;
+  const libraryName = isOpenLibrary ? currentLibrary.name : null;
+  const isReader = isOpenLibrary && effectiveRole === 'READER';
+  // Owners and admins may have no card here; opening the card page keeps theirs.
+  const holdsCard = isReader || (isOpenLibrary && effectiveRole === 'LIBRARIAN');
+  useKeepCardForOffline(currentOrg?.organization.organizationId, holdsCard ? libraryId : undefined);
   useEffect(() => {
     document.title = [titleForPath(location.pathname), libraryName ?? 'Library Platform'].join(' · ');
   }, [location.pathname, libraryName]);
@@ -66,7 +75,7 @@ export const AppShell: React.FC = () => {
 
   return (
     <ShellProvider value={actions}>
-      <div className="app-container">
+      <div className={`app-container ${isReader ? 'has-tab-bar' : ''}`}>
         {isMobileOpen && <div className="sidebar-backdrop" onClick={() => setIsMobileOpen(false)} aria-hidden="true" />}
 
         <aside className={`app-sidebar ${isMobileOpen ? 'open' : ''}`}>
@@ -97,6 +106,8 @@ export const AppShell: React.FC = () => {
             </div>
           </main>
         </div>
+
+        {isReader && <MobileTabBar libraryId={libraryId} onMore={() => setIsMobileOpen(true)} />}
 
         <CreateOrgModal isOpen={showCreateOrg} onClose={() => setShowCreateOrg(false)} />
         <CreateLibraryModal isOpen={showCreateLibrary} onClose={() => setShowCreateLibrary(false)} />

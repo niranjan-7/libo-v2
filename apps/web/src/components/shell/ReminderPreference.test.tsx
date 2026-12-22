@@ -26,7 +26,7 @@ const reminderSwitch = () => screen.getByLabelText('Due-date reminders') as HTML
 
 describe('ReminderPreference', () => {
   beforeEach(() => {
-    vi.spyOn(api.notifications, 'getPreferences').mockResolvedValue({ dueDateReminders: true });
+    vi.spyOn(api.notifications, 'getPreferences').mockResolvedValue({ dueDateReminders: true, wishlistAlerts: true });
   });
   afterEach(() => {
     cleanup();
@@ -34,7 +34,7 @@ describe('ReminderPreference', () => {
   });
 
   it("shows the reader's saved choice and saves a change", async () => {
-    const update = vi.spyOn(api.notifications, 'updatePreferences').mockResolvedValue({ dueDateReminders: false });
+    const update = vi.spyOn(api.notifications, 'updatePreferences').mockResolvedValue({ dueDateReminders: false, wishlistAlerts: true });
     renderSwitch();
     await waitFor(() => expect(reminderSwitch().disabled).toBe(false));
     expect(reminderSwitch().checked).toBe(true);
@@ -43,6 +43,7 @@ describe('ReminderPreference', () => {
     await waitFor(() => expect(reminderSwitch().checked).toBe(false));
     expect(update).toHaveBeenCalledWith('org-1', 'lib-1', { dueDateReminders: false });
     expect(await screen.findByText('Due-date reminders are off')).toBeTruthy();
+    expect((screen.getByLabelText('Want-to-read alerts') as HTMLInputElement).checked).toBe(true);
   });
 
   it('puts the switch back if saving fails', async () => {

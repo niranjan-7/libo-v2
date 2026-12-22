@@ -13,6 +13,7 @@ import { LoadingState, EmptyState, ErrorState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { Search, Sparkles, RefreshCw, Upload, ImageDown } from 'lucide-react';
 import { ImportBooksDialog } from './ImportBooksDialog';
+import { WishlistButton } from '../reading/WishlistButton';
 import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 
 interface CatalogScreenProps {
@@ -131,7 +132,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           <OpeningHoursLine />
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <Button
             variant="secondary"
             size="sm"
@@ -175,7 +176,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
 
       {/* Filter and Search Bar */}
       <Card style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '12px', alignItems: 'center' }}>
+        <div className="catalog-filters">
           <TextInput
             placeholder="Search by work title, author name, or ISBN..."
             value={searchTerm}
@@ -183,7 +184,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
             prefixIcon={<Search size={16} />}
           />
 
-          <div style={{ width: '180px' }}>
+          <div>
             <Select
               value={statusFilter}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value as 'all' | 'available')}
@@ -194,7 +195,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
             />
           </div>
 
-          <div style={{ width: '180px' }}>
+          <div>
             <Select
               value={sortOption}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSortOption(e.target.value as any)}
@@ -262,7 +263,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
               gap: '24px',
             }}
           >
@@ -285,6 +286,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
                 <BookCard
                   key={b.bookId}
                   book={bookItem}
+                  action={<WishlistButton bookId={b.bookId} title={b.title} compact />}
                   onExplore={() => onSelectBook(b.bookId)}
                 />
               );

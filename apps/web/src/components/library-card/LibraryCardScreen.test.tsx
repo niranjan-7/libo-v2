@@ -4,7 +4,10 @@ import { LibraryCardDto } from '@library/contracts';
 import { ToastProvider } from '../ui/Toast';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { testQueryClient } from '../../test/queryTestUtils';
-import { LibraryCardScreen, cardQrDataUrl } from './LibraryCardScreen';
+import { LibraryCardScreen } from './LibraryCardScreen';
+import { cardQrDataUrl } from './cardQr';
+import { OfflineCards } from './OfflineCards';
+import { clearSavedCards, savedCards } from './savedCards';
 import { api } from '../../api/client';
 
 vi.mock('../../context/AuthContext', () => ({
@@ -38,7 +41,10 @@ describe('LibraryCardScreen', () => {
   beforeEach(() => {
     vi.spyOn(api.libraryCard, 'getMine').mockResolvedValue(card('7K3QD-X9M2A'));
   });
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
 
   it("shows the member's card with a scannable QR code", async () => {
     renderScreen();
@@ -54,6 +60,24 @@ describe('LibraryCardScreen', () => {
     renderScreen();
     const barcode = await screen.findByRole('img', { name: 'Barcode 7K3QD-X9M2A' });
     expect(barcode.querySelectorAll('rect').length).toBeGreaterThan(20);
+  });
+
+  it('keeps the card on this device, to show when the server cannot be reached', async () => {
+    renderScreen();
+    await waitFor(() => expect(savedCards()['lib-1']?.qrSrc).toMatch(/^data:image/));
+    cleanup();
+
+    vi.spyOn(api.libraryCard, 'getMine').mockRejectedValue(new Error('No connection'));
+    renderScreen();
+    expect(screen.getByText('7K3QD-X9M2A')).toBeTruthy();
+    cleanup();
+
+    render(<OfflineCards />);
+    expect(screen.getByAltText('QR code for card number 7K3QD-X9M2A')).toBeTruthy();
+    cleanup();
+
+    clearSavedCards();
+    expect(render(<OfflineCards />).container.innerHTML).toBe('');
   });
 
   it('explains when the user has no card for this library', async () => {

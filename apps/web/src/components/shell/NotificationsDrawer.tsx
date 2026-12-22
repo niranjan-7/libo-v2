@@ -80,6 +80,7 @@ export function notificationTarget(n: NotificationDto, fallbackLibraryId?: strin
   if (/^(LOAN_|RESERVATION_|FINE_|WALLET_)/.test(n.eventType)) {
     return paths.librarySection(libraryId, 'my-loans');
   }
+  if (n.eventType === 'WISHLIST_BOOK_AVAILABLE' && n.payload?.bookId) return paths.book(libraryId, n.payload.bookId);
   return paths.librarySection(libraryId, 'catalog');
 }
 

@@ -35,7 +35,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </button>
 
       {libraryId ? (
-        <nav aria-label="Breadcrumb" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', flexWrap: 'wrap' }}>
+        <nav aria-label="Breadcrumb" className="top-crumbs" style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', flexWrap: 'wrap' }}>
           <button
             onClick={() => navigate(paths.libraries)}
             className="btn secondary"
@@ -69,8 +69,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             <strong style={{ color: 'var(--text)', fontSize: '13px' }}>{currentBranchName}</strong>
           )}
 
-          <span style={{ color: 'var(--muted)', opacity: 0.6 }}>/</span>
-          <span style={{ color: 'var(--muted)', fontSize: '12px' }} aria-current="page">
+          <span className="top-page-sep" style={{ color: 'var(--muted)', opacity: 0.6 }}>/</span>
+          <span className="top-page" style={{ color: 'var(--muted)', fontSize: '12px' }} aria-current="page">
             {title}
           </span>
         </nav>
@@ -85,7 +85,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <div className="top-spacer" />
 
-      <span className={`pill ${rolePillClass(effectiveRole)}`} style={{ fontSize: '11px', fontWeight: 700 }}>
+      <span className={`pill top-extra ${rolePillClass(effectiveRole)}`} style={{ fontSize: '11px', fontWeight: 700 }}>
         <Shield size={11} style={{ marginRight: '4px' }} />
         {libraryId ? `${effectiveRole} • ${currentBranchName}` : effectiveRole}
       </span>
@@ -127,7 +127,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <NavLink
         to={paths.apiExplorer}
-        className={({ isActive }) => `btn sm ${isActive ? 'primary' : 'secondary'}`}
+        className={({ isActive }) => `btn sm top-extra ${isActive ? 'primary' : 'secondary'}`}
         style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 750, padding: '6px 11px', borderRadius: '8px' }}
         title="Open API Documentation & Interactive Swagger Explorer"
       >
@@ -139,8 +139,8 @@ export const TopBar: React.FC<TopBarProps> = ({
       </button>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <div className="avatar">{user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}</div>
-        <div style={{ fontSize: '12px' }}>
+        <div className="avatar top-extra">{user?.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}</div>
+        <div className="top-extra" style={{ fontSize: '12px' }}>
           <div style={{ fontWeight: 700 }}>{user?.displayName}</div>
           <div style={{ color: 'var(--muted)', fontSize: '11px' }}>{user?.email}</div>
         </div>

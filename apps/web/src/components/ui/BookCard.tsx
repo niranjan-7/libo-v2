@@ -30,6 +30,8 @@ export const coverPalette = (tag: string): string => {
 export interface BookCardProps {
   book: BookItem;
   onExplore?: (book: BookItem) => void;
+  /** Shown beside the rating, e.g. a want-to-read button. */
+  action?: React.ReactNode;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -37,6 +39,7 @@ export interface BookCardProps {
 export const BookCard: React.FC<BookCardProps> = ({
   book,
   onExplore,
+  action,
   className = '',
   style,
 }) => {
@@ -57,8 +60,11 @@ export const BookCard: React.FC<BookCardProps> = ({
       <div className="book-info">
         <div className="book-meta-top">
           <StatusBadge status={book.status} />
-          <span className="rating" title={`${book.rating} out of 5 stars`}>
-            ★ {book.rating}
+          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span className="rating" title={`${book.rating} out of 5 stars`}>
+              ★ {book.rating}
+            </span>
+            {action}
           </span>
         </div>
 

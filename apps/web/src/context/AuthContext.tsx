@@ -12,6 +12,7 @@ import {
 } from '@library/contracts';
 import { api } from '../api/client';
 import { ApiError, RECONNECTED_EVENT } from '../api/network';
+import { clearSavedCards } from '../components/library-card/savedCards';
 import { setErrorContext } from '../lib/errorReporter';
 import { setDisplayTimeZone } from '../lib/dates';
 
@@ -64,20 +65,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshData = useCallback(async () => {
     try {
       const meResponse = await api.auth.getMe();
-      setUser(meResponse.user);
-      setConnectionError(null);
-
       const orgsList = await api.organizations.getAll();
-      setOrganizations(orgsList);
 
       let myLibsList: UserLibraryMembershipDto[] = [];
       try {
         myLibsList = await api.libraries.getMyLibraries();
-        setMyLibraries(myLibsList);
       } catch {
         myLibsList = [];
-        setMyLibraries([]);
       }
+      // All at once: signed in with no libraries yet looks like having no access to the open page.
+      setUser(meResponse.user);
+      setOrganizations(orgsList);
+      setMyLibraries(myLibsList);
+      setConnectionError(null);
 
       if (myLibsList.length > 0) {
         // If reader or staff has active libraries, ensure active selection
@@ -116,6 +116,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       setConnectionError(null);
       // User is not authenticated or session expired
+      clearSavedCards();
       setUser(null);
       setOrganizations([]);
       setMyLibraries([]);
@@ -181,6 +182,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSelectedLibId(null);
       // Nothing cached for this account may show to the next one.
       queryClient.clear();
+      clearSavedCards();
       setIsLoading(false);
     }
   };
