@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Libo: library software with a map of your shelves</title>
+    <meta
+      name="description"
+      content="Libo runs a library's catalogue, lending desk and members, and shows every reader the way to the exact rack and shelf."
+    />
+    <meta name="theme-color" content="#266144" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="https://libo-library.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Know where every book is" />
+    <meta property="og:description" content="Libo is software for running a library: catalogue, lending desk, members, and a map of your real shelves." />
+    <meta property="og:image" content="https://libo-library.vercel.app/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A green model of a library seen from above, with a yellow line leading from the door to one rack" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" as="image" type="image/avif" href="/film/wide/000.avif" media="(min-aspect-ratio: 1/1)" fetchpriority="high" />
+    <link rel="preload" as="image" type="image/avif" href="/film/tall/000.avif" media="(max-aspect-ratio: 999/1000)" fetchpriority="high" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#loan">Skip the opening film</a>
+
+    <header class="top">
+      <a class="mark" href="#top" aria-label="Libo, top of page">
+        <svg viewBox="0 0 22 24" aria-hidden="true">
+          <path class="mark-pale" d="M0 5h5v19H0zM17 3h5v21h-5z" />
+          <path class="mark-mid" d="M6 2h4v22H6z" />
+          <path class="mark-one" d="M11 0h5v24h-5z" />
+        </svg>
+        Libo
+      </a>
+      <nav aria-label="Page">
+        <a href="#loan">Lending</a>
+        <a href="#search">Search</a>
+        <a href="#index">Features</a>
+        <a href="https://github.com/niranjan-7/libo-v2">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="film" aria-label="From the floor plan to one book">
+        <div class="stage">
+          <picture class="poster">
+            <source media="(min-aspect-ratio: 1/1)" srcset="/film/wide/000.avif" />
+            <img src="/film/tall/000.avif" alt="A model library seen from straight above, like a floor plan: eight racks lettered A to H, a desk, two tables and a door." />
+          </picture>
+          <canvas aria-hidden="true"></canvas>
+
+          <div class="hero">
+            <h1>Know where every book is</h1>
+            <p>
+              Libo is software for running a library: the catalogue, the lending desk, the members, and a map of your
+              real shelves.
+            </p>
+            <div class="actions">
+              <button type="button" class="button" data-follow>Follow a book to its shelf</button>
+              <a class="link" href="https://github.com/niranjan-7/libo-v2">See the code on GitHub</a>
+            </div>
+          </div>
+
+          <div class="signs">
+            <figure class="sign" data-from="0.09" data-to="0.33">
+              <img src="/film/wide/054.avif" loading="lazy" width="1600" height="900" alt="A yellow line starts at the door and turns along the front aisle." />
+              <figcaption>
+                <strong>Someone asks for Sultana’s Dream</strong>
+                Libo finds the copy and draws the way there from the door.
+              </figcaption>
+            </figure>
+            <figure class="sign" data-from="0.39" data-to="0.64">
+              <img src="/film/wide/136.avif" loading="lazy" width="1600" height="900" alt="The line ends at rack H, where one yellow book stands among green ones." />
+              <figcaption>
+                <strong>You draw your floor once</strong>
+                Place the racks, walls, doors and desk as they really stand. After that, every copy has a rack and a shelf.
+              </figcaption>
+            </figure>
+            <figure class="sign" data-from="0.86" data-to="0.955">
+              <img src="/film/wide/249.avif" loading="lazy" width="1600" height="900" alt="The yellow book, Sultana’s Dream by Rokeya Sakhawat Hossain, pulled out from the shelf." />
+              <figcaption>
+                <strong>Rack H, shelf 3</strong>
+                One copy in, ready to borrow.
+              </figcaption>
+            </figure>
+          </div>
+          <div class="cover" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="loan" id="loan">
+        <div class="loan-intro">
+          <h2>Then it goes home with someone</h2>
+          <p>
+            The slip in the back of the book used to hold the whole story. Libo keeps it now, and tells each person
+            their part of it.
+          </p>
+          <p class="aside">
+            Loans of 21 days and holds of 72 hours are only the starting settings. Each branch sets its own.
+          </p>
+        </div>
+
+        <div class="slip">
+          <p class="slip-title">Sultana’s Dream <span>Rack H, shelf 3</span></p>
+          <ol>
+            <li>
+              <time datetime="2027-01-04">4 Jan 2027</time>
+              <div>
+                <h3>Borrowed at the kiosk</h3>
+                <p>The reader scans a library card, then the book. The desk is free for people who need help.</p>
+              </div>
+            </li>
+            <li>
+              <time datetime="2027-01-23">23 Jan 2027</time>
+              <div>
+                <h3>Reminded</h3>
+                <p>A note arrives two days before the book is due, in the app and by email.</p>
+              </div>
+            </li>
+            <li>
+              <time datetime="2027-01-24">24 Jan 2027</time>
+              <div>
+                <h3>Renewed from a phone</h3>
+                <p>One tap moves the due date. If another reader is waiting, Libo says so and keeps the date.</p>
+              </div>
+            </li>
+            <li>
+              <time datetime="2027-02-06">6 Feb 2027</time>
+              <div>
+                <h3>Returned and looked over</h3>
+                <p>Staff note the condition, with a photo if it helps. A copy that keeps coming back worse gets flagged.</p>
+              </div>
+            </li>
+            <li>
+              <time datetime="2027-02-06">6 Feb 2027</time>
+              <div>
+                <h3>Held for the next reader</h3>
+                <p>It goes to the pickup shelf, and the person at the front of the queue has 72 hours to collect it.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="find" id="search">
+        <div class="find-words">
+          <h2>Misspell it and still find it</h2>
+          <p>
+            Readers half remember titles. Try it on this sample shelf of 21 books, typing as badly as you like.
+          </p>
+          <form role="search">
+            <label for="q">Title, author or year</label>
+            <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" value="sherlok homes" />
+          </form>
+          <p class="tries">
+            Or try
+            <button type="button" data-try="agatha cristie">agatha cristie</button>,
+            <button type="button" data-try="tagor">tagor</button> or
+            <button type="button" data-try="1905">1905</button>
+          </p>
+          <p class="count" role="status"></p>
+          <ul class="results"></ul>
+        </div>
+        <div class="map" role="img" aria-label="Floor plan of the sample library"></div>
+      </section>
+
+      <section class="index" id="index">
+        <div class="index-head">
+          <h2>Index of everything it does</h2>
+          <fieldset>
+            <legend>Pick out what’s for</legend>
+            <label><input type="radio" name="who" value="all" checked /><span>Everyone</span></label>
+            <label><input type="radio" name="who" value="reader" /><span>Readers</span></label>
+            <label><input type="radio" name="who" value="desk" /><span>The desk</span></label>
+            <label><input type="radio" name="who" value="admin" /><span>Admins</span></label>
+          </fieldset>
+        </div>
+        <div class="entries">
+          <dl><dt data-who="admin">Audit log</dt><dd>who changed what, and when</dd></dl>
+          <dl><dt data-who="desk">Barcode labels</dt><dd>printed by the sheet, read by a scanner or a phone camera</dd></dl>
+          <dl><dt data-who="desk">Branch transfers</dt><dd>ask another branch for a copy, send it, shelve it</dd></dl>
+          <dl><dt data-who="admin">Branding</dt><dd>your name, colour and logo on cards, labels and receipts</dd></dl>
+          <dl><dt data-who="reader">Challenges</dt><dd>returned books count by themselves; finishing earns a badge</dd></dl>
+          <dl><dt data-who="desk">Condition log</dt><dd>notes and photos from each return</dd></dl>
+          <dl><dt data-who="admin">Custom roles</dt><dd>such as a volunteer who only takes returns</dd></dl>
+          <dl><dt data-who="desk">Desk summary</dt><dd>due today, overdue, and holds to collect</dd></dl>
+          <dl><dt data-who="reader">Events and clubs</dt><dd>sign-ups, waitlists, reminders, check-in at the door</dd></dl>
+          <dl><dt data-who="reader">Family accounts</dt><dd>children’s cards under a parent, with their own limits</dd></dl>
+          <dl><dt data-who="admin">Fine rules</dt><dd>daily rates, days of grace, a cap, and amnesty dates</dd></dl>
+          <dl><dt data-who="admin">Floor plans</dt><dd>drawn on a canvas, kept as a draft until you publish</dd></dl>
+          <dl><dt data-who="reader">Holds</dt><dd>your place in the queue and a likely wait</dd></dl>
+          <dl><dt data-who="desk">Import</dt><dd>books and members from a CSV file</dd></dl>
+          <dl><dt data-who="reader">Kiosk</dt><dd>self-checkout on any spare tablet</dd></dl>
+          <dl><dt data-who="reader">Library card</dt><dd>on the phone, even with no signal</dd></dl>
+          <dl><dt data-who="desk">Lost and found</dt><dd>umbrellas included</dd></dl>
+          <dl><dt data-who="admin">Membership plans</dt><dd>each with its own limits, loan length and fee</dd></dl>
+          <dl><dt data-who="reader">New arrivals</dt><dd>a shelf of what just came in</dd></dl>
+          <dl><dt data-who="desk">Notices</dt><dd>dated messages above every page</dd></dl>
+          <dl><dt data-who="admin">Opening hours</dt><dd>due dates move past the days you’re closed</dd></dl>
+          <dl><dt data-who="desk">Quick find</dt><dd>Ctrl+K to a member, a book or a copy</dd></dl>
+          <dl><dt data-who="reader">Reading history</dt><dd>a timeline and a yearly goal, private to the reader</dd></dl>
+          <dl><dt data-who="desk">Replacements</dt><dd>from damaged copy to new one on the same shelf</dd></dl>
+          <dl><dt data-who="admin">Reports</dt><dd>exported as CSV or emailed on a schedule</dd></dl>
+          <dl><dt data-who="reader">Reviews and lists</dt><dd>written by readers, kept tidy by staff</dd></dl>
+          <dl><dt data-who="reader">Saved searches</dt><dd>an alert when something new matches</dd></dl>
+          <dl><dt data-who="desk">Stocktake</dt><dd>scan the shelves and see what’s missing</dd></dl>
+          <dl><dt data-who="reader">Suggestions</dt><dd>ask for a book, vote for others, hear when it arrives</dd></dl>
+          <dl><dt data-who="admin">Two-step sign-in</dt><dd>with an authenticator app</dd></dl>
+          <dl><dt data-who="desk">Undo</dt><dd>for the wrong book scanned a moment ago</dd></dl>
+          <dl><dt data-who="reader">Want to read</dt><dd>a private list that says when a book is back</dd></dl>
+          <dl><dt data-who="desk">Weeding</dt><dd>finds the copies nobody borrows any more</dd></dl>
+        </div>
+      </section>
+
+      <section class="trust">
+        <div>
+          <h2>Your records stay yours</h2>
+          <p>
+            Every organisation gets a PostgreSQL database of its own, so one library’s readers are never in another’s
+            tables.
+          </p>
+          <p>
+            Staff see what their role allows. Readers can download everything held about them, or delete their account
+            once their loans and fines are settled.
+          </p>
+        </div>
+        <div>
+          <h2>What it doesn’t do yet</h2>
+          <ul>
+            <li>Take real payments. Wallet top-ups are simulated.</li>
+            <li>Send SMS. Reminders go by email, through your own mail server, and in the app.</li>
+            <li>Run more than three branches for one organisation.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="close">
+        <picture>
+          <source media="(min-aspect-ratio: 1/1)" srcset="/film/still-wide.webp" width="1600" height="900" />
+          <img src="/film/still-tall.webp" width="800" height="1640" loading="lazy" alt="The whole model library, with the yellow line leading from the door to rack H." />
+        </picture>
+        <div>
+          <h2>Put your shelves on the map</h2>
+          <p>Libo runs on your own server with Node and PostgreSQL. The code and the setup guide are public.</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/niranjan-7/libo-v2#readme">Set up Libo</a>
+            <a class="link" href="https://github.com/niranjan-7/libo-v2/tree/master/docs">Read the docs</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
