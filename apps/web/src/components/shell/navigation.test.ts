@@ -15,6 +15,7 @@ describe('library navigation', () => {
       'my-loans',
       'want-to-read',
       'reading',
+      'suggestions',
       'community',
       'card',
     ]);
@@ -79,6 +80,14 @@ describe('notificationTarget', () => {
       '/l/lib/catalog?sort=year&author=Le+Guin&genre=Poetry',
     );
     expect(target({})).toBe('/l/lib/catalog?saved=1');
+  });
+
+  it('opens an arrived suggestion as a book, and other suggestion and transfer news on their pages', () => {
+    const target = (type: string, payload = {}) => notificationTarget(note(type, { libraryId: 'lib', payload }));
+    expect(target('SUGGESTION_RECEIVED', { bookId: 'b1' })).toBe('/l/lib/catalog/b1');
+    expect(target('SUGGESTION_APPROVED')).toBe('/l/lib/suggestions');
+    expect(target('SUGGESTION_DECLINED')).toBe('/l/lib/suggestions?show=closed');
+    expect(target('TRANSFER_REQUESTED')).toBe('/l/lib/transfers');
   });
 
   it('uses the payload or current library, and has no target without one', () => {

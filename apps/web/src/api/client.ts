@@ -1,4 +1,19 @@
 import {
+  BranchAvailabilityDto,
+  CreateSuggestionRequest,
+  CreateSuggestionResponse,
+  DecideSuggestionRequest,
+  KioskCheckoutDto,
+  KioskDto,
+  KioskReaderDto,
+  KioskSessionDto,
+  PurchaseSuggestionDto,
+  ReceiveTransferRequest,
+  ReceiveTransferResponse,
+  RequestTransferRequest,
+  SendCopyRequest,
+  TransferDto,
+  TransfersResponse,
   CreateReportScheduleRequest,
   ReportKind,
   ReportScheduleDto,
@@ -392,6 +407,86 @@ export const api = {
   },
   quickFind: async (orgId: string, libraryId: string, q: string): Promise<QuickFindResponse> =>
     request<QuickFindResponse>(`/organizations/${orgId}/libraries/${libraryId}/quick-find?q=${encodeURIComponent(q)}`),
+  suggestions: {
+    list: async (orgId: string, libraryId: string, show: 'open' | 'closed'): Promise<PurchaseSuggestionDto[]> =>
+      request<PurchaseSuggestionDto[]>(`/organizations/${orgId}/libraries/${libraryId}/suggestions?show=${show}`),
+    create: async (orgId: string, libraryId: string, body: CreateSuggestionRequest): Promise<CreateSuggestionResponse> =>
+      request<CreateSuggestionResponse>(`/organizations/${orgId}/libraries/${libraryId}/suggestions`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    vote: async (orgId: string, libraryId: string, id: string): Promise<PurchaseSuggestionDto> =>
+      request<PurchaseSuggestionDto>(`/organizations/${orgId}/libraries/${libraryId}/suggestions/${id}/vote`, {
+        method: 'POST',
+      }),
+    unvote: async (orgId: string, libraryId: string, id: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/suggestions/${id}/vote`, {
+        method: 'DELETE',
+      }),
+    decide: async (orgId: string, libraryId: string, id: string, body: DecideSuggestionRequest): Promise<PurchaseSuggestionDto> =>
+      request<PurchaseSuggestionDto>(`/organizations/${orgId}/libraries/${libraryId}/suggestions/${id}/decide`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+  },
+  transfers: {
+    list: async (orgId: string, libraryId: string, show: 'open' | 'closed'): Promise<TransfersResponse> =>
+      request<TransfersResponse>(`/organizations/${orgId}/libraries/${libraryId}/transfers?show=${show}`),
+    availability: async (
+      orgId: string,
+      libraryId: string,
+      of: { bookId: string } | { editionId: string },
+    ): Promise<BranchAvailabilityDto[]> =>
+      request<BranchAvailabilityDto[]>(
+        `/organizations/${orgId}/libraries/${libraryId}/transfers/availability?${new URLSearchParams(of)}`,
+      ),
+    request: async (orgId: string, libraryId: string, body: RequestTransferRequest): Promise<TransferDto> =>
+      request<TransferDto>(`/organizations/${orgId}/libraries/${libraryId}/transfers`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    sendCopy: async (orgId: string, libraryId: string, body: SendCopyRequest): Promise<TransferDto> =>
+      request<TransferDto>(`/organizations/${orgId}/libraries/${libraryId}/transfers/send`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    send: async (orgId: string, libraryId: string, id: string, barcode: string): Promise<TransferDto> =>
+      request<TransferDto>(`/organizations/${orgId}/libraries/${libraryId}/transfers/${id}/send`, {
+        method: 'POST',
+        body: JSON.stringify({ barcode }),
+      }),
+    receive: async (orgId: string, libraryId: string, id: string, body: ReceiveTransferRequest): Promise<ReceiveTransferResponse> =>
+      request<ReceiveTransferResponse>(`/organizations/${orgId}/libraries/${libraryId}/transfers/${id}/receive`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    cancel: async (orgId: string, libraryId: string, id: string, reason: string): Promise<TransferDto> =>
+      request<TransferDto>(`/organizations/${orgId}/libraries/${libraryId}/transfers/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      }),
+  },
+  kiosk: {
+    list: async (orgId: string, libraryId: string): Promise<KioskDto[]> =>
+      request<KioskDto[]>(`/organizations/${orgId}/libraries/${libraryId}/kiosks`),
+    /** Swaps this device's session for a kiosk one: every other call answers 401 afterwards. */
+    start: async (orgId: string, libraryId: string, pin: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/kiosks`, {
+        method: 'POST',
+        body: JSON.stringify({ pin }),
+      }),
+    end: async (orgId: string, libraryId: string, id: string): Promise<void> =>
+      request<void>(`/organizations/${orgId}/libraries/${libraryId}/kiosks/${id}`, {
+        method: 'DELETE',
+      }),
+    // From here on, for a device in kiosk mode only
+    session: async (): Promise<KioskSessionDto> => request<KioskSessionDto>(`/kiosk`),
+    reader: async (cardNumber: string): Promise<KioskReaderDto> =>
+      request<KioskReaderDto>(`/kiosk/card`, { method: 'POST', body: JSON.stringify({ cardNumber }) }),
+    checkout: async (cardNumber: string, barcode: string): Promise<KioskCheckoutDto> =>
+      request<KioskCheckoutDto>(`/kiosk/checkout`, { method: 'POST', body: JSON.stringify({ cardNumber, barcode }) }),
+    exit: async (pin: string): Promise<void> => request<void>(`/kiosk/exit`, { method: 'POST', body: JSON.stringify({ pin }) }),
+  },
   copyCare: {
     getReplacements: async (orgId: string, libraryId: string, show: 'open' | 'closed'): Promise<ReplacementListResponse> =>
       request<ReplacementListResponse>(`/organizations/${orgId}/libraries/${libraryId}/replacements?show=${show}`),

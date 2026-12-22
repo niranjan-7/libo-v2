@@ -81,6 +81,11 @@ export function notificationTarget(n: NotificationDto, fallbackLibraryId?: strin
     return paths.librarySection(libraryId, 'my-loans');
   }
   if (n.eventType === 'WISHLIST_BOOK_AVAILABLE' && n.payload?.bookId) return paths.book(libraryId, n.payload.bookId);
+  if (n.eventType.startsWith('TRANSFER_')) return paths.librarySection(libraryId, 'transfers');
+  if (n.eventType.startsWith('SUGGESTION_')) {
+    if (n.payload?.bookId) return paths.book(libraryId, n.payload.bookId);
+    return `${paths.librarySection(libraryId, 'suggestions')}${n.eventType === 'SUGGESTION_DECLINED' ? '?show=closed' : ''}`;
+  }
   if (n.eventType === 'SAVED_SEARCH_MATCH') {
     if (n.payload?.bookId) return paths.book(libraryId, n.payload.bookId);
     return n.payload?.search ? paths.catalogSearch(libraryId, n.payload.search) : paths.savedSearches(libraryId);

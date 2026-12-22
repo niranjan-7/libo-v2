@@ -153,6 +153,7 @@ export class DeskUndoService {
       );
       const untouched =
         loan.status === LoanStatus.RETURNED &&
+        copy.library_id === libraryId && // it may have moved to another branch
         copy.status === after.nextStatus &&
         (hold?.reservation_id ?? null) === (before.nextReservationId ?? null) &&
         hold?.status !== 'READY_FOR_PICKUP';

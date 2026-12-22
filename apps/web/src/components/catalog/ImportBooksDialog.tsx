@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookLookupResult, CatalogImportResponse } from '@library/contracts';
+import { BookLookupResult, CatalogImportResponse, PurchaseSuggestionDto } from '@library/contracts';
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, ScanBarcode, Trash2, Upload } from 'lucide-react';
 import { api } from '../../api/client';
 import { Button } from '../ui/Button';
@@ -14,6 +14,7 @@ import {
   checkRow,
   parseIsbnList,
   rowsFromCsv,
+  rowFromSuggestion,
   rowsFromLookup,
   splitAuthors,
   templateCsv,
@@ -25,6 +26,8 @@ interface ImportBooksDialogProps {
   onClose: () => void;
   orgId: string;
   libraryId: string;
+  /** Starts with a book that was suggested and has now arrived */
+  suggestion?: PurchaseSuggestionDto;
 }
 
 type Mode = 'isbn' | 'file';
@@ -46,7 +49,7 @@ const td: React.CSSProperties = { padding: '6px 8px', verticalAlign: 'top' };
  * Adds many books at once, either from a list of ISBNs (details filled in from Open Library)
  * or from a spreadsheet saved as CSV. Everything is shown for checking before it is saved.
  */
-export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, onClose, orgId, libraryId }) => {
+export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, onClose, orgId, libraryId, suggestion }) => {
   const { showToast } = useToast();
   const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -94,6 +97,22 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
     }
   };
 
+  useEffect(() => {
+    if (!isOpen || !suggestion) return;
+    let current = true;
+    setRows([rowFromSuggestion(suggestion)]);
+    if (!suggestion.isbn) return;
+    setLooking(true);
+    api.catalog
+      .lookupIsbns(orgId, libraryId, [suggestion.isbn])
+      .then(([found]) => current && setRows([rowFromSuggestion(suggestion, found)]))
+      .catch(() => undefined) // the title and author are filled in already
+      .finally(() => current && setLooking(false));
+    return () => {
+      current = false;
+    };
+  }, [isOpen, suggestion, orgId, libraryId]);
+
   const readFile = async (file: File) => {
     setFileError(null);
     if (file.size > 2 * 1024 * 1024) {
@@ -136,6 +155,7 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['catalog', orgId, libraryId] }),
         queryClient.invalidateQueries({ queryKey: ['inventory', orgId, libraryId] }),
+        queryClient.invalidateQueries({ queryKey: ['suggestions', orgId, libraryId] }),
       ]);
       if (response.failed === 0) showToast(`Added ${response.copiesAdded} copies.`, 'success');
     } catch (err) {
@@ -147,7 +167,7 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
 
   const footer = result ? (
     <>
-      <Button variant="ghost" onClick={reset}>Import more</Button>
+      {!suggestion && <Button variant="ghost" onClick={reset}>Import more</Button>}
       <Button variant="primary" onClick={close}>Done</Button>
     </>
   ) : (
@@ -157,7 +177,7 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
         variant="primary"
         onClick={save}
         isLoading={saving}
-        disabled={rows.length === 0 || blocked > 0 || saving}
+        disabled={rows.length === 0 || blocked > 0 || saving || (!!suggestion && looking)}
       >
         {rows.length === 0
           ? 'Import'
@@ -171,8 +191,8 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
       isOpen={isOpen}
       onClose={close}
       size="xl"
-      title="Import books"
-      description="Add many books at once. New copies get the next free barcodes and start as available."
+      title={suggestion ? 'Add the book that arrived' : 'Import books'}
+      description={suggestion ? 'Check the details, copies and shelf. Everyone who asked for it is told.' : 'Add many books at once. New copies get the next free barcodes and start as available.'}
       icon={<Upload size={18} />}
       footer={footer}
     >
@@ -180,7 +200,7 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
         <ImportResult result={result} />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div role="tablist" aria-label="Import from" style={{ display: 'flex', gap: '8px' }}>
+          <div role="tablist" aria-label="Import from" style={{ display: suggestion ? 'none' : 'flex', gap: '8px' }}>
             <button
               role="tab"
               aria-selected={mode === 'isbn'}
@@ -214,7 +234,7 @@ export const ImportBooksDialog: React.FC<ImportBooksDialogProps> = ({ isOpen, on
             </FormField>
           </div>
 
-          {mode === 'isbn' ? (
+          {suggestion ? null : mode === 'isbn' ? (
             <FormField
               label="ISBNs"
               hint="Type, paste or scan ISBNs, one per line. Details and covers come from Open Library."

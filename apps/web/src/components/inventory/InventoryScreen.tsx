@@ -337,6 +337,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
               { value: CopyStatus.AVAILABLE, label: 'Available' },
               { value: CopyStatus.LOANED, label: 'Loaned' },
               { value: CopyStatus.ON_HOLD, label: 'On Hold' },
+              { value: CopyStatus.IN_TRANSIT, label: 'In transit' },
               { value: CopyStatus.LOST, label: 'Lost' },
               { value: CopyStatus.DAMAGED, label: 'Damaged' },
               { value: CopyStatus.WITHDRAWN, label: 'Withdrawn' },

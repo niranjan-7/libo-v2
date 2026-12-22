@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { FineDto, ReservationDto } from '@library/contracts';
@@ -10,6 +10,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  MonitorSmartphone,
   Play,
   Plus,
   Receipt,
@@ -31,8 +32,11 @@ import { CheckoutDialog, CheckoutPrefill } from './desk/CheckoutDialog';
 import { ReturnDialog } from './desk/ReturnDialog';
 import { AssessFineDialog, WaiveFineDialog } from './desk/FineDialogs';
 import { PolicyDialog } from './desk/PolicyDialog';
+import { lazyScreen } from '../../lib/lazyScreens';
 import { readerLabel } from './desk/readerLabel';
 import type { DeskLinkState } from '../shell/QuickFind';
+
+const KioskDialog = lazyScreen(() => import('../kiosk/KioskDialog'), 'KioskDialog');
 
 type DeskTab = 'loans' | 'reservations' | 'fines' | 'waivers' | 'audit';
 
@@ -53,6 +57,7 @@ export const CirculationDeskScreen: React.FC = () => {
   const location = useLocation();
   const linkedCard = (location.state as DeskLinkState | null)?.cardNumber;
   const [showPolicy, setShowPolicy] = useState(false);
+  const [showKiosk, setShowKiosk] = useState(false);
 
   const stats = useCirculationStats();
   const policy = useCirculationPolicy();
@@ -110,6 +115,11 @@ export const CirculationDeskScreen: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {showKiosk && (
+        <Suspense fallback={null}>
+          <KioskDialog onClose={() => setShowKiosk(false)} />
+        </Suspense>
+      )}
       {/* Header & desk actions */}
       <div className="page-head">
         <div>
@@ -143,6 +153,9 @@ export const CirculationDeskScreen: React.FC = () => {
             title="Send due-soon and overdue reminders that haven't gone out yet"
           >
             {reminderRun.isPending ? 'Sending...' : 'Send Due Reminders'}
+          </Button>
+          <Button variant="secondary" onClick={() => setShowKiosk(true)} iconLeft={<MonitorSmartphone size={14} />}>
+            Self-Checkout
           </Button>
           <Button variant="secondary" onClick={() => setReturnBarcode('')} iconLeft={<CheckCircle2 size={14} />}>
             Fast Return

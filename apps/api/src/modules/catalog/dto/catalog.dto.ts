@@ -75,7 +75,8 @@ export class CreateBookCopyDto {
   @IsOptional()
   condition: CopyCondition = CopyCondition.GOOD;
 
-  @IsEnum(CopyStatus)
+  // Only a transfer can put a copy in transit.
+  @IsIn(Object.values(CopyStatus).filter((s) => s !== CopyStatus.IN_TRANSIT))
   @IsOptional()
   status: CopyStatus = CopyStatus.AVAILABLE;
 
@@ -135,6 +136,10 @@ export class UpdateCopiesDto {
 }
 
 export class CatalogImportRowDto {
+  @IsOptional()
+  @IsUUID()
+  suggestionId?: string;
+
   @IsString()
   @IsOptional()
   @MaxLength(30)

@@ -81,6 +81,7 @@ export class LoansService {
     libraryId: string,
     staffUserId: string,
     dto: CheckoutDto,
+    { selfCheckout = false }: { selfCheckout?: boolean } = {},
   ): Promise<LoanDto> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
@@ -131,6 +132,7 @@ export class LoansService {
       if (copy.status === CopyStatus.LOANED) {
         throw new ConflictException(`Copy '${dto.barcode}' is already checked out on loan`);
       }
+      if (copy.status === CopyStatus.IN_TRANSIT) throw this.inTransit(copy.barcode);
       if ([CopyStatus.LOST, CopyStatus.DAMAGED, CopyStatus.WITHDRAWN].includes(copy.status)) {
         throw new BadRequestException(`Copy '${dto.barcode}' is currently ${copy.status} and cannot be checked out`);
       }
@@ -292,7 +294,12 @@ export class LoansService {
               reservation: reservationBefore,
               releasedCopy,
             },
-            newValue: { readerUserId: dto.readerUserId, barcode: copy.barcode, dueAt: dueAt.toISOString() },
+            newValue: {
+              readerUserId: dto.readerUserId,
+              barcode: copy.barcode,
+              dueAt: dueAt.toISOString(),
+              ...(selfCheckout ? { selfCheckout } : {}),
+            },
           },
           manager,
         );
@@ -322,6 +329,10 @@ export class LoansService {
         policySnapshot,
       };
     });
+  }
+
+  private inTransit(barcode: string) {
+    return new ConflictException(`${barcode} is on its way to another branch. Receive or cancel it under Branch Transfers.`);
   }
 
   /**
@@ -389,6 +400,8 @@ export class LoansService {
         throw new NotFoundException(`Physical copy with barcode '${dto.barcode}' not found in this library`);
       }
       const copy = copyRows[0];
+
+      if (copy.status === CopyStatus.IN_TRANSIT) throw this.inTransit(copy.barcode);
 
       // 2. Lock active loan FOR UPDATE
       const loanRows = await manager.query(

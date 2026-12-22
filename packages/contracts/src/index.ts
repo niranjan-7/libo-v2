@@ -48,6 +48,8 @@ export enum CopyStatus {
   LOST = 'LOST',
   DAMAGED = 'DAMAGED',
   WITHDRAWN = 'WITHDRAWN',
+  /** On its way to another branch */
+  IN_TRANSIT = 'IN_TRANSIT',
 }
 
 export enum CopyCondition {
@@ -316,6 +318,8 @@ export interface CatalogImportRow {
   coverUrl?: string;
   replacementCost?: number;
   copies: number;
+  /** The purchase suggestion this book was ordered for; importing it closes the suggestion. */
+  suggestionId?: string;
   /** Shelf code such as F1-RA-S2; the library's first shelf when left out. */
   shelfCode?: string;
 }
@@ -1286,7 +1290,7 @@ export interface CreateReplacementRequest {
 
 export interface CopyHistoryEntryDto {
   entryId: string;
-  kind: 'CONDITION' | 'REPAIRED' | 'DISMISSED' | 'REPLACEMENT_REQUESTED' | 'REPLACEMENT_CANCELLED' | 'REPLACED' | 'REPLACES';
+  kind: 'CONDITION' | 'REPAIRED' | 'DISMISSED' | 'REPLACEMENT_REQUESTED' | 'REPLACEMENT_CANCELLED' | 'REPLACED' | 'REPLACES' | 'TRANSFERRED';
   oldCondition: CopyCondition | null;
   newCondition: CopyCondition | null;
   note: string | null;
@@ -1501,4 +1505,147 @@ export interface CreateReportScheduleRequest {
   kind: ReportKind;
   frequency: ReportFrequency;
   recipientUserIds: string[];
+}
+
+// ==========================================
+// Purchase suggestions, branch transfers and the self-checkout kiosk
+// ==========================================
+
+/** OPEN: waiting for staff. ORDERED: approved. RECEIVED: a copy is in the library. */
+export type SuggestionStatus = 'OPEN' | 'ORDERED' | 'RECEIVED' | 'DECLINED';
+
+export interface PurchaseSuggestionDto {
+  suggestionId: string;
+  title: string;
+  author: string | null;
+  isbn: string | null;
+  /** Why the reader wants it. Only staff and the reader who wrote it see this. */
+  reason: string | null;
+  status: SuggestionStatus;
+  votes: number;
+  /** The caller is one of the voters. Suggesting a book counts as a vote. */
+  voted: boolean;
+  /** Staff only */
+  suggestedByName: string | null;
+  decisionNote: string | null;
+  bookId: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
+export interface CreateSuggestionRequest {
+  /** Needed unless the ISBN can be looked up */
+  title?: string;
+  author?: string;
+  isbn?: string;
+  reason?: string;
+}
+
+export interface CreateSuggestionResponse {
+  suggestion: PurchaseSuggestionDto;
+  /** Someone had suggested it already, so this added a vote instead. */
+  alreadySuggested: boolean;
+}
+
+export interface DecideSuggestionRequest {
+  decision: 'APPROVE' | 'DECLINE';
+  /** Required to decline; the readers who asked see it */
+  note?: string;
+}
+
+export type TransferStatus = 'REQUESTED' | 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
+
+export interface TransferDto {
+  transferId: string;
+  /** IN: coming to the library that asked for this list. */
+  direction: 'IN' | 'OUT';
+  status: TransferStatus;
+  /** The library at the other end */
+  branchId: string;
+  branchName: string;
+  bookId: string;
+  bookTitle: string;
+  editionLabel: string;
+  /** Set once a copy has been picked and sent */
+  barcode: string | null;
+  /** The hold it was asked for */
+  reservationId: string | null;
+  note: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransferBranchDto {
+  libraryId: string;
+  name: string;
+}
+
+export interface TransfersResponse {
+  items: TransferDto[];
+  /** The organization's other libraries */
+  branches: TransferBranchDto[];
+}
+
+/** Copies on the shelf at another branch that nobody has asked for yet. */
+export interface BranchAvailabilityDto {
+  libraryId: string;
+  libraryName: string;
+  editionId: string;
+  editionLabel: string;
+  available: number;
+}
+
+export interface RequestTransferRequest {
+  editionId: string;
+  fromLibraryId: string;
+  reservationId?: string;
+  note?: string;
+}
+
+export interface SendCopyRequest {
+  barcode: string;
+  toLibraryId: string;
+  note?: string;
+}
+
+export interface ReceiveTransferRequest {
+  shelfId: string;
+  /** A new barcode, when a copy here already has the old one */
+  barcode?: string;
+}
+
+export interface ReceiveTransferResponse {
+  transfer: TransferDto;
+  barcode: string;
+  shelfCode: string;
+  /** Set aside for the first reader waiting, instead of going on the shelf */
+  onHold: boolean;
+}
+
+export interface KioskDto {
+  kioskId: string;
+  startedByName: string | null;
+  startedAt: string;
+  lastUsedAt: string | null;
+}
+
+/** What a kiosk may know about the library it is locked to. */
+export interface KioskSessionDto {
+  libraryName: string;
+  timezone: string;
+}
+
+export interface KioskReaderDto {
+  firstName: string;
+  loansOut: number;
+  loanLimit: number;
+  /** Why this reader can't borrow here, or null if they can */
+  blocked: string | null;
+}
+
+export interface KioskCheckoutDto {
+  title: string;
+  barcode: string;
+  dueAt: string;
 }

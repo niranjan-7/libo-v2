@@ -1,4 +1,4 @@
-import { BookLookupResult, CatalogImportRow } from '@library/contracts';
+import { BookLookupResult, CatalogImportRow, PurchaseSuggestionDto } from '@library/contracts';
 import { parseCsv, toCsv } from '../../lib/csv';
 
 /** One row in the import preview: what will be sent, plus notes for the person checking it. */
@@ -90,6 +90,18 @@ export function rowsFromLookup(results: BookLookupResult[], copies: number): Dra
             : 'Not found on Open Library. Type the title and author.',
     }),
   );
+}
+
+/** One copy of a suggested book, with its details when the ISBN lookup found them. */
+export function rowFromSuggestion(s: PurchaseSuggestionDto, found?: BookLookupResult): DraftRow {
+  const [row] = rowsFromLookup([{ ...found, isbn: s.isbn ?? '', found: true, authors: found?.authors ?? [] }], 1);
+  return checkRow({
+    ...row,
+    isbn: s.isbn ?? undefined,
+    title: row.title || s.title,
+    authors: row.authors.length ? row.authors : s.author ? [s.author] : [],
+    suggestionId: s.suggestionId,
+  });
 }
 
 /** Reads a spreadsheet saved as CSV. Returns rows, or an error message for the whole file. */

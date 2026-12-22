@@ -15,6 +15,8 @@ import {
   MapPin,
   Settings,
   Users,
+  Lightbulb,
+  Truck,
 } from 'lucide-react';
 
 export type LibraryRole = 'OWNER' | 'ADMIN' | 'LIBRARIAN' | 'READER';
@@ -55,6 +57,8 @@ export type LibrarySection =
   | 'analytics'
   | 'settings'
   | 'community'
+  | 'suggestions'
+  | 'transfers'
   | 'card';
 
 export interface LibraryNavItem {
@@ -77,7 +81,9 @@ export const sectionRoles: Record<LibrarySection, LibraryRole[]> = {
   card: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   // In the reader menu only, but anyone can borrow (loan notifications link here for staff too).
   'my-loans': ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
+  suggestions: ['OWNER', 'ADMIN', 'LIBRARIAN', 'READER'],
   inventory: STAFF,
+  transfers: STAFF,
   'copy-care': STAFF,
   circulation: STAFF,
   members: STAFF,
@@ -94,6 +100,7 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
       { section: 'my-loans', label: 'My Loans & Holds', icon: Clock },
       { section: 'want-to-read', label: 'Want to Read', icon: Heart },
       { section: 'reading', label: 'My Reading', icon: History },
+      { section: 'suggestions', label: 'Suggest a Book', icon: Lightbulb },
       { section: 'community', label: 'Community & Lists', icon: FolderHeart },
       { section: 'card', label: 'My Library Card', icon: IdCard },
     ];
@@ -102,6 +109,8 @@ export function libraryNavFor(role: LibraryRole): LibraryNavItem[] {
     { section: 'catalog', label: 'Catalog Management', icon: BookOpen },
     { section: 'inventory', label: 'Copy Inventory', icon: Barcode },
     { section: 'copy-care', label: 'Copy Care', icon: Wrench },
+    { section: 'transfers', label: 'Branch Transfers', icon: Truck },
+    { section: 'suggestions', label: 'Book Suggestions', icon: Lightbulb },
     { section: 'map', label: 'Floor Plans & Spatial Racks', icon: MapPin },
     { section: 'circulation', label: 'Circulation Desk', icon: ArrowRightLeft },
   ];
@@ -142,6 +151,8 @@ const SECTION_TITLES: Record<LibrarySection, string> = {
   analytics: 'Branch Analytics',
   settings: 'Branch Settings',
   community: 'Community & Lists',
+  suggestions: 'Book Suggestions',
+  transfers: 'Branch Transfers',
   card: 'My Library Card',
 };
 

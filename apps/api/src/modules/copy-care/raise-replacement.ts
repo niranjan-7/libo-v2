@@ -29,6 +29,7 @@ export async function raiseReplacement(
   if (copy.status === CopyStatus.WITHDRAWN) {
     throw new ConflictException(`${copy.barcode} is withdrawn, so it doesn't need replacing.`);
   }
+  if (copy.status === CopyStatus.IN_TRANSIT) throw new ConflictException(`${copy.barcode} is on its way to another branch.`);
   if (await hasOpenReplacement(manager, copy.copy_id)) throw new ConflictException(`${copy.barcode} already has an open replacement request.`);
 
   const [row] = await manager.query(

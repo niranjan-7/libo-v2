@@ -23,6 +23,8 @@ const AnalyticsScreen = lazyScreen(() => import('../components/admin/AnalyticsSc
 const HomeScreen = lazyScreen(() => import('../components/home/HomeScreen'), 'HomeScreen');
 const WishlistScreen = lazyScreen(() => import('../components/reading/WishlistScreen'), 'WishlistScreen');
 const ReadingScreen = lazyScreen(() => import('../components/reading/ReadingScreen'), 'ReadingScreen');
+const SuggestionsScreen = lazyScreen(() => import('../components/suggestions/SuggestionsScreen'), 'SuggestionsScreen');
+const TransfersScreen = lazyScreen(() => import('../components/transfers/TransfersScreen'), 'TransfersScreen');
 const LibraryCardScreen = lazyScreen(() => import('../components/library-card/LibraryCardScreen'), 'LibraryCardScreen');
 
 /** The `:libraryId` of the current route. Only use under LibraryLayout. */
@@ -113,6 +115,9 @@ export const InventoryPage: React.FC = () => {
 };
 
 export const CopyCarePage: React.FC = () => <CopyCareScreen onSelectBook={useLibraryNav().openBook} />;
+
+export const SuggestionsPage: React.FC = () => <SuggestionsScreen />;
+export const TransfersPage: React.FC = () => <TransfersScreen />;
 
 export const MapPage: React.FC = () => {
   const { openBook } = useLibraryNav();
