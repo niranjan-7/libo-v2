@@ -36,6 +36,7 @@ export default defineConfig({
         CORS_ORIGIN: WEB_ORIGIN,
         // Tests trigger the sweeps themselves, and never call out to Open Library.
         SCHEDULED_JOBS_ENABLED: 'false',
+        SMTP_HOST: '', // never email from a test run
         BOOK_LOOKUP_ENABLED: 'false',
         DEMO_SEED_ENABLED: 'true',
       },
