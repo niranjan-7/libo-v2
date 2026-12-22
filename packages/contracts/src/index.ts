@@ -290,6 +290,8 @@ export interface BookCopyDto {
   format: string;
   isbn?: string;
   authorName?: string;
+  /** To be read in the library: it can't be borrowed or reserved */
+  referenceOnly?: boolean;
 }
 
 export interface BookEditionDto {
@@ -325,6 +327,10 @@ export interface BookWorkDto {
   audience?: Audience | null;
   /** For children, by either */
   forChildren?: boolean;
+  /** Copies here that can only be read in the library */
+  referenceCopies?: number;
+  /** Readers who gave this library a copy and agreed to be named */
+  donors?: string[];
 }
 
 export interface CatalogQueryParams {
@@ -389,6 +395,7 @@ export interface BookLookupResult {
   authors: string[];
   publisher?: string;
   publicationYear?: number;
+  pages?: number;
   synopsis?: string;
   coverUrl?: string;
   /** Present when this ISBN is already in the library's catalog. */
@@ -409,8 +416,11 @@ export interface CatalogImportRow {
   coverUrl?: string;
   replacementCost?: number;
   copies: number;
+  pages?: number;
   /** The purchase suggestion this book was ordered for; importing it closes the suggestion. */
   suggestionId?: string;
+  /** The accepted donation this book is; importing it thanks the donor. */
+  donationId?: string;
   /** Shelf code such as F1-RA-S2; the library's first shelf when left out. */
   shelfCode?: string;
 }
@@ -1317,6 +1327,8 @@ export interface UpdateCopiesRequest {
   condition?: CopyCondition;
   /** New home shelf */
   homeLocationId?: string;
+  /** Read in the library only, or lent again */
+  referenceOnly?: boolean;
   reason?: string;
 }
 
@@ -2269,4 +2281,232 @@ export interface MemberFamilyDto {
   managed: boolean;
   guardian: { userId: string; name: string; adultOn: string } | null;
   children: { userId: string; name: string }[];
+}
+
+// ==========================================
+// More lending and engagement
+// ==========================================
+
+export type ReferenceReason = 'SHORT' | 'QUICK' | 'WORN' | 'DEMAND';
+/** What each reason adds to a copy's score */
+export const REFERENCE_WEIGHTS: Record<ReferenceReason, number> = { SHORT: 40, DEMAND: 40, QUICK: 30, WORN: 30 };
+
+/** When a copy is suggested for reading in the library only */
+export interface ReferenceRules {
+  /** Fewer pages than this count as short; comics and magazines always do */
+  shortPages: number;
+  /** Usually back within this many days */
+  quickDays: number;
+  /** Came back worse, or got lost, this often */
+  wornTimes: number;
+  /** Readers waiting for the only copy */
+  queueLength: number;
+  minScore: number;
+}
+
+export interface ReferenceSuggestionDto {
+  copyId: string;
+  bookId: string;
+  barcode: string;
+  bookTitle: string;
+  shelfCode: string | null;
+  score: number;
+  reasons: ReferenceReason[];
+}
+
+export interface ReferenceSuggestionsDto {
+  rules: ReferenceRules;
+  items: ReferenceSuggestionDto[];
+}
+
+export interface ShelfPageDto {
+  shelfId: string;
+  code: string;
+  name: string;
+  floorName: string;
+  books: {
+    bookId: string;
+    title: string;
+    authorName: string | null;
+    coverUrl: string | null;
+    available: number;
+    onLoan: number;
+    /** Of the available ones, to be read here */
+    referenceOnly: number;
+    /** From readers' reviews; null without any */
+    rating: number | null;
+    reviewCount: number;
+  }[];
+}
+
+export type PeriodicalKind = 'MAGAZINE' | 'NEWSPAPER';
+export const PERIODICAL_FREQUENCIES = ['DAILY', 'WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'QUARTERLY'] as const;
+export type PeriodicalFrequency = (typeof PERIODICAL_FREQUENCIES)[number];
+
+export interface SavePeriodicalRequest {
+  title: string;
+  kind: PeriodicalKind;
+  publisher: string;
+  frequency: PeriodicalFrequency;
+  /** The next issue is expected on this day (YYYY-MM-DD) */
+  nextDueOn: string;
+  /** Issues are read here and not lent */
+  libraryOnly: boolean;
+  /** null keeps every issue */
+  archiveAfterMonths: number | null;
+  shelfId: string;
+}
+
+export interface PeriodicalDto extends SavePeriodicalRequest {
+  periodicalId: string;
+  bookId: string;
+  shelfCode: string;
+  /** The next issue should have been here by now */
+  late: boolean;
+  missing: { issueId: string; label: string; dueOn: string }[];
+  received: number;
+  lastReceivedAt: string | null;
+}
+
+export interface CheckInIssueRequest {
+  /** An issue that was marked missing; without it, the next expected one */
+  issueId?: string;
+  /** Shown to readers, such as "March 2027" or "No. 12" */
+  label: string;
+  copies: number;
+}
+
+export type BookNoteKind = 'QUOTE' | 'NOTE';
+export interface SaveBookNoteRequest {
+  kind: BookNoteKind;
+  body: string;
+  page: string;
+}
+export interface BookNoteDto extends SaveBookNoteRequest {
+  noteId: string;
+  bookId: string;
+  bookTitle: string;
+  authorName: string | null;
+  updatedAt: string;
+}
+
+export type DonationStatus = 'OFFERED' | 'ACCEPTED' | 'DECLINED' | 'RECEIVED';
+export interface OfferDonationRequest {
+  isbn?: string;
+  title?: string;
+  author?: string;
+  condition: CopyCondition;
+  message: string;
+  /** Their name may be shown on the book's page */
+  showName: boolean;
+}
+export interface DonationDto {
+  donationId: string;
+  isbn: string | null;
+  title: string;
+  author: string | null;
+  condition: CopyCondition;
+  message: string;
+  showName: boolean;
+  status: DonationStatus;
+  staffNote: string;
+  bookId: string | null;
+  createdAt: string;
+  /** For staff */
+  donorName?: string;
+  /** For staff: copies this library already has */
+  alreadyHere?: number;
+}
+
+export interface SaveShiftRequest {
+  title: string;
+  notes: string;
+  /** The library's own date and times */
+  date: string;
+  startTime: string;
+  endTime: string;
+  places: number;
+}
+export type ShiftSignupStatus = 'ASKED' | 'APPROVED' | 'DECLINED';
+export interface ShiftPersonDto {
+  userId: string;
+  name: string;
+  status: ShiftSignupStatus;
+  attended: boolean | null;
+}
+export interface ShiftDto {
+  shiftId: string;
+  title: string;
+  notes: string;
+  startsAt: string;
+  endsAt: string;
+  places: number;
+  approved: number;
+  cancelled: boolean;
+  mine: ShiftSignupStatus | null;
+  /** For staff only */
+  people?: ShiftPersonDto[];
+}
+export interface VolunteerHoursDto {
+  userId: string;
+  name: string;
+  shifts: number;
+  hours: number;
+  from: string;
+  to: string;
+}
+export interface ShiftsDto {
+  shifts: ShiftDto[];
+  /** The caller's own, once they have worked a shift */
+  myHours: VolunteerHoursDto | null;
+}
+
+export interface SeatRoom {
+  roomId: string;
+  name: string;
+  seats: number;
+}
+export interface SeatSettings {
+  enabled: boolean;
+  rooms: SeatRoom[];
+}
+export interface SeatsDto {
+  enabled: boolean;
+  /** False once the library has closed for the day */
+  open: boolean;
+  rooms: (SeatRoom & { taken: number })[];
+}
+
+export interface OverdueBroadcastDto {
+  /** Readers with an overdue book now */
+  recipients: number;
+  books: number;
+  sentToday: boolean;
+  recent: { sentAt: string; sentByName: string; recipients: number; message: string }[];
+}
+
+export interface BlindDateDto {
+  blindDateId: string;
+  number: number;
+  teaser: string;
+  genre: string;
+}
+/** For staff, who know which book it is */
+export interface StaffBlindDateDto extends BlindDateDto {
+  barcode: string;
+  bookTitle: string;
+  /** On the shelf now, so readers see it */
+  shown: boolean;
+}
+
+export interface YearReviewDto {
+  year: number;
+  /** Years there is one for, newest first */
+  years: number[];
+  books: number;
+  topGenres: { name: string; books: number }[];
+  topAuthors: { name: string; books: number }[];
+  longest: { bookId: string; title: string; pages: number } | null;
+  favourite: { bookId: string; title: string; rating: number } | null;
+  busiestMonth: { month: number; books: number } | null;
 }

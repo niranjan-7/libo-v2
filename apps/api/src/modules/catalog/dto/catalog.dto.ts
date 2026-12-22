@@ -161,6 +161,10 @@ export class UpdateCopiesDto {
   homeLocationId?: string;
 
   @IsOptional()
+  @IsBoolean()
+  referenceOnly?: boolean;
+
+  @IsOptional()
   @IsString()
   @MaxLength(500)
   reason?: string;
@@ -170,6 +174,16 @@ export class CatalogImportRowDto {
   @IsOptional()
   @IsUUID()
   suggestionId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  donationId?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20000)
+  pages?: number;
 
   @IsString()
   @IsOptional()

@@ -3,6 +3,7 @@ import { CopyStatus, ShelfOptionDto, UpdateCopiesResponse } from '@library/contr
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { AuditService } from '../audit/audit.service';
 import { recordCondition } from '../copy-care/copy-history';
+import { setReferenceOnly } from '../copy-care/reference-copies';
 import { releaseCopy } from '../circulation/release-copy';
 import { UpdateCopiesDto } from './dto/catalog.dto';
 
@@ -35,8 +36,8 @@ export class CopyBatchService {
     actorUserId: string,
     dto: UpdateCopiesDto,
   ): Promise<UpdateCopiesResponse> {
-    if ([dto.status, dto.condition, dto.homeLocationId].filter(Boolean).length !== 1) {
-      throw new BadRequestException('Choose one change to make: status, condition or shelf.');
+    if ([dto.status, dto.condition, dto.homeLocationId, dto.referenceOnly].filter((change) => change !== undefined).length !== 1) {
+      throw new BadRequestException('Choose one change to make: status, condition, shelf or whether it is lent.');
     }
     const copyIds = [...new Set(dto.copyIds)];
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
@@ -62,7 +63,9 @@ export class CopyBatchService {
         ? ['status', dto.status]
         : dto.condition
           ? ['condition', dto.condition]
-          : ['home_location_id', dto.homeLocationId!];
+          : dto.homeLocationId
+            ? ['home_location_id', dto.homeLocationId]
+            : ['reference_only', dto.referenceOnly!];
       // A copy on hold for someone is back in circulation already.
       const changing = copies.filter(
         (c: any) => c[column] !== value && !(value === CopyStatus.AVAILABLE && c.status === CopyStatus.ON_HOLD),
@@ -77,13 +80,22 @@ export class CopyBatchService {
         }
       }
 
+      if (dto.referenceOnly) {
+        const promised = changing.filter((c: any) => c.status === CopyStatus.ON_HOLD);
+        if (promised.length > 0) {
+          throw new ConflictException(`Nothing was changed. Set aside for a reader: ${listBarcodes(promised)}. Cancel the hold first.`);
+        }
+      }
+
       const moving = changing.filter((c: any) => c.status === CopyStatus.IN_TRANSIT);
       if (moving.length > 0) {
         throw new ConflictException(`Nothing was changed. On the way to another branch: ${listBarcodes(moving)}.`);
       }
 
       for (const copy of changing) {
-        if (dto.status === CopyStatus.AVAILABLE) {
+        if (dto.referenceOnly !== undefined) {
+          await setReferenceOnly(manager, copy, dto.referenceOnly);
+        } else if (dto.status === CopyStatus.AVAILABLE) {
           await releaseCopy(manager, { copyId: copy.copy_id, editionId: copy.edition_id, libraryId });
         } else if (dto.homeLocationId) {
           await manager.query(

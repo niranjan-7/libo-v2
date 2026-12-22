@@ -10,6 +10,8 @@ import { TenantConnectionService } from '../tenant-connection/tenant-connection.
 import { AuditService } from '../audit/audit.service';
 import { BookLookupService, normalizeIsbn } from './book-lookup.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { receiveDonation } from '../donations/receive-donation';
+import { addCopies, findOrCreate } from './catalog-rows';
 import { receiveSuggestions } from '../suggestions/receive-suggestions';
 import { CatalogImportDto, CatalogImportRowDto } from './dto/catalog.dto';
 
@@ -107,6 +109,9 @@ export class CatalogImportService {
             isbn: normalizeIsbn(row.isbn),
             suggestionId: row.suggestionId,
           });
+          if (row.donationId) {
+            await receiveDonation(em, this.notificationsService, organizationId, { libraryId, donationId: row.donationId, ...saved });
+          }
           return saved;
         });
         results.push({ ...base, ...outcome });
@@ -193,7 +198,7 @@ export class CatalogImportService {
         [isbnKey],
       );
       if (edition) {
-        const barcodes = await this.addCopies(em, libraryId, edition.edition_id, shelfId, row.copies);
+        const barcodes = await addCopies(em, libraryId, edition.edition_id, shelfId, row.copies);
         return { status: 'copies_added', bookId: edition.book_id, barcodes };
       }
     }
@@ -206,18 +211,18 @@ export class CatalogImportService {
 
     const authors = [...new Set(row.authors.map((a) => a.trim()).filter(Boolean))];
     for (const name of authors.length ? authors : ['Unknown Author']) {
-      const authorId = await this.findOrCreate(em, 'authors', 'author_id', name);
+      const authorId = await findOrCreate(em, 'authors', 'author_id', name);
       await em.query(`INSERT INTO "book_authors" ("book_id", "author_id") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [bookId, authorId]);
     }
     if (row.category?.trim()) {
-      const categoryId = await this.findOrCreate(em, 'categories', 'category_id', row.category.trim());
+      const categoryId = await findOrCreate(em, 'categories', 'category_id', row.category.trim());
       await em.query(`INSERT INTO "book_categories" ("book_id", "category_id") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [bookId, categoryId]);
     }
-    const publisherId = await this.findOrCreate(em, 'publishers', 'publisher_id', row.publisher?.trim() || 'Unknown Publisher');
+    const publisherId = await findOrCreate(em, 'publishers', 'publisher_id', row.publisher?.trim() || 'Unknown Publisher');
 
     const [edition] = await em.query(
-      `INSERT INTO "book_editions" ("book_id", "publisher_id", "isbn", "format", "language", "publication_date", "replacement_cost")
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING "edition_id"`,
+      `INSERT INTO "book_editions" ("book_id", "publisher_id", "isbn", "format", "language", "publication_date", "replacement_cost", "page_count")
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING "edition_id"`,
       [
         bookId,
         publisherId,
@@ -226,38 +231,11 @@ export class CatalogImportService {
         row.language?.trim() || 'English',
         row.publicationYear ? `${row.publicationYear}-01-01` : null,
         (row.replacementCost ?? 500).toFixed(2),
+        row.pages ?? null,
       ],
     );
-    const barcodes = await this.addCopies(em, libraryId, edition.edition_id, shelfId, row.copies);
+    const barcodes = await addCopies(em, libraryId, edition.edition_id, shelfId, row.copies);
     return { status: 'created', bookId, barcodes };
-  }
-
-  /** Name match ignoring case; creates the row when there is none. Names are unique for publishers and categories. */
-  private async findOrCreate(em: EntityManager, table: 'authors' | 'publishers' | 'categories', idCol: string, name: string) {
-    const [found] = await em.query(`SELECT "${idCol}" AS id FROM "${table}" WHERE LOWER("name") = LOWER($1) LIMIT 1`, [name]);
-    if (found) return found.id as string;
-    const conflict = table === 'authors' ? '' : `ON CONFLICT ("name") DO UPDATE SET "name" = EXCLUDED."name"`;
-    const [created] = await em.query(`INSERT INTO "${table}" ("name") VALUES ($1) ${conflict} RETURNING "${idCol}" AS id`, [name]);
-    return created.id as string;
-  }
-
-  /** Next CP-xxxxx barcodes for this library. The lock keeps two imports from taking the same numbers. */
-  private async addCopies(em: EntityManager, libraryId: string, editionId: string, shelfId: string, count: number) {
-    await em.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`copy-barcodes:${libraryId}`]);
-    const [{ max }] = await em.query(
-      `SELECT COALESCE(MAX(SUBSTRING("barcode" FROM 4)::int), 0) AS max
-       FROM "book_copies" WHERE "library_id" = $1 AND "barcode" ~ '^CP-[0-9]{1,9}$'`,
-      [libraryId],
-    );
-    const barcodes = Array.from({ length: count }, (_, i) => `CP-${String(Number(max) + i + 1).padStart(5, '0')}`);
-    for (const barcode of barcodes) {
-      await em.query(
-        `INSERT INTO "book_copies" ("library_id", "edition_id", "barcode", "status", "condition", "home_location_id", "current_location_id")
-         VALUES ($1, $2, $3, 'AVAILABLE', 'NEW', $4, $4)`,
-        [libraryId, editionId, barcode, shelfId],
-      );
-    }
-    return barcodes;
   }
 
   private async fillCovers(

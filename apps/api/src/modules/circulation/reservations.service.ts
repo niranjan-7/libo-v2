@@ -115,10 +115,19 @@ export class ReservationsService {
       const edition = editionRows[0];
       await requireAllowedBook(manager, audienceSql('b'), policy, edition.book_id);
 
+      const [{ here, lent }] = await manager.query(
+        `SELECT COUNT(*)::int AS "here", COUNT(*) FILTER (WHERE NOT "reference_only")::int AS "lent" FROM "book_copies"
+         WHERE "library_id" = $1 AND "edition_id" = $2 AND "status" NOT IN ('LOST', 'WITHDRAWN')`,
+        [libraryId, dto.editionId],
+      );
+      if (here > 0 && lent === 0) {
+        throw new BadRequestException(`"${edition.bookTitle}" can only be read in the library, so it can't be reserved.`);
+      }
+
       // 5. Check if an available copy is sitting on shelf right now
       const availCopyRows = await manager.query(
         `SELECT * FROM "book_copies"
-         WHERE "library_id" = $1 AND "edition_id" = $2 AND "status" = 'AVAILABLE'
+         WHERE "library_id" = $1 AND "edition_id" = $2 AND "status" = 'AVAILABLE' AND NOT "reference_only"
          ORDER BY "created_at" ASC
          LIMIT 1
          FOR UPDATE`,
@@ -724,7 +733,7 @@ export class ReservationsService {
       `SELECT c.edition_id, EXTRACT(EPOCH FROM NOW() - l.checked_out_at)::float / 86400 AS days_out
        FROM "book_copies" c
        LEFT JOIN "loans" l ON l.copy_id = c.copy_id AND l.status IN ('ACTIVE', 'OVERDUE')
-       WHERE c.library_id = $1 AND c.edition_id = ANY($2) AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN', 'IN_TRANSIT')`,
+       WHERE c.library_id = $1 AND c.edition_id = ANY($2) AND c.status NOT IN ('LOST', 'DAMAGED', 'WITHDRAWN', 'IN_TRANSIT') AND NOT c.reference_only`,
       [libraryId, editionIds],
     );
     const medians: { edition_id: string; days: number }[] = await manager.query(

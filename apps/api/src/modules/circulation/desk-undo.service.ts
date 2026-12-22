@@ -59,6 +59,10 @@ export class DeskUndoService {
       if (before.condition) {
         await manager.query(`UPDATE "book_copies" SET "condition" = $2 WHERE "copy_id" = $1`, [copy.copy_id, before.condition]);
       }
+      await manager.query(`UPDATE "blind_dates" SET "taken_at" = NULL WHERE "copy_id" = $1 AND "taken_at" >= $2`, [
+        copy.copy_id,
+        loan.checked_out_at,
+      ]);
       await manager.query(`DELETE FROM "loans" WHERE "loan_id" = $1`, [loanId]);
       if (before.reservation) {
         await manager.query(

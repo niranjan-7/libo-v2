@@ -5,12 +5,13 @@ import { AuditModule } from '../audit/audit.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { TenantConnectionModule } from '../tenant-connection/tenant-connection.module';
 import { CopyCareController } from './copy-care.controller';
+import { ReferenceController } from './reference.controller';
 import { ReplacementsService } from './replacements.service';
 import { StocktakesService } from './stocktakes.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([OrgMembershipEntity]), TenantConnectionModule, AuditModule, NotificationsModule],
-  controllers: [CopyCareController],
+  controllers: [CopyCareController, ReferenceController],
   providers: [ReplacementsService, StocktakesService],
 })
 export class CopyCareModule {}

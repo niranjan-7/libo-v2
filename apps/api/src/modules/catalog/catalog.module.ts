@@ -23,6 +23,6 @@ import { OrgRoleGuard } from '../../common/guards/org-role.guard';
   ],
   controllers: [CatalogController],
   providers: [CatalogService, CatalogImportService, BookLookupService, AlsoBorrowedService, CopyBatchService, BookAudienceService, CatalogDiscoveryService, OrgRoleGuard],
-  exports: [CatalogService],
+  exports: [CatalogService, BookLookupService],
 })
 export class CatalogModule {}

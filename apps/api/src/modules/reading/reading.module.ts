@@ -9,12 +9,13 @@ import { ReadingService } from './reading.service';
 import { SavedSearchesController } from './saved-searches.controller';
 import { SavedSearchesService } from './saved-searches.service';
 import { WishlistService } from './wishlist.service';
+import { YearReviewService } from './year-review.service';
 
 /** What a reader wants to read, has read and aims to read. */
 @Module({
   imports: [TypeOrmModule.forFeature([OrgMembershipEntity]), TenantConnectionModule, NotificationsModule],
   controllers: [WishlistController, ReadingController, SavedSearchesController],
-  providers: [WishlistService, ReadingService, SavedSearchesService, OrgRoleGuard],
-  exports: [WishlistService, ReadingService, SavedSearchesService],
+  providers: [WishlistService, ReadingService, SavedSearchesService, YearReviewService, OrgRoleGuard],
+  exports: [WishlistService, ReadingService, SavedSearchesService, YearReviewService],
 })
 export class ReadingModule {}

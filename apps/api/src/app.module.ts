@@ -32,6 +32,13 @@ import { EventsModule } from './modules/events/events.module';
 import { ChallengesModule } from './modules/challenges/challenges.module';
 import { ProfilesModule } from './modules/profiles/profiles.module';
 import { FamilyModule } from './modules/family/family.module';
+import { PeriodicalsModule } from './modules/periodicals/periodicals.module';
+import { BookNotesModule } from './modules/book-notes/book-notes.module';
+import { DonationsModule } from './modules/donations/donations.module';
+import { ShiftsModule } from './modules/shifts/shifts.module';
+import { SeatsModule } from './modules/seats/seats.module';
+import { OverdueBroadcastModule } from './modules/overdue-broadcast/overdue-broadcast.module';
+import { BlindDatesModule } from './modules/blind-dates/blind-dates.module';
 import { MembersModule } from './modules/members/members.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { BrandingModule } from './modules/branding/branding.module';
@@ -92,6 +99,13 @@ import { AppController } from './app.controller';
     ChallengesModule,
     ProfilesModule,
     FamilyModule,
+    PeriodicalsModule,
+    BookNotesModule,
+    DonationsModule,
+    ShiftsModule,
+    SeatsModule,
+    OverdueBroadcastModule,
+    BlindDatesModule,
     CopyCareModule,
     SuggestionsModule,
     TransfersModule,

@@ -13,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { ReadingYearDto, WishlistItemDto } from '@library/contracts';
+import { ReadingYearDto, WishlistItemDto, YearReviewDto } from '@library/contracts';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
@@ -21,6 +21,7 @@ import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { ReadingYearQueryDto, UpdateReadingGoalDto, UpdateReadingPreferencesDto } from './reading.dto';
 import { ReadingService } from './reading.service';
 import { WishlistService } from './wishlist.service';
+import { YearReviewService } from './year-review.service';
 
 /** The signed-in reader's want-to-read list. There is deliberately no way to see anyone else's. */
 @Controller('organizations/:orgId/libraries/:libraryId/wishlist')
@@ -64,7 +65,10 @@ export class WishlistController {
 @Controller('organizations/:orgId/libraries/:libraryId/reading')
 @UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
 export class ReadingController {
-  constructor(private readonly reading: ReadingService) {}
+  constructor(
+    private readonly reading: ReadingService,
+    private readonly yearReview: YearReviewService,
+  ) {}
 
   @Get()
   getYear(
@@ -74,6 +78,16 @@ export class ReadingController {
     @Query() query: ReadingYearQueryDto,
   ): Promise<ReadingYearDto> {
     return this.reading.getYear(orgId, libraryId, user.userId, query.year);
+  }
+
+  @Get('review')
+  review(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: ReadingYearQueryDto,
+  ): Promise<YearReviewDto> {
+    return this.yearReview.get(orgId, libraryId, user.userId, query.year);
   }
 
   @Get('history.csv')

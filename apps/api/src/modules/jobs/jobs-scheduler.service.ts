@@ -30,6 +30,8 @@ export interface SweepSummary {
  * - Notices: hourly; each is put in members' notifications once, on its first day.
  * - Membership plans: hourly; one warning a week before a plan ends.
  * - Event reminders: hourly; one a day before each event, between 9:00 and 21:00 library time.
+ * - Year in review: hourly in December; once per reader, between 9:00 and 21:00 library time.
+ * - Old magazines and newspapers: daily.
  * - Loan privacy: daily; old, settled loans lose their borrower.
  * - Notification delivery retries: every 5 minutes.
  */
@@ -83,6 +85,16 @@ export class JobsSchedulerService {
     if (this.enabled) await this.sweepAllLibraries('PLAN_ENDING_SWEEP');
   }
 
+  @Cron('10 22 * * *', { name: 'periodical-archive-sweep' })
+  async scheduledPeriodicalArchive(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('PERIODICAL_ARCHIVE_SWEEP');
+  }
+
+  @Cron('55 * * 12 *', { name: 'year-review-sweep' })
+  async scheduledYearReviews(): Promise<void> {
+    if (this.enabled) await this.sweepAllLibraries('YEAR_REVIEW_SWEEP');
+  }
+
   @Cron('50 * * * *', { name: 'event-reminder-sweep' })
   async scheduledEventReminders(): Promise<void> {
     if (this.enabled) await this.sweepAllLibraries('EVENT_REMINDER_SWEEP');
@@ -130,6 +142,8 @@ export class JobsSchedulerService {
           if (jobName === 'WISHLIST_ALERT_SWEEP') return this.jobs.runWishlistAlertSweep(orgId, libraryId);
           if (jobName === 'PLAN_ENDING_SWEEP') return this.jobs.runPlanEndingSweep(orgId, libraryId);
           if (jobName === 'EVENT_REMINDER_SWEEP') return this.jobs.runEventReminderSweep(orgId, libraryId);
+          if (jobName === 'PERIODICAL_ARCHIVE_SWEEP') return this.jobs.runPeriodicalArchiveSweep(orgId, libraryId);
+          if (jobName === 'YEAR_REVIEW_SWEEP') return this.jobs.runYearReviewSweep(orgId, libraryId);
           if (jobName === 'NOTICE_SWEEP') return this.jobs.runNoticeSweep(orgId, libraryId);
           if (jobName === 'LOAN_PRIVACY_SWEEP') return this.jobs.runLoanPrivacySweep(orgId, libraryId);
           if (jobName === 'SAVED_SEARCH_SWEEP') return this.jobs.runSavedSearchSweep(orgId, libraryId);
