@@ -8,7 +8,7 @@ export interface BookItem {
   id?: string | number;
   title: string;
   author: string;
-  year: number | string;
+  year?: number | string;
   tag: string;
   status: string;
   copies: number;
@@ -70,7 +70,8 @@ export const BookCard: React.FC<BookCardProps> = ({
 
         <h3>{book.title}</h3>
         <p className="book-byline">
-          by {book.author} &bull; {book.year}
+          by {book.author}
+          {book.year && <> &bull; {book.year}</>}
         </p>
 
         <div className="book-card-foot">

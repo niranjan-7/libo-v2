@@ -103,3 +103,13 @@ This document provides transparent disclosure of current system boundaries, appr
 - **Limitation:** A parent's consent is a declaration. Nobody checks who the parent is or whether the date of birth is right. India's Digital Personal Data Protection Act asks for consent that can be verified, so a library should decide how it does that, for example by adding children only at the desk.
 - **Limitation:** A child has one parent account. A second parent can't see the card.
 - **Limitation:** A parent can add up to eight children without staff approving it. Each addition is in the audit log.
+
+---
+
+## 12. Search and Discovery
+
+- **Behavior:** Every word typed has to match, as the start of a word or as another form of an English word ("story" finds "stories"). Accents don't matter. The middle of a word no longer matches: "ight" doesn't find "Midnight". Saved-search alerts match the same way.
+- **Behavior:** The database keeps the words of each book up to date by itself (table `book_search`). It uses the PostgreSQL extensions `pg_trgm` and `unaccent`, which come with PostgreSQL. A hosted database may ask you to allow them before `migration:tenant:run`.
+- **Limitation:** Word forms are known for English only. In other languages, type the start of the word.
+- **Limitation:** Very short typos, such as "wier" for "Weir", are too different for "Did you mean".
+- **Behavior:** A reader who has a copy sent from another branch gets a hold at their own branch, and the other branch is asked for its copy. Its staff decide whether to send it. Collecting at the other branch needs a membership there.

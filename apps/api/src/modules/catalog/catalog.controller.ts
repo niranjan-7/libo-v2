@@ -15,6 +15,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   BookWorkDto,
+  CatalogFacetsDto,
+  CatalogSuggestionDto,
   BookCopyDto,
   CatalogSearchResponse,
   FloorPlanResponse,
@@ -32,6 +34,7 @@ import { CatalogService } from './catalog.service';
 import { CatalogImportService } from './catalog-import.service';
 import { AlsoBorrowedService } from './also-borrowed.service';
 import { BookAudienceService } from './book-audience.service';
+import { CatalogDiscoveryService } from './catalog-discovery.service';
 import { CopyBatchService } from './copy-batch.service';
 import { isDemoSeedEnabled } from '../../config/env.validation';
 import {
@@ -39,6 +42,7 @@ import {
   BookLookupDto,
   CatalogImportDto,
   CatalogQueryDto,
+  CatalogSuggestDto,
   CreateBookCopyDto,
   InventoryQueryDto,
   UpdateCopiesDto,
@@ -59,6 +63,7 @@ export class CatalogController {
     private readonly alsoBorrowedService: AlsoBorrowedService,
     private readonly copyBatchService: CopyBatchService,
     private readonly bookAudienceService: BookAudienceService,
+    private readonly discoveryService: CatalogDiscoveryService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -110,6 +115,21 @@ export class CatalogController {
     @Query() query: CatalogQueryDto,
   ): Promise<CatalogSearchResponse> {
     return this.catalogService.searchCatalog(orgId, libraryId, query);
+  }
+
+  /** Declared, with suggestions, before catalog/:bookId so neither is read as a book id. */
+  @Get('catalog/facets')
+  async getFacets(@Param('orgId') orgId: string): Promise<CatalogFacetsDto> {
+    return this.discoveryService.facets(orgId);
+  }
+
+  @Get('catalog/suggestions')
+  async suggest(
+    @Param('orgId') orgId: string,
+    @Param('libraryId') libraryId: string,
+    @Query() { q }: CatalogSuggestDto,
+  ): Promise<CatalogSuggestionDto[]> {
+    return this.discoveryService.suggest(orgId, libraryId, q);
   }
 
   /**

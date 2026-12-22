@@ -20,6 +20,11 @@ import {
 import { audienceSql } from './book-audience';
 import { CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/catalog.dto';
 
+/** How alike (0 to 1) a title or name must be to suggest it for a typo. Lower brings up unrelated books. */
+const CLOSE_ENOUGH = 0.45;
+/** The year of a book's first edition here; "b" is the book. */
+const FIRST_PUBLISHED = `(SELECT EXTRACT(YEAR FROM MIN(ye.publication_date))::int FROM "book_editions" ye WHERE ye.book_id = b.book_id)`;
+
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
@@ -38,111 +43,78 @@ export class CatalogService {
   ): Promise<CatalogSearchResponse> {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
-    const { search, category, author, status, sort = 'relevance', addedWithinDays, limit = 20, offset = 0 } = query;
+    const { search, category, author, status, sort = 'relevance', addedWithinDays, language, format, yearFrom, yearTo } = query;
+    const { limit = 20, offset = 0 } = query;
+    const typed = search?.trim() ?? '';
 
-    // 1. Build Query
-    const filterClauses: string[] = [`b.status = 'ACTIVE'`];
-    const filterParams: any[] = [];
-    let pIdx = 1;
+    const params: unknown[] = [libraryId];
+    const param = (value: unknown) => `$${params.push(value)}`;
+    const where: string[] = [`b.status = 'ACTIVE'`];
+    let orderBy = 'b.created_at DESC, b.book_id';
 
-    if (search && search.trim()) {
-      filterParams.push(`%${search.trim().toLowerCase()}%`);
-      filterClauses.push(`(
-        LOWER(b.title) LIKE $${pIdx} OR
-        LOWER(COALESCE(a.name, '')) LIKE $${pIdx} OR
-        LOWER(COALESCE(e.isbn, '')) LIKE $${pIdx}
-      )`);
-      pIdx++;
+    if (typed) {
+      const text = param(typed);
+      // As subqueries, both are worked out once and not for every book.
+      const words = `(SELECT catalog_query(${text}))`;
+      const key = `(SELECT LOWER(unaccent(${text})))`;
+      where.push(`s.document @@ ${words}`);
+      // The very title comes first, then titles that start with what was typed, then by where the words
+      // were found; of equal ones, those this library has.
+      if (sort === 'relevance') {
+        orderBy = `s.title_key = ${key} DESC, starts_with(s.title_key, ${key}) DESC,
+          ts_rank('{0.05, 0.2, 0.6, 1}', s.document, ${words}) DESC,
+          EXISTS (SELECT 1 FROM "book_copies" hc JOIN "book_editions" he ON he.edition_id = hc.edition_id WHERE he.book_id = b.book_id AND hc.library_id = $1) DESC,
+          b.title, b.book_id`;
+      }
     }
+    if (sort === 'title') orderBy = 'b.title, b.book_id';
 
     if (category && category !== 'all') {
-      filterParams.push(category.toLowerCase());
-      filterClauses.push(`LOWER(COALESCE(cat.name, '')) = $${pIdx}`);
-      pIdx++;
+      where.push(`EXISTS (
+        SELECT 1 FROM "book_categories" xbc JOIN "categories" xc ON xc.category_id = xbc.category_id
+        WHERE xbc.book_id = b.book_id AND LOWER(xc.name) = LOWER(${param(category)}))`);
     }
-
     if (author?.trim()) {
-      filterParams.push(author.trim().toLowerCase());
-      filterClauses.push(`EXISTS (
+      where.push(`EXISTS (
         SELECT 1 FROM "book_authors" xba JOIN "authors" xa ON xa.author_id = xba.author_id
-        WHERE xba.book_id = b.book_id AND POSITION($${pIdx} IN LOWER(xa.name)) > 0
-      )`);
-      pIdx++;
+        WHERE xba.book_id = b.book_id AND POSITION(LOWER(${param(author.trim())}) IN LOWER(xa.name)) > 0)`);
     }
-
     if (addedWithinDays) {
-      filterParams.push(libraryId, addedWithinDays);
-      filterClauses.push(`b.book_id IN (
-        SELECT ed.book_id FROM "book_copies" c
-        JOIN "book_editions" ed ON ed.edition_id = c.edition_id
-        WHERE c.library_id = $${pIdx}
-        GROUP BY ed.book_id
-        HAVING MIN(c.created_at) >= NOW() - make_interval(days => $${pIdx + 1})
-      )`);
-      pIdx += 2;
+      where.push(`b.book_id IN (
+        SELECT ed.book_id FROM "book_copies" c JOIN "book_editions" ed ON ed.edition_id = c.edition_id
+        WHERE c.library_id = $1 GROUP BY ed.book_id
+        HAVING MIN(c.created_at) >= NOW() - make_interval(days => ${param(addedWithinDays)}))`);
+    }
+    // All of these about the same edition: "available now" in French means a French copy.
+    const edition: string[] = [];
+    if (language) edition.push(`xe.language = ${param(language)}`);
+    if (format) edition.push(`xe.format = ${param(format)}`);
+    if (yearFrom) edition.push(`xe.publication_date >= make_date(${param(yearFrom)}, 1, 1)`);
+    if (yearTo) edition.push(`xe.publication_date < make_date(${param(yearTo + 1)}, 1, 1)`);
+    if (status === 'available') {
+      edition.push(`EXISTS (SELECT 1 FROM "book_copies" xc WHERE xc.edition_id = xe.edition_id AND xc.library_id = $1 AND xc.status = 'AVAILABLE')`);
+    }
+    if (edition.length > 0) {
+      where.push(`EXISTS (SELECT 1 FROM "book_editions" xe WHERE xe.book_id = b.book_id AND ${edition.join(' AND ')})`);
     }
 
-    let orderBy = 'b.created_at DESC';
-    if (sort === 'title') orderBy = 'b.title ASC';
-    else if (sort === 'year') orderBy = 'b.created_at DESC';
-
-    const baseSql = `
-      FROM "books" b
-      LEFT JOIN "book_authors" ba ON ba.book_id = b.book_id
-      LEFT JOIN "authors" a ON a.author_id = ba.author_id
-      LEFT JOIN "book_categories" bc ON bc.book_id = b.book_id
-      LEFT JOIN "categories" cat ON cat.category_id = bc.category_id
-      LEFT JOIN "book_editions" e ON e.book_id = b.book_id
-      WHERE ${filterClauses.join(' AND ')}
-    `;
-
-    // 2. Count distinct books
-    const countSql = `SELECT COUNT(DISTINCT b.book_id) as total ${baseSql}`;
-    const countRes = await tenantDs.query(countSql, filterParams);
-    const total = parseInt(countRes[0]?.total || '0', 10);
-
-    // 3. Fetch books with aggregated authors, categories, and copy counts for THIS library
-    const libParamIdx = pIdx;
-    const limitParamIdx = pIdx + 1;
-    const offsetParamIdx = pIdx + 2;
-
-    const selectSql = `
-      SELECT
-        b.book_id,
-        b.title,
-        b.subtitle,
-        b.synopsis,
-        b.cover_url,
-        b.status,
-        b.created_at,
-        COALESCE(
-          json_agg(DISTINCT jsonb_build_object('authorId', a.author_id, 'name', a.name))
-          FILTER (WHERE a.author_id IS NOT NULL), '[]'
-        ) as authors,
-        COALESCE(
-          json_agg(DISTINCT jsonb_build_object('categoryId', cat.category_id, 'name', cat.name))
-          FILTER (WHERE cat.category_id IS NOT NULL), '[]'
-        ) as categories,
-        (
-          SELECT COUNT(*)
-          FROM "book_copies" c
-          JOIN "book_editions" ed ON ed.edition_id = c.edition_id
-          WHERE ed.book_id = b.book_id AND c.library_id = $${libParamIdx}
-        ) as total_copies,
-        (
-          SELECT COUNT(*)
-          FROM "book_copies" c
-          JOIN "book_editions" ed ON ed.edition_id = c.edition_id
-          WHERE ed.book_id = b.book_id AND c.library_id = $${libParamIdx} AND c.status = 'AVAILABLE'
-        ) as available_copies
-      ${baseSql}
-      GROUP BY b.book_id
-      ORDER BY ${orderBy}
-      LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx}
-    `;
-
-    const selectParams = [...filterParams, libraryId, limit, offset];
-    const rows = await tenantDs.query(selectSql, selectParams);
+    const from = `FROM "books" b JOIN "book_search" s ON s.book_id = b.book_id WHERE ${where.join(' AND ')}`;
+    const copies = (condition: string) => `(
+      SELECT COUNT(*)::int FROM "book_copies" c JOIN "book_editions" ed ON ed.edition_id = c.edition_id
+      WHERE ed.book_id = b.book_id AND c.library_id = $1 ${condition})`;
+    // $1 is always used, so the database knows its type even when no filter mentions the library.
+    const [{ total }] = await tenantDs.query(`SELECT COUNT(*)::int AS total ${from} AND $1::uuid IS NOT NULL`, params);
+    const filterCount = params.length;
+    const rows = total === 0 ? [] : await tenantDs.query(
+      `SELECT b.*,
+        COALESCE((SELECT json_agg(json_build_object('authorId', a.author_id, 'name', a.name) ORDER BY a.name)
+          FROM "book_authors" ba JOIN "authors" a ON a.author_id = ba.author_id WHERE ba.book_id = b.book_id), '[]') AS authors,
+        COALESCE((SELECT json_agg(json_build_object('categoryId', cat.category_id, 'name', cat.name) ORDER BY cat.name)
+          FROM "book_categories" bc JOIN "categories" cat ON cat.category_id = bc.category_id WHERE bc.book_id = b.book_id), '[]') AS categories,
+        ${FIRST_PUBLISHED} AS publication_year, ${copies('')} AS total_copies, ${copies(`AND c.status = 'AVAILABLE'`)} AS available_copies
+       ${from} ORDER BY ${orderBy} LIMIT $${filterCount + 1} OFFSET $${filterCount + 2}`,
+      [...params, limit, offset],
+    );
 
     const items: BookWorkDto[] = rows.map((r: any) => ({
       bookId: r.book_id,
@@ -151,26 +123,40 @@ export class CatalogService {
       synopsis: r.synopsis || undefined,
       coverUrl: r.cover_url || undefined,
       status: r.status,
-      authors: typeof r.authors === 'string' ? JSON.parse(r.authors) : r.authors,
-      categories: typeof r.categories === 'string' ? JSON.parse(r.categories) : r.categories,
-      totalCopies: parseInt(r.total_copies || '0', 10),
-      availableCopies: parseInt(r.available_copies || '0', 10),
+      authors: r.authors,
+      categories: r.categories,
+      totalCopies: r.total_copies,
+      availableCopies: r.available_copies,
       averageRating: 4.5, // Seed/default rating
       reviewCount: 12,
+      publicationYear: r.publication_year ?? undefined,
       createdAt: new Date(r.created_at).toISOString(),
     }));
-
-    // Filter by available status if requested
-    const filteredItems = status === 'available'
-      ? items.filter((item) => item.availableCopies > 0)
-      : items;
+    const didYouMean = typed && total === 0 ? await this.closest(tenantDs, typed) : undefined;
 
     return {
-      items: filteredItems,
+      items,
       total,
       limit,
       offset,
+      ...(didYouMean && { didYouMean }),
     };
+  }
+
+  /** The title or author that looks most like a search nothing was found for. */
+  private async closest(db: DataSource, typed: string): Promise<string | undefined> {
+    const [best] = await db.query(
+      `SELECT "text" FROM (
+         SELECT b.title AS "text", s.title_key AS "key" FROM "book_search" s JOIN "books" b USING ("book_id") WHERE b.status = 'ACTIVE'
+         UNION ALL
+         SELECT a.name, LOWER(unaccent(a.name)) FROM "authors" a
+         WHERE EXISTS (SELECT 1 FROM "book_authors" ba JOIN "books" b USING ("book_id") WHERE ba.author_id = a.author_id AND b.status = 'ACTIVE')
+       ) x, LOWER(unaccent($1)) AS "q"
+       WHERE word_similarity("q", "key") >= ${CLOSE_ENOUGH} AND LOWER("text") <> LOWER($1)
+       ORDER BY word_similarity("q", "key") DESC, similarity("q", "key") DESC, "text" LIMIT 1`,
+      [typed],
+    );
+    return best?.text;
   }
 
   /**
@@ -185,7 +171,7 @@ export class CatalogService {
 
     // 1. Fetch Book
     const bookRows = await tenantDs.query(
-      `SELECT b.*, COALESCE(${audienceSql('b')} = 'CHILDREN', FALSE) AS "for_children" FROM "books" b WHERE book_id = $1`,
+      `SELECT b.*, COALESCE(${audienceSql('b')} = 'CHILDREN', FALSE) AS "for_children", ${FIRST_PUBLISHED} AS "publication_year" FROM "books" b WHERE book_id = $1`,
       [bookId],
     );
     if (bookRows.length === 0) {
@@ -324,6 +310,7 @@ export class CatalogService {
       averageRating: 4.5,
       reviewCount: 14,
       createdAt: new Date(book.created_at).toISOString(),
+      publicationYear: book.publication_year ?? undefined,
       audience: book.audience,
       forChildren: book.for_children,
     };

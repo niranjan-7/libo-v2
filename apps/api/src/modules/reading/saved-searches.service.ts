@@ -100,8 +100,8 @@ export class SavedSearchesService {
 
   /**
    * Once per library day, tells each reader about books whose first copy reached
-   * this library since their searches were last checked. Matches the way the catalog
-   * search does (part of a title, author or ISBN, ignoring case).
+   * this library since their searches were last checked. Keywords match the way
+   * the catalog search does.
    */
   async sendNewBookAlerts(
     organizationId: string,
@@ -146,14 +146,8 @@ export class SavedSearchesService {
            AND (s.author IS NULL OR EXISTS (
              SELECT 1 FROM "book_authors" ba JOIN "authors" a ON a.author_id = ba.author_id
              WHERE ba.book_id = b.book_id AND POSITION(LOWER(s.author) IN LOWER(a.name)) > 0))
-           AND (s.keywords IS NULL
-             OR POSITION(LOWER(s.keywords) IN LOWER(b.title)) > 0
-             OR EXISTS (
-               SELECT 1 FROM "book_authors" ba JOIN "authors" a ON a.author_id = ba.author_id
-               WHERE ba.book_id = b.book_id AND POSITION(LOWER(s.keywords) IN LOWER(a.name)) > 0)
-             OR EXISTS (
-               SELECT 1 FROM "book_editions" e
-               WHERE e.book_id = b.book_id AND POSITION(LOWER(s.keywords) IN LOWER(e.isbn)) > 0))
+           AND (s.keywords IS NULL OR EXISTS (
+             SELECT 1 FROM "book_search" bs WHERE bs.book_id = b.book_id AND bs.document @@ catalog_query(s.keywords)))
            AND NOT EXISTS (
              SELECT 1 FROM "library_memberships" m
              WHERE m.library_id = s.library_id AND m.user_id = s.user_id AND m.status <> 'ACTIVE')

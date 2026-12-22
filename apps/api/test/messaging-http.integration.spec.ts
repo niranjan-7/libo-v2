@@ -109,7 +109,7 @@ describe('Messaging over HTTP', () => {
       const old = await addBook('Already Here', 'Ursula K. Le Guin', 'Science Fiction', new Date(Date.now() - 30 * DAY));
       const match = await addBook('The Dispossessed', 'Ursula K. Le Guin', 'Science Fiction', earlier);
       await addBook('No Time to Spare', 'Ursula K. Le Guin', 'Essays', earlier);
-      await addBook('1000 Things', 'Someone Else', 'Essays', earlier);
+      await addBook('10 Things', 'Someone Else', 'Essays', earlier); // % is not a wildcard
 
       expect((await sweep(new Date(morning.getTime() - 10 * 60 * 60 * 1000))).quietHours).toBe(true);
       expect(await sweep(morning)).toEqual({ alertsSent: 1, quietHours: false });

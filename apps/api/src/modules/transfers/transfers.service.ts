@@ -2,15 +2,19 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { EntityManager } from 'typeorm';
 import {
   BranchAvailabilityDto,
+  BranchCopiesDto,
   CopyStatus,
   NotificationChannel,
   ReceiveTransferResponse,
+  ReservationStatus,
+  SendHereResponse,
   TransferDto,
   TransferStatus,
   TransfersResponse,
 } from '@library/contracts';
 import { AuditService } from '../audit/audit.service';
 import { releaseCopy } from '../circulation/release-copy';
+import { ReservationsService } from '../circulation/reservations.service';
 import { addCopyHistory } from '../copy-care/copy-history';
 import { hasOpenReplacement } from '../copy-care/raise-replacement';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -40,6 +44,7 @@ export class TransfersService {
     private readonly tenantConnectionService: TenantConnectionService,
     private readonly notificationsService: NotificationsService,
     private readonly auditService: AuditService,
+    private readonly reservationsService: ReservationsService,
   ) {}
 
   async list(organizationId: string, libraryId: string, show: 'open' | 'closed'): Promise<TransfersResponse> {
@@ -67,6 +72,39 @@ export class TransfersService {
     if (!id) throw new BadRequestException('Say which book.');
     const { manager } = await this.tenantConnectionService.getTenantConnection(organizationId);
     return this.spare(manager, `e."${of.editionId ? 'edition_id' : 'book_id'}" = $1 AND l."library_id" <> $2`, [id, libraryId]);
+  }
+
+  /** The same for readers, by branch, with whether they could collect a hold there. */
+  async branchesWith(organizationId: string, libraryId: string, userId: string, bookId: string): Promise<BranchCopiesDto[]> {
+    const db = await this.tenantConnectionService.getTenantConnection(organizationId);
+    const memberships = await db.query(`SELECT "library_id" FROM "library_memberships" WHERE "user_id" = $1 AND "status" = 'ACTIVE'`, [userId]);
+    const memberOf = new Set(memberships.map((m: { library_id: string }) => m.library_id));
+    const branches = new Map<string, BranchCopiesDto>();
+    for (const { libraryName, libraryId: id, ...edition } of await this.availability(organizationId, libraryId, { bookId })) {
+      const branch = branches.get(id) ?? { libraryId: id, libraryName, member: memberOf.has(id), editions: [] };
+      branch.editions.push(edition);
+      branches.set(id, branch);
+    }
+    return [...branches.values()];
+  }
+
+  /**
+   * A reader's hold here, with the other branch asked to send its copy. The hold counts by itself: if the
+   * copy is gone in the meantime, the reader still waits in line here.
+   */
+  async sendHere(organizationId: string, libraryId: string, userId: string, fromLibraryId: string, editionId: string): Promise<SendHereResponse> {
+    const { manager } = await this.tenantConnectionService.getTenantConnection(organizationId);
+    const [spare] = fromLibraryId === libraryId ? [] : await this.spare(manager, `e."edition_id" = $1 AND l."library_id" = $2`, [editionId, fromLibraryId]);
+    if (!spare) throw new ConflictException('That branch has no copy to spare any more.');
+    const hold = await this.reservationsService.createReservation(organizationId, libraryId, userId, { editionId });
+    if (hold.status !== ReservationStatus.WAITLISTED) return { hold, asked: false }; // there was one here after all
+    try {
+      await this.request(organizationId, libraryId, userId, { editionId, fromLibraryId, reservationId: hold.reservationId });
+      return { hold, asked: true };
+    } catch (err) {
+      if (!(err instanceof ConflictException)) throw err;
+      return { hold, asked: false };
+    }
   }
 
   /** Asks another branch for a copy, on its own or for a hold here. */

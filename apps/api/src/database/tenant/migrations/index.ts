@@ -9,6 +9,7 @@ import { AddSavedSearchesAndReportSchedules1700000000008 } from './1700000000008
 import { AddSuggestionsTransfersAndKiosks1700000000009 } from './1700000000009-AddSuggestionsTransfersAndKiosks';
 import { AddDeskAndAdminEssentials1700000000010 } from './1700000000010-AddDeskAndAdminEssentials';
 import { AddCommunityAndFamily1700000000011 } from './1700000000011-AddCommunityAndFamily';
+import { AddCatalogSearch1700000000012 } from './1700000000012-AddCatalogSearch';
 
 /**
  * Every tenant-database migration, in order. The single list used for
@@ -27,4 +28,5 @@ export const TENANT_MIGRATIONS = [
   AddSuggestionsTransfersAndKiosks1700000000009,
   AddDeskAndAdminEssentials1700000000010,
   AddCommunityAndFamily1700000000011,
+  AddCatalogSearch1700000000012,
 ];

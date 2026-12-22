@@ -532,6 +532,12 @@ export class ReservationsService {
           [reservationId],
         ),
       );
+      // Another branch may have been asked for a copy for this hold, and not have sent it yet.
+      await manager.query(
+        `UPDATE "copy_transfers" SET "status" = 'CANCELLED', "cancel_reason" = 'The hold was cancelled', "updated_at" = NOW()
+         WHERE "reservation_id" = $1 AND "status" = 'REQUESTED'`,
+        [reservationId],
+      );
 
       // If a copy was assigned, reassign or release
       if (reservation.assigned_copy_id) {

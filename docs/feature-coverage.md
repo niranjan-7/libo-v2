@@ -36,6 +36,7 @@ This document audits the complete functional and non-functional requirements of 
 | **Reading Challenges** | Returned books count by themselves; finishing earns a badge; a leaderboard only for those who choose it. | **COMPLETE** | `modules/challenges/`, `ChallengesPanel.tsx` | `events-challenges-http.integration.spec.ts`, `community.spec.ts` (E2E) |
 | **Reader Profiles** | Public profiles for those who want one, following, and a feed of reviews and books read. | **COMPLETE** | `modules/profiles/`, `ReadersPanel.tsx` | `profiles-family-http.integration.spec.ts`, `community.spec.ts` (E2E) |
 | **Family Accounts** | Children's cards under a parent's account, with limits, renewals, holds and fines, until the child is 18. | **COMPLETE** | `modules/family/`, `components/family/` | `profiles-family-http.integration.spec.ts`, `community.spec.ts` (E2E) |
+| **Discovery** | Ranked search over titles, authors, synopses and genres, with typo help, suggestions while typing, and filters for language, format, year and availability; copies at other branches; a new-arrivals shelf. | **COMPLETE** | `catalog.service.ts`, `catalog-discovery.service.ts`, `CatalogScreen.tsx`, `BranchCopies.tsx` | `discovery-http.integration.spec.ts`, `discovery.spec.ts` (E2E) |
 
 ---
 

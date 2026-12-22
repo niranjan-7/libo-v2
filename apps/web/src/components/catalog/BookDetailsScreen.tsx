@@ -23,6 +23,7 @@ import { CoverImage } from '../ui/CoverImage';
 import { AlsoBorrowed } from './AlsoBorrowed';
 import { BookAudience } from './BookAudience';
 import { HoldForChild } from '../family/HoldForChild';
+import { BranchCopies } from '../transfers/BranchCopies';
 import { OtherBranches } from '../transfers/OtherBranches';
 import { usePlaceHold } from '../circulation/usePlaceHold';
 import { WishlistButton } from '../reading/WishlistButton';
@@ -360,7 +361,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
               {book.categories.map((c) => (
                 <Chip key={c.categoryId}>{c.name}</Chip>
               ))}
-              <StatusBadge status={book.availableCopies > 0 ? 'AVAILABLE' : 'LOANED'} />
+              <StatusBadge status={book.availableCopies > 0 ? 'AVAILABLE' : book.totalCopies > 0 ? 'LOANED' : 'Not at this branch'} />
             </div>
             <h1
               style={{
@@ -379,7 +380,8 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
               </p>
             )}
             <p style={{ color: 'var(--text-secondary)', fontSize: '15px', margin: 0 }}>
-              Written by <strong style={{ color: 'var(--text)' }}>{authorsText}</strong> &bull; {book.publicationYear || 2021}
+              Written by <strong style={{ color: 'var(--text)' }}>{authorsText}</strong>
+              {book.publicationYear && <> &bull; {book.publicationYear}</>}
             </p>
           </div>
 
@@ -431,6 +433,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
       </Card>
 
       <OtherBranches of={{ bookId: book.bookId }} title={book.title} />
+      <BranchCopies book={book} />
       <HoldForChild book={book} />
       <BookAudience book={book} />
 
