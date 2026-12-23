@@ -52,7 +52,7 @@ describe('Copy care', () => {
     fireEvent.click(await screen.findByRole('tab', { name: /Read here only\s*1/ }));
     expect(await screen.findByText('Short, a comic or a magazine')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Change the rules' })).toBeNull(); // admins only
-    click('Keep CP-1 in the library');
+    click('Keep here: CP-1');
     await waitFor(() => expect(update).toHaveBeenCalledWith('org', 'lib', { copyIds: ['c1'], referenceOnly: true }));
     await waitFor(() => expect((screen.getByRole('button', { name: 'Dismiss CP-1' }) as HTMLButtonElement).disabled).toBe(false));
     click('Dismiss CP-1');
@@ -146,9 +146,9 @@ describe('shifts', () => {
     vi.spyOn(shiftsApi, 'volunteers').mockResolvedValue([]);
     const answer = vi.spyOn(shiftsApi, 'answer').mockResolvedValue(undefined);
     show(<ShiftsPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Vol came to Desk/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Came: Vol, Desk/ }));
     await waitFor(() => expect(answer).toHaveBeenCalledWith('org', 'lib', 's1', 'u2', { attended: true }));
-    expect(screen.queryByRole('button', { name: /^Lib came/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Came: Lib/ })).toBeNull();
   });
 });
 

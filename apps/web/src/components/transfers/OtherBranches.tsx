@@ -18,7 +18,7 @@ export const OtherBranches: React.FC<{ of: WhichBook; title: string }> = ({ of, 
   return (
     <Card style={{ padding: '14px 20px' }}>
       <div className="event-row">
-        <Truck size={18} color="var(--accent)" aria-hidden="true" />
+        <Truck size={18} color="var(--accent-text)" aria-hidden="true" />
         <span style={{ flex: '1 1 220px' }}>
           Also on the shelf at {[...counts].map(([name, n]) => `${name} (${n})`).join(', ')}
         </span>

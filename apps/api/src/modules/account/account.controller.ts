@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
 import { IsIn, IsOptional } from 'class-validator';
 import { Response } from 'express';
-import { AccountDeletionDto } from '@library/contracts';
+import { AccountDeletionDto, UserPreferences } from '@library/contracts';
 import { AUTH_COOKIE_NAME, sessionCookie } from '../../common/auth/session-token';
 import { AllowWithoutTwoFactor } from '../../common/decorators/allow-without-two-factor.decorator';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -11,6 +11,7 @@ import { AuthService } from '../auth/auth.service';
 import { ConfirmIdentityDto } from '../auth/dto/auth.dto';
 import { TwoFactorService } from '../auth/two-factor.service';
 import { AccountService } from './account.service';
+import { SavePreferencesDto } from './preferences.dto';
 
 class ExportQueryDto {
   @IsOptional()
@@ -41,6 +42,16 @@ export class AccountController {
     response.setHeader('Content-Disposition', `attachment; filename="my-library-data-${data.exportedAt.slice(0, 10)}.${format}"`);
     response.setHeader('Cache-Control', 'no-store');
     return format === 'csv' ? this.account.toCsv(data) : JSON.stringify(data, null, 2);
+  }
+
+  @Get('preferences')
+  preferences(@CurrentUser() user: AuthenticatedUser): Promise<UserPreferences> {
+    return this.account.preferences(user.userId);
+  }
+
+  @Put('preferences')
+  savePreferences(@CurrentUser() user: AuthenticatedUser, @Body() dto: SavePreferencesDto): Promise<UserPreferences> {
+    return this.account.savePreferences(user.userId, dto);
   }
 
   /** What stands in the way of deleting the account, and what would be lost. */

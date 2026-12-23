@@ -30,7 +30,7 @@ test('a full event has a waitlist, and a place that comes free goes to who waite
   await late.getByRole('button', { name: new RegExp(`^Join the waitlist: ${title}`) }).click();
   await expect(late.getByText("You're number 1 in line")).toBeVisible();
 
-  await early.getByRole('button', { name: new RegExp(`^Give up your place: ${title}`) }).click();
+  await early.getByRole('button', { name: new RegExp(`^(Can't come|Leave the waitlist): ${title}`) }).click();
   await dialog(early, 'Give up your place?').getByRole('button', { name: 'Give up the place' }).click();
   await expect(early.getByText("You're going")).toHaveCount(0);
   await late.reload();
@@ -112,7 +112,7 @@ test('a finished challenge earns a badge, and a public profile shows only what w
 
   const friendPage = await openAs(friend, 'community?tab=readers');
   await friendPage.getByRole('button', { name: 'Follow Rita Reader', exact: true }).click();
-  await expect(friendPage.getByRole('button', { name: 'Stop following Rita Reader' })).toBeVisible();
+  await expect(friendPage.getByRole('button', { name: 'Following Rita Reader' })).toBeVisible();
   await friendPage.getByRole('button', { name: 'Rita Reader', exact: true }).click();
   const profile = dialog(friendPage, 'Rita Reader');
   await expect(profile.getByText(title)).toBeVisible(); // the badge

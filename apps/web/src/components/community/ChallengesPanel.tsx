@@ -7,6 +7,7 @@ import { withSignal } from '../../api/client';
 import { challengesApi } from '../../api/community';
 import { formatDate } from '../../lib/dates';
 import { ConfirmDialog } from '../account/ConfirmDialog';
+import { Tip } from '../preferences/Tip';
 import { useDeskIds } from '../circulation/desk/queries';
 import { AUDIENCE_LABEL, AUDIENCE_OPTIONS } from '../events/eventText';
 import { paths } from '../shell/navigation';
@@ -67,7 +68,8 @@ export const ChallengesPanel: React.FC = () => {
               </p>
             )}
             {challenges.length === 0 ? (
-              <EmptyState title="No challenges right now" description="When the library starts one, the books you return count by themselves." />
+              <><EmptyState title="No challenges right now" description="When the library starts one, the books you return count by themselves." />
+<Tip>Finishing a challenge earns a badge. Books only count while you keep your reading history.</Tip></>
             ) : (
               challenges.map((c) => {
                 const state = c.endsOn < today ? 'ended' : c.startsOn > today ? 'coming' : 'open';

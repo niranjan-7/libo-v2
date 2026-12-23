@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { ReportExports } from './ReportExports';
+import { Trends } from './Trends';
 import { ReportSchedules } from './ReportSchedules';
 import {
   BookOpen,
@@ -109,6 +110,8 @@ export const AnalyticsScreen: React.FC = () => {
         </Button>
       </div>
 
+      <Trends />
+
       {orgId && libraryId && <ReportExports orgId={orgId} libraryId={libraryId} />}
       {orgId && libraryId && <ReportSchedules orgId={orgId} libraryId={libraryId} />}
 
@@ -119,7 +122,7 @@ export const AnalyticsScreen: React.FC = () => {
             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>
               Active Loans
             </span>
-            <div style={{ padding: '6px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+            <div style={{ padding: '6px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
               <ArrowRightLeft size={16} />
             </div>
           </div>
@@ -136,14 +139,14 @@ export const AnalyticsScreen: React.FC = () => {
             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>
               Physical Copies
             </span>
-            <div style={{ padding: '6px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+            <div style={{ padding: '6px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
               <BookOpen size={16} />
             </div>
           </div>
           <div style={{ fontSize: '28px', fontWeight: 800, margin: '10px 0 4px', color: 'var(--text)' }}>
             {invStats.totalCopies}
           </div>
-          <span style={{ fontSize: '12px', color: '#10b981' }}>
+          <span style={{ fontSize: '12px', color: 'var(--success-text)' }}>
             {invStats.availableCopies} available on shelves
           </span>
         </Card>
@@ -153,7 +156,7 @@ export const AnalyticsScreen: React.FC = () => {
             <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase' }}>
               Holds & Pickups
             </span>
-            <div style={{ padding: '6px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+            <div style={{ padding: '6px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
               <Clock size={16} />
             </div>
           </div>
@@ -232,7 +235,7 @@ export const AnalyticsScreen: React.FC = () => {
               <strong style={{ display: 'block', fontSize: '13px' }}>Collection Utilization Rate</strong>
               <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Ratio of items currently in active reader circulation</span>
             </div>
-            <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent)' }}>
+            <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent-text)' }}>
               {utilizationRate}%
             </div>
           </div>
@@ -245,7 +248,7 @@ export const AnalyticsScreen: React.FC = () => {
               <h2 style={{ fontSize: '17px', fontWeight: 700, margin: 0 }}>System Audit Trail</h2>
               <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Tenant activity telemetry log</span>
             </div>
-            <Activity size={16} color="var(--accent)" />
+            <Activity size={16} color="var(--accent-text)" />
           </div>
 
           {auditLogs.length === 0 ? (

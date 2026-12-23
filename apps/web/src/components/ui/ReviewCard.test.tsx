@@ -12,8 +12,8 @@ const review: ReviewItem = {
   initialUserVote: 0,
 };
 
-const upButton = () => screen.getByRole('button', { name: /Helpful review/ });
-const downButton = () => screen.getByRole('button', { name: /not helpful/i });
+const upButton = () => screen.getByRole('button', { name: /^Helpful/ });
+const downButton = () => screen.getByRole('button', { name: /^Not helpful/ });
 
 describe('ReviewCard voting', () => {
   afterEach(cleanup);
@@ -25,12 +25,12 @@ describe('ReviewCard voting', () => {
     fireEvent.click(upButton());
     await waitFor(() => expect(onVote).toHaveBeenLastCalledWith('r1', 1));
     expect(upButton().getAttribute('aria-pressed')).toBe('true');
-    expect(upButton().getAttribute('aria-label')).toMatch(/4 upvotes/);
+    expect(upButton().getAttribute('aria-label')).toMatch(/^Helpful \(4\)/);
 
     fireEvent.click(upButton());
     await waitFor(() => expect(onVote).toHaveBeenLastCalledWith('r1', 0));
     expect(upButton().getAttribute('aria-pressed')).toBe('false');
-    expect(upButton().getAttribute('aria-label')).toMatch(/3 upvotes/);
+    expect(upButton().getAttribute('aria-label')).toMatch(/^Helpful \(3\)/);
   });
 
   it('switches an upvote to a downvote', async () => {
@@ -41,7 +41,7 @@ describe('ReviewCard voting', () => {
     await waitFor(() => expect(onVote).toHaveBeenLastCalledWith('r1', -1));
     expect(downButton().getAttribute('aria-pressed')).toBe('true');
     expect(upButton().getAttribute('aria-pressed')).toBe('false');
-    expect(upButton().getAttribute('aria-label')).toMatch(/2 upvotes/);
+    expect(upButton().getAttribute('aria-label')).toMatch(/^Helpful \(2\)/);
   });
 
   it('rolls the vote back if the server rejects it', async () => {
@@ -51,6 +51,6 @@ describe('ReviewCard voting', () => {
     fireEvent.click(upButton());
     await waitFor(() => expect(onVote).toHaveBeenCalled());
     await waitFor(() => expect(upButton().getAttribute('aria-pressed')).toBe('false'));
-    expect(upButton().getAttribute('aria-label')).toMatch(/3 upvotes/);
+    expect(upButton().getAttribute('aria-label')).toMatch(/^Helpful \(3\)/);
   });
 });

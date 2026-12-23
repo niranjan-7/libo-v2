@@ -77,7 +77,7 @@ export const Eyebrow: React.FC<React.HTMLAttributes<HTMLSpanElement>> = ({
       fontSize: '9px',
       fontWeight: 850,
       letterSpacing: '0.13em',
-      color: 'var(--accent)',
+      color: 'var(--accent-text)',
       textTransform: 'uppercase',
       display: 'inline-block',
       ...style,

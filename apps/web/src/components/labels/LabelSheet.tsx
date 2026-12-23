@@ -1,25 +1,9 @@
 import React from 'react';
+import { printOnly } from '../../lib/printOnly';
 import { LabelTemplate } from './labelTemplates';
 
-const PRINTING_CLASS = 'printing-labels';
-
 /** Prints what is in .label-print-root and nothing else, at the sheet's real page size with no browser margins. */
-export function printLabelSheets(template: LabelTemplate) {
-  const pageStyle = document.createElement('style');
-  pageStyle.textContent = `@page { size: ${template.page === 'A4' ? 'A4' : 'letter'}; margin: 0; }`;
-  document.head.appendChild(pageStyle);
-  document.body.classList.add(PRINTING_CLASS);
-  const cleanup = () => {
-    document.body.classList.remove(PRINTING_CLASS);
-    pageStyle.remove();
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup);
-  window.print();
-  // Browsers that block in print() have finished by now; afterprint covers the rest.
-  if (!document.body.classList.contains(PRINTING_CLASS)) return;
-  setTimeout(cleanup, 0);
-}
+export const printLabelSheets = (template: LabelTemplate) => printOnly('printing-labels', `size: ${template.page === 'A4' ? 'A4' : 'letter'}; margin: 0;`);
 
 /** One sheet of stickers; an empty cell leaves its place free. */
 export function LabelSheet<T>({ template: t, cells, render }: { template: LabelTemplate; cells: (T | null)[]; render: (label: T) => React.ReactNode }) {

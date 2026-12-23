@@ -99,7 +99,7 @@ const SAMPLE_REVIEWS: ReviewItem[] = [
 
 export const ComponentShowcase: React.FC = () => {
   const { showToast } = useToast();
-  const { theme, toggleDarkMode } = useTheme();
+  const { theme, setMode } = useTheme();
 
   // State controls for interactive test elements
   const [activeTab, setActiveTab] = useState('components');
@@ -187,7 +187,7 @@ export const ComponentShowcase: React.FC = () => {
           <IconButton
             aria-label="Toggle dark mode"
             title="Dark mode"
-            onClick={toggleDarkMode}
+            onClick={() => setMode(theme.darkMode ? 'light' : 'dark')}
           >
             {theme.darkMode ? <Sun size={16} /> : <Moon size={16} />}
           </IconButton>

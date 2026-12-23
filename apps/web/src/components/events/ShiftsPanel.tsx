@@ -110,7 +110,7 @@ export const ShiftsPanel: React.FC = () => {
                               </Button>
                             )}
                             {begun && p.status === 'APPROVED' && p.userId !== user?.userId && (
-                              <Button size="sm" disabled={act.isPending} aria-label={`${p.name} ${p.attended ? "didn't come" : 'came'} to ${about}`} onClick={() => answer(s, p.userId, { attended: !p.attended })}>
+                              <Button size="sm" disabled={act.isPending} aria-label={`${p.attended ? "Didn't come" : 'Came'}: ${p.name}, ${about}`} onClick={() => answer(s, p.userId, { attended: !p.attended })}>
                                 {p.attended ? "Didn't come" : 'Came'}
                               </Button>
                             )}
@@ -135,7 +135,7 @@ export const ShiftsPanel: React.FC = () => {
                           </Button>
                         )}
                         {isStaff && !begun && (
-                          <Button size="sm" variant="ghost" aria-label={`Cancel the shift: ${about}`} onClick={() => setCancelling(s)}>
+                          <Button size="sm" variant="ghost" aria-label={`Cancel shift: ${about}`} onClick={() => setCancelling(s)}>
                             Cancel shift
                           </Button>
                         )}

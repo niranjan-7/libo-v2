@@ -6,10 +6,12 @@ import { Plus } from 'lucide-react';
 import { withSignal } from '../../api/client';
 import { familyApi } from '../../api/community';
 import { formatDate, localDay } from '../../lib/dates';
+import { offerReceipt } from '../../lib/receipts';
 import { ConfirmDialog } from '../account/ConfirmDialog';
 import { useDeskIds } from '../circulation/desk/queries';
 import { cardQrDataUrl } from '../library-card/cardQr';
 import { LibraryCardFace } from '../library-card/LibraryCardFace';
+import { Tip } from '../preferences/Tip';
 import { paths } from '../shell/navigation';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -72,10 +74,11 @@ export const FamilyScreen: React.FC = () => {
               description="They can see your loans, holds and fines, renew books for you and set limits. If that's wrong, ask at the library."
             />
           ) : children.length === 0 ? (
-            <EmptyState
+            <><EmptyState
               title="No children's cards yet"
               description="A child gets a card of their own, without an email address. If your child already has a card, ask at the desk to link it to yours."
             />
+<Tip>You can pay a child's fines from your own wallet, renew their books, and allow only books for children.</Tip></>
           ) : (
             <div className="stack-form">
               {children.map((child) => (
@@ -138,6 +141,11 @@ export const FamilyScreen: React.FC = () => {
           onConfirm={confirmed(async () => {
             await familyApi.payFine(orgId!, libraryId!, open.child.userId, open.fineId);
             void queryClient.invalidateQueries({ queryKey: ['myCirculation', orgId, libraryId] });
+            offerReceipt({
+              title: 'Fines paid',
+              group: 'fines',
+              line: { text: money(open.amount, query.data!.wallet.currencyCode), detail: `For ${open.child.name}` },
+            });
           }, 'Paid.')}
           onClose={() => setOpen(null)}
         />
@@ -216,7 +224,7 @@ const ChildCard: React.FC<{
       ) : (
         <>
           <div className="row-actions">
-            <Button size="sm" variant="primary" aria-label={`Show ${name}'s card`} onClick={() => onOpen({ kind: 'card', child })}>
+            <Button size="sm" variant="primary" aria-label={`Show card: ${name}`} onClick={() => onOpen({ kind: 'card', child })}>
               Show card
             </Button>
             <Button size="sm" aria-label={`Limits for ${name}`} onClick={() => onOpen({ kind: 'limits', child })}>
@@ -250,7 +258,7 @@ const ChildCard: React.FC<{
                   {h.status === 'READY_FOR_PICKUP' ? <Pill variant="green">Ready to collect</Pill> : <Pill>{h.status === 'ALLOCATED' ? 'Being set aside' : 'On the waitlist'}</Pill>}
                   {h.pickupDeadlineAt && <p>Collect by {formatDate(h.pickupDeadlineAt)}</p>}
                 </div>
-                <Button size="sm" variant="ghost" disabled={busy} aria-label={`Cancel the hold on ${h.bookTitle} for ${name}`} onClick={() => onCancelHold(h.reservationId, h.bookTitle)}>
+                <Button size="sm" variant="ghost" disabled={busy} aria-label={`Cancel hold: ${h.bookTitle} for ${name}`} onClick={() => onCancelHold(h.reservationId, h.bookTitle)}>
                   Cancel hold
                 </Button>
               </li>
@@ -275,11 +283,11 @@ const ChildCard: React.FC<{
       )}
       <div className="row-actions">
         {!child.ownSignIn && (
-          <Button size="sm" variant="ghost" disabled={busy} aria-label={`Download what is kept about ${name}`} onClick={onDownload}>
+          <Button size="sm" variant="ghost" disabled={busy} aria-label={`Download their data: ${name}`} onClick={onDownload}>
             Download their data
           </Button>
         )}
-        <Button size="sm" variant="ghost" aria-label={`${child.ownSignIn ? 'Stop looking after' : 'Delete'} ${name}'s card`} onClick={() => onOpen({ kind: 'remove', child })}>
+        <Button size="sm" variant="ghost" aria-label={`${child.ownSignIn ? 'Stop looking after' : 'Delete card'}: ${name}`} onClick={() => onOpen({ kind: 'remove', child })}>
           {child.ownSignIn ? 'Stop looking after' : 'Delete card'}
         </Button>
       </div>

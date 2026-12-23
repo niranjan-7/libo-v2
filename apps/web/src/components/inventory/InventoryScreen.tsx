@@ -337,6 +337,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
 
         <div>
           <Select
+            aria-label="Status"
             value={statusFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setStatusFilter(e.target.value)}
             options={[
@@ -354,6 +355,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
 
         <div>
           <Select
+            aria-label="Condition"
             value={conditionFilter}
             onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setConditionFilter(e.target.value)}
             options={[
@@ -430,7 +432,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
                     </td>
                     <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontWeight: 700, color: 'var(--text)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Barcode size={16} style={{ color: 'var(--accent)' }} />
+                        <Barcode size={16} style={{ color: 'var(--accent-text)' }} />
                         <span>{copy.barcode}</span>
                       </div>
                     </td>
@@ -454,7 +456,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
                     </td>
                     <td style={{ padding: '14px 16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <MapPin size={14} style={{ color: 'var(--accent)' }} />
+                        <MapPin size={14} style={{ color: 'var(--accent-text)' }} />
                         <span style={{ fontSize: '13px', color: 'var(--text)' }}>
                           {copy.homeLocation?.name || copy.homeLocation?.code}
                         </span>
@@ -485,7 +487,7 @@ export const InventoryScreen: React.FC<InventoryScreenProps> = ({
                           variant="ghost"
                           size="sm"
                           onClick={() => setCaringFor(copy)}
-                          aria-label={`History and replacement of ${copy.barcode}`}
+                          aria-label={`Care: history and replacement of ${copy.barcode}`}
                         >
                           Care
                         </Button>

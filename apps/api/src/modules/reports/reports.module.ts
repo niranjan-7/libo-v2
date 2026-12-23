@@ -7,13 +7,14 @@ import { AuditModule } from '../audit/audit.module';
 import { EmailModule } from '../email/email.module';
 import { ReportSchedulesController } from './report-schedules.controller';
 import { ReportSchedulesService } from './report-schedules.service';
-import { ReportsController } from './reports.controller';
+import { TrendsService } from './trends.service';
+import { ReportsController, TrendsController } from './reports.controller';
 import { ReportsService } from './reports.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([OrgMembershipEntity]), TenantConnectionModule, AuditModule, EmailModule],
-  controllers: [ReportsController, ReportSchedulesController],
-  providers: [ReportsService, ReportSchedulesService, OrgRoleGuard],
+  controllers: [ReportsController, TrendsController, ReportSchedulesController],
+  providers: [ReportsService, TrendsService, ReportSchedulesService, OrgRoleGuard],
   exports: [ReportSchedulesService],
 })
 export class ReportsModule {}

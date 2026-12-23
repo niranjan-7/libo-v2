@@ -31,7 +31,7 @@ export const OpeningHoursCard: React.FC<{ canEdit: boolean }> = ({ canEdit }) =>
   return (
     <Card style={{ padding: '24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-        <div style={{ padding: '8px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+        <div style={{ padding: '8px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
           <CalendarClock size={18} />
         </div>
         <div>

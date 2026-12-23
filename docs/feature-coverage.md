@@ -44,6 +44,10 @@ This document audits the complete functional and non-functional requirements of 
 | **Donations** | Readers offer books; staff answer; accepted ones go through the import and the donor is thanked. | **COMPLETE** | `modules/donations/`, `DonationsPanel.tsx` | `copies-periodicals-http.integration.spec.ts`, `engagement.spec.ts` (E2E) |
 | **Volunteer Shifts** | Sign-up, approval, confirmed attendance, hours and a printed certificate. | **COMPLETE** | `modules/shifts/`, `ShiftsPanel.tsx` | `engagement-http.integration.spec.ts`, `engagement.spec.ts` (E2E) |
 | **Seat Count, Overdue Message, Blind Dates** | Free seats per room; one message a day to all overdue readers; books chosen by a teaser. | **COMPLETE** | `modules/seats/`, `modules/overdue-broadcast/`, `modules/blind-dates/` | `copies-periodicals-http.integration.spec.ts`, `engagement-http.integration.spec.ts`, `engagement.spec.ts` (E2E) |
+| **Trends** | Loans per month, hold waits, busiest hours, top genres and fines collected, each with its numbers as a table. | **COMPLETE** | `modules/reports/trends.service.ts`, `admin/Trends.tsx` | `insight-http.integration.spec.ts`, `insight.test.tsx`, `insight.spec.ts` (E2E) |
+| **Personal Settings** | Light, dark or like the device; desk shortcuts that can be changed or turned off; tips; a welcome tour. | **COMPLETE** | `components/preferences/`, `components/tour/`, `account.service.ts` | `insight-http.integration.spec.ts`, `insight.test.tsx`, `insight.spec.ts` (E2E) |
+| **Receipts** | For checkouts, returns and paid fines, on a roll or A4: never, on request or always. | **COMPLETE** | `modules/desk-options/`, `components/receipts/` | `insight-http.integration.spec.ts`, `insight.test.tsx`, `insight.spec.ts` (E2E) |
+| **Accessibility** | Contrast, labels, keyboard focus in dialogs and reduced motion, checked on the main screens in light and dark. | **COMPLETE** | `styles/tokens.css`, `ui/useModalFocus.ts` | `accessibility.spec.ts` (E2E) |
 
 ---
 

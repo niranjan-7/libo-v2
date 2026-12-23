@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ModalFrame } from '../ui/ModalFrame';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useQueryState } from '../../lib/useQueryState';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -268,6 +269,8 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
       setNewRating(5);
       showToast('Thank you! Your review has been published.', 'success');
       fetchReviewsAndEligibility();
+      void queryClient.invalidateQueries({ queryKey: ['book', orgId, libraryId, bookId] }); // its rating has changed
+      void queryClient.invalidateQueries({ queryKey: ['catalog', orgId, libraryId] });
     } catch (err: any) {
       setReviewError(err.message || 'Failed to publish review');
     } finally {
@@ -408,17 +411,17 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
           >
             <div>
               <span style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase' }}>Rating</span>
-              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)' }}>★ {book.averageRating} / 5</div>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)' }}>{book.averageRating === null ? 'None yet' : `★ ${book.averageRating} / 5`}</div>
             </div>
             <div style={{ width: '1px', background: 'var(--border)' }} />
             <div>
               <span style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase' }}>Reviews</span>
-              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)' }}>{book.reviewCount} readers</div>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text)' }}>{book.reviewCount} {book.reviewCount === 1 ? 'reader' : 'readers'}</div>
             </div>
             <div style={{ width: '1px', background: 'var(--border)' }} />
             <div>
               <span style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase' }}>Physical Copies</span>
-              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent)' }}>
+              <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--accent-text)' }}>
                 {book.availableCopies} avail / {book.totalCopies} total
                 {!!book.referenceCopies && <small style={{ display: 'block', fontWeight: 500 }}>{book.referenceCopies} to read in the library</small>}
               </div>
@@ -554,7 +557,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
                       </td>
                       <td style={{ padding: '14px 16px', color: 'var(--text)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <MapPin size={14} style={{ color: 'var(--accent)' }} />
+                          <MapPin size={14} style={{ color: 'var(--accent-text)' }} />
                           <span>{copy.homeLocation?.name || copy.homeLocation?.code}</span>
                         </div>
                         <span style={{ fontSize: '11px', color: 'var(--muted)' }}>
@@ -603,7 +606,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
                 <span
                   style={{
                     background: 'var(--accent-soft)',
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     fontSize: '11px',
                     fontWeight: 750,
                     borderRadius: '999px',
@@ -724,7 +727,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
 
       {/* Write Review Modal Dialog */}
       {showWriteModal && (
-        <div
+        <ModalFrame label="Write a review" onClose={() => setShowWriteModal(false)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -735,9 +738,6 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
             padding: '16px',
             backdropFilter: 'blur(4px)',
           }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="write-review-title"
         >
           <div
             style={{
@@ -761,7 +761,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
                     height: '36px',
                     borderRadius: '10px',
                     background: 'var(--accent-soft)',
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     display: 'grid',
                     placeItems: 'center',
                   }}
@@ -906,7 +906,7 @@ export const BookDetailsScreen: React.FC<BookDetailsScreenProps> = ({
               </div>
             </form>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </div>
   );

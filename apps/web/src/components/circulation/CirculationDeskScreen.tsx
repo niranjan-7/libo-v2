@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { FineDto, ReservationDto } from '@library/contracts';
@@ -39,6 +39,9 @@ import type { DeskLinkState } from '../shell/QuickFind';
 
 const KioskDialog = lazyScreen(() => import('../kiosk/KioskDialog'), 'KioskDialog');
 
+/** What a keyboard shortcut opens the desk with */
+export type DeskAction = 'checkout' | 'return';
+
 type DeskTab = 'loans' | 'reservations' | 'fines' | 'waivers' | 'audit';
 
 /**
@@ -61,6 +64,11 @@ export const CirculationDeskScreen: React.FC = () => {
   const [waiveFines, setWaiveFines] = useState<FineDto[]>(NO_FINES);
   const location = useLocation();
   const linkedCard = (location.state as DeskLinkState | null)?.cardNumber;
+  const shortcut = location.state as { open?: DeskAction; at?: number } | null;
+  useEffect(() => {
+    if (shortcut?.open === 'checkout') setCheckout({});
+    if (shortcut?.open === 'return') setReturnBarcode('');
+  }, [shortcut?.open, shortcut?.at]);
   const [showPolicy, setShowPolicy] = useState(false);
   const [showKiosk, setShowKiosk] = useState(false);
 
@@ -129,7 +137,7 @@ export const CirculationDeskScreen: React.FC = () => {
       <div className="page-head">
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <ArrowRightLeft size={24} color="var(--accent)" /> Circulation Desk
+            <ArrowRightLeft size={24} color="var(--accent-text)" /> Circulation Desk
           </h1>
           <p>Process walk-in checkouts, fast returns, 72-hour hold queues, member fines, and audit trails</p>
         </div>
@@ -260,7 +268,7 @@ export const CirculationDeskScreen: React.FC = () => {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 300px' }}>
-          <Barcode size={22} color="var(--accent)" />
+          <Barcode size={22} color="var(--accent-text)" />
           <div>
             <div style={{ fontWeight: 700, fontSize: '13px' }}>Circulation Desk Barcode Scanner</div>
             <div style={{ fontSize: '12px', color: 'var(--muted)' }}>

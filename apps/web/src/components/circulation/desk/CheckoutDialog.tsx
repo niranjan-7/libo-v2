@@ -11,6 +11,7 @@ import { ConditionFields, useConditionRecord } from './ConditionFields';
 import { useDeskIds, useRefreshDesk } from './queries';
 import { useUndoToast } from './useUndoToast';
 import { formatDate } from '../../../lib/dates';
+import { offerReceipt } from '../../../lib/receipts';
 
 /** What the checkout dialog opens with (e.g. from a card scan or a ready hold). */
 export interface CheckoutPrefill {
@@ -64,6 +65,7 @@ export const CheckoutDialog: React.FC<{ isOpen: boolean; prefill: CheckoutPrefil
       );
       onClose();
       refresh();
+      offerReceipt({ title: 'Borrowed', group: `out-${loan.readerUserId}`, line: { text: loan.bookTitle, detail: `Due back ${formatDate(loan.dueAt)}` } });
     },
     onError: (err: Error) => showToast(err.message || 'Checkout failed', 'error'),
   });

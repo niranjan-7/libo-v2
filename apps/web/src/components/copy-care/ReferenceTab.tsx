@@ -70,7 +70,7 @@ export const ReferenceTab: React.FC<{ query: UseQueryResult<ReferenceSuggestions
                       <Button
                         size="sm"
                         disabled={isPending}
-                        aria-label={`Keep ${c.barcode} in the library`}
+                        aria-label={`Keep here: ${c.barcode}`}
                         onClick={() =>
                           start((o, l) => api.inventory.updateCopies(o, l, { copyIds: [c.copyId], referenceOnly: true }), `${c.barcode} is read here only now.`)
                         }

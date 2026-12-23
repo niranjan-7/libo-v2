@@ -61,7 +61,7 @@ function apiRoutes(): Route[] {
 }
 
 function clientCalls(): Array<{ method: string; url: string; raw: string }> {
-  const source = ['client.ts', 'community.ts', 'discovery.ts', 'engagement.ts'].map((f) => fs.readFileSync(path.resolve(__dirname, '../../web/src/api', f), 'utf8')).join('\n');
+  const source = ['client.ts', 'community.ts', 'discovery.ts', 'engagement.ts', 'insight.ts'].map((f) => fs.readFileSync(path.resolve(__dirname, '../../web/src/api', f), 'utf8')).join('\n');
   const calls: Array<{ method: string; url: string; raw: string }> = [];
   const re = /(?:request|downloadFile)(?:<[^>]*>)?\(\s*`([^`]+)`(?:\s*,\s*\{[^}]*?method:\s*'([A-Z]+)')?/gs;
   let m: RegExpExecArray | null;

@@ -61,7 +61,7 @@ export const BranchCopies: React.FC<{ book: BookWorkDto }> = ({ book }) => {
               </div>
               <div className="row-actions">
                 {branch.member && (
-                  <Button size="sm" disabled={collect.isPending} aria-label={`Collect at ${branch.libraryName}, ${edition.editionLabel}`} onClick={() => collect.mutate({ branch, edition })}>
+                  <Button size="sm" disabled={collect.isPending} aria-label={`Collect it there: ${branch.libraryName}, ${edition.editionLabel}`} onClick={() => collect.mutate({ branch, edition })}>
                     Collect it there
                   </Button>
                 )}

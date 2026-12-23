@@ -39,7 +39,7 @@ describe('ReportSchedules', () => {
   it('says when email is off, and why the last one failed', async () => {
     show(false, [schedule]);
     expect(await screen.findByText("Email isn't set up yet")).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Send Fines now' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Send now: Fines' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/Last try failed: connect ECONNREFUSED/)).toBeTruthy();
     expect(screen.getByText(/Next: 1 Jan 2027/)).toBeTruthy();
   });

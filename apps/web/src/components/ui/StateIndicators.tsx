@@ -98,7 +98,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
     >
       <Loader2
         size={32}
-        color="var(--accent)"
+        color="var(--accent-text)"
         style={{ animation: 'spin 1s linear infinite', marginBottom: '12px' }}
       />
       <strong style={{ fontSize: '14px', color: 'var(--text)' }}>{message}</strong>

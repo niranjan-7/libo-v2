@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { formatDate, localDay } from '../../lib/dates';
 import { useDeskIds } from '../circulation/desk/queries';
 import { ConfirmDialog } from '../account/ConfirmDialog';
+import { Tip } from '../preferences/Tip';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FormField, Select, Textarea, TextInput } from '../ui/Input';
@@ -55,7 +56,8 @@ export const NoticesScreen: React.FC = () => {
       <SectionStatus query={query} loadingMessage="Loading notices...">
         {(notices) =>
           notices.length === 0 ? (
-            <EmptyState title="No notices" description="Tell readers about a closed day, a holiday or new books." />
+            <><EmptyState title="No notices" description="Tell readers about a closed day, a holiday or new books." />
+<Tip>A notice for a closed day can also go to everyone's messages. Closed days themselves are set under opening hours.</Tip></>
           ) : (
             <ul className="card plain-list">
               {notices.map((n) => {

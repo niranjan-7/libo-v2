@@ -6,6 +6,7 @@ import { api, withSignal } from '../../api/client';
 import { periodicalsApi } from '../../api/engagement';
 import { formatDate, formatMonth, localDay } from '../../lib/dates';
 import { ConfirmDialog } from '../account/ConfirmDialog';
+import { Tip } from '../preferences/Tip';
 import { useDeskIds } from '../circulation/desk/queries';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -37,7 +38,8 @@ export const PeriodicalsTab: React.FC<{ query: UseQueryResult<PeriodicalDto[]>; 
       <SectionStatus query={query} loadingMessage="Loading magazines...">
         {(list) =>
           list.length === 0 ? (
-            <EmptyState title="No subscriptions" description="Add a magazine or newspaper the library takes, and check in its issues as they arrive." />
+            <><EmptyState title="No subscriptions" description="Add a magazine or newspaper the library takes, and check in its issues as they arrive." />
+<Tip>Each issue becomes a copy in the catalog. A late one is marked here, so you can ask the publisher in time.</Tip></>
           ) : (
             <ul className="card plain-list">
               {list.map((p) => (

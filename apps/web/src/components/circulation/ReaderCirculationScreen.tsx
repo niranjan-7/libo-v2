@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { offerReceipt } from '../../lib/receipts';
 import { useAuth } from '../../context/AuthContext';
 import { api, withSignal } from '../../api/client';
 import {
@@ -169,12 +170,18 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
   const handlePayFine = async (fineId: string) => {
     if (!orgId || !libraryId) return;
     setIsPayingFineId(fineId);
+    const paid = fines.find((f) => f.fineId === fineId);
     try {
       const res = await api.fines.payFine(orgId, libraryId, fineId);
       showToast(
         `Fine settled! Remaining wallet balance: ${wallet?.currencyCode || 'INR'} ${res.newWalletBalance.toFixed(2)}`,
         'success',
       );
+      offerReceipt({
+        title: 'Fines paid',
+        group: 'fines',
+        line: { text: `${wallet?.currencyCode || 'INR'} ${(paid?.outstandingAmount ?? res.fine.amount).toFixed(2)}`, detail: paid?.bookTitle },
+      });
       loadData();
     } catch (err: any) {
       showToast(err.message || 'Failed to settle fine from wallet', 'error');
@@ -198,7 +205,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
       <div className="page-head">
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <BookOpen size={24} color="var(--accent)" /> My Loans, Holds & Wallet
+            <BookOpen size={24} color="var(--accent-text)" /> My Loans, Holds & Wallet
           </h1>
           <p>
             Track your borrowed physical books, manage renewals, hold deadlines, and wallet ledger
@@ -286,7 +293,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Barcode size={18} color="var(--accent)" /> Active Loans ({activeLoans.length})
+                <Barcode size={18} color="var(--accent-text)" /> Active Loans ({activeLoans.length})
               </h2>
             </div>
 
@@ -389,7 +396,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Clock size={18} color="var(--accent)" /> My Holds & Reservations ({pendingHolds.length})
+                <Clock size={18} color="var(--accent-text)" /> My Holds & Reservations ({pendingHolds.length})
               </h2>
             </div>
 
@@ -505,7 +512,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Receipt size={18} color="var(--accent)" /> Outstanding Fines & Debt Liabilities ({unpaidFines.length})
+                <Receipt size={18} color="var(--accent-text)" /> Outstanding Fines & Debt Liabilities ({unpaidFines.length})
               </h2>
             </div>
 
@@ -593,7 +600,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Wallet size={18} color="var(--accent)" /> Wallet Transaction Ledger ({transactions.length})
+                <Wallet size={18} color="var(--accent-text)" /> Wallet Transaction Ledger ({transactions.length})
               </h2>
             </div>
 
@@ -723,7 +730,7 @@ export const ReaderCirculationScreen: React.FC<ReaderCirculationScreenProps> = (
               gap: '10px',
             }}
           >
-            <CreditCard size={18} color="var(--accent)" />
+            <CreditCard size={18} color="var(--accent-text)" />
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 600 }}>Simulated UPI / NetBanking Gateway</div>
               <div style={{ color: 'var(--muted)', fontSize: '11px' }}>

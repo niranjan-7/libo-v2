@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { ModalFrame } from '../ui/ModalFrame';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
 import { api, withSignal } from '../../api/client';
@@ -138,7 +139,7 @@ export const LibraryDirectoryScreen: React.FC<Props> = ({
                 height: '38px',
                 borderRadius: '10px',
                 background: 'var(--accent-soft)',
-                color: 'var(--accent)',
+                color: 'var(--accent-text)',
                 display: 'grid',
                 placeItems: 'center',
               }}
@@ -464,7 +465,7 @@ export const LibraryDirectoryScreen: React.FC<Props> = ({
 
       {/* 4. Request Access Modal */}
       {selectedTargetLib && (
-        <div
+        <ModalFrame label="Request access" onClose={() => setSelectedTargetLib(null)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -488,7 +489,7 @@ export const LibraryDirectoryScreen: React.FC<Props> = ({
               position: 'relative',
             }}
           >
-            <button
+            <button aria-label="Close"
               onClick={() => setSelectedTargetLib(null)}
               style={{
                 position: 'absolute',
@@ -510,7 +511,7 @@ export const LibraryDirectoryScreen: React.FC<Props> = ({
                   height: '38px',
                   borderRadius: '10px',
                   background: 'var(--accent-soft)',
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   display: 'grid',
                   placeItems: 'center',
                 }}
@@ -585,7 +586,7 @@ export const LibraryDirectoryScreen: React.FC<Props> = ({
               </div>
             </form>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </div>
   );

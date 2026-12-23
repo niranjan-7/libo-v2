@@ -100,8 +100,8 @@ describe('BranchCopies', () => {
     const hold = vi.spyOn(api.circulation, 'createReservation').mockResolvedValue({} as ReservationDto);
     render(withProviders(<BranchCopies book={{ ...book(1), availableCopies: 0 }} />));
     expect(await screen.findByText('2 at North')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Collect at North/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Collect at South/ }));
+    expect(screen.queryByRole('button', { name: /Collect it there: North/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Collect it there: South/ }));
     await waitFor(() => expect(hold).toHaveBeenCalledWith('org', 'south', { editionId: 'e1' }));
     fireEvent.click(screen.getByRole('button', { name: /sent here from North/ }));
     expect(sendHere).not.toHaveBeenCalled();

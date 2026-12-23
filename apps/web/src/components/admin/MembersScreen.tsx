@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
+import { ModalFrame } from '../ui/ModalFrame';
 import { useQueryClient } from '@tanstack/react-query';
 import { useQueryState } from '../../lib/useQueryState';
 
@@ -497,7 +498,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                                 height: '32px',
                                 borderRadius: '50%',
                                 background: 'var(--accent-soft)',
-                                color: 'var(--accent)',
+                                color: 'var(--accent-text)',
                                 display: 'grid',
                                 placeItems: 'center',
                                 fontWeight: 700,
@@ -661,7 +662,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
 
       {/* Edit Member Access Modal */}
       {selectedMemberForEdit && (
-        <div
+        <ModalFrame label="Edit member access" onClose={() => !isSavingAccess && setSelectedMemberForEdit(null)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -690,7 +691,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
               position: 'relative',
             }}
           >
-            <button
+            <button aria-label="Close"
               onClick={() => !isSavingAccess && setSelectedMemberForEdit(null)}
               disabled={isSavingAccess}
               style={{
@@ -714,7 +715,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
                   height: '40px',
                   borderRadius: '10px',
                   background: 'var(--accent-soft)',
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   display: 'grid',
                   placeItems: 'center',
                 }}
@@ -731,10 +732,10 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
 
             <form onSubmit={handleSaveAccess} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                <label htmlFor="member-role" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
                   Role Assignment
                 </label>
-                <select
+                <select id="member-role"
                   value={editRole}
                   onChange={(e) => setEditRole(e.target.value as any)}
                   style={{
@@ -764,10 +765,10 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                <label htmlFor="member-status" style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
                   Membership Status
                 </label>
-                <select
+                <select id="member-status"
                   value={editStatus}
                   onChange={(e) => setEditStatus(e.target.value as any)}
                   style={{
@@ -811,7 +812,7 @@ export const MembersScreen: React.FC<MembersScreenProps> = ({
               </div>
             </form>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </div>
   );

@@ -208,14 +208,14 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           onClick={() => handleVote(1)}
           disabled={isVoting}
           aria-pressed={userVote === 1}
-          aria-label={`Helpful review. Currently ${upvotes} upvotes.`}
+          aria-label={`Helpful${upvotes > 0 ? ` (${upvotes})` : ''}: vote for this review`}
           className={`vote-btn ${userVote === 1 ? 'selected' : ''}`}
           style={{
             border: `1px solid ${userVote === 1 ? 'var(--accent)' : 'var(--border)'}`,
             borderRadius: '999px',
             padding: '7px 12px',
             background: userVote === 1 ? 'var(--accent-soft)' : 'var(--surface)',
-            color: userVote === 1 ? 'var(--accent)' : 'var(--muted)',
+            color: userVote === 1 ? 'var(--accent-text)' : 'var(--muted)',
             fontSize: '11px',
             fontWeight: 700,
             cursor: 'pointer',
@@ -234,7 +234,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           onClick={() => handleVote(-1)}
           disabled={isVoting}
           aria-pressed={userVote === -1}
-          aria-label={`Not helpful review. Currently ${downvotes} downvotes.`}
+          aria-label={`Not helpful${downvotes > 0 ? ` (${downvotes})` : ''}: vote against this review`}
           className={`vote-btn down ${userVote === -1 ? 'selected' : ''}`}
           style={{
             border: `1px solid ${userVote === -1 ? 'var(--status-danger-text)' : 'var(--border)'}`,
@@ -259,7 +259,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           type="button"
           onClick={handleCommentToggle}
           aria-expanded={showComments}
-          aria-label={`Toggle comments thread. ${review.commentsCount || comments.length} comments.`}
+          aria-label={`Comments (${comments.length > 0 ? comments.length : review.commentsCount || 0})`}
           style={{
             border: '1px solid var(--border)',
             borderRadius: '999px',
@@ -282,7 +282,6 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
         <button
           type="button"
           onClick={handleShare}
-          aria-label="Share review deep link"
           style={{
             border: '1px solid var(--border)',
             borderRadius: '999px',

@@ -52,7 +52,7 @@ export const ReportSchedules: React.FC<{ orgId: string; libraryId: string }> = (
         size="sm"
         variant="secondary"
         disabled={act.isPending || !emailConfigured}
-        aria-label={`Send ${reportName(s.kind)} now`}
+        aria-label={`Send now: ${reportName(s.kind)}`}
         onClick={() =>
           act.mutate(async () => {
             const { sentTo } = await api.reportSchedules.sendNow(orgId, libraryId, s.scheduleId);
