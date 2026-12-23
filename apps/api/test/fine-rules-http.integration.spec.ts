@@ -2,6 +2,8 @@
 import { DataSource } from 'typeorm';
 import { createHttpFixture, HttpFixture, TestUser } from './helpers/http-fixture';
 import { TenantConnectionService } from '../src/modules/tenant-connection/tenant-connection.service';
+import { AddLoanPlan1700000000014 } from '../src/database/tenant/migrations/1700000000014-AddLoanPlan';
+import { LoanRemindersService } from '../src/modules/circulation/loan-reminders.service';
 import { addDays, loadLibraryCalendar } from '../src/modules/opening-hours/library-calendar';
 
 describe('Flexible fines over HTTP', () => {
@@ -69,6 +71,77 @@ describe('Flexible fines over HTTP', () => {
     expect(log).toMatchObject({ old_value: { maxPerLoan: null }, new_value: { maxPerLoan: 45 } });
     await send(fx.owner, 'put', '/circulation/policy', { dailyOverdueFineRate: 12 }).expect(200);
     expect(await one(`SELECT * FROM "system_audit_logs" WHERE "action" = 'UPDATE_CIRCULATION_POLICY'`)).toBeDefined();
+  });
+
+  describe('by membership plan', () => {
+    const usual = { maxLoans: 5, maxHolds: 5, loanDays: 14, fee: 0, validMonths: null };
+    const plan = async (name: string) => (await send(fx.admin, 'post', '/plans', { name, ...usual }).expect(201)).body.planId as string;
+    const give = (planId: string | null) => send(fx.librarian, 'put', `/members/${fx.readerA.userId}/plan`, { planId }).expect(200);
+    const total = async (loanId: string) =>
+      (await one(`SELECT COALESCE(SUM("amount"), 0)::float AS "sum" FROM "fines" WHERE "loan_id" = $1`, loanId)).sum;
+    /** As if the rules had been saved before the books were late: they never reach back. */
+    const longAgo = () =>
+      db.query(`UPDATE "library_settings" SET "value" = jsonb_set("value", '{versions,0,effectiveFrom}', '"2020-01-01"') WHERE "setting_key" = 'fine_rules'`);
+    afterEach(async () => {
+      await db.query(`UPDATE "library_memberships" SET "plan_id" = NULL, "plan_expires_at" = NULL`);
+      await db.query(`DELETE FROM "membership_plans"`);
+    });
+
+    it('charges a share of the usual fine, and says so in the plans and the reminder', async () => {
+      const student = await plan('Student');
+      await rules({ planRates: [{ planId: student, percent: 201 }] }).expect(400);
+      await rules({ planRates: [{ planId: student, percent: 50 }, { planId: student, percent: 60 }] }).expect(400);
+      const saved = await rules({ planRates: [{ planId: student, percent: 50 }, { planId: fx.lib1, percent: 5 }] }).expect(200);
+      expect(saved.body).toMatchObject({ planRates: [{ planId: student, percent: 50 }], plans: [{ planId: student, name: 'Student' }] });
+      expect((await send(fx.readerA, 'get', '/my-plan').expect(200)).body.plans).toMatchObject([{ name: 'Student', lateFinePercent: 50 }]);
+
+      await longAgo();
+      const before = await late(0, 2);
+      await give(student);
+      const after = await late(1, 2);
+      await sweep();
+      expect([await total(before), await total(after)]).toEqual([20, 10]);
+
+      await db.query(`DELETE FROM "notifications"`);
+      await fx.app.get(LoanRemindersService).sendDueDateReminders(fx.orgId, fx.lib1, { respectQuietHours: false });
+      const news = await db.query(`SELECT "body", "payload"->>'loanId' AS "loanId" FROM "notifications" WHERE "event_type" = 'LOAN_OVERDUE_REMINDER'`);
+      const said = (loanId: string) => news.find((n: any) => n.loanId === loanId).body;
+      expect(said(before)).toMatch(/Fines are ₹10\.00 a day/);
+      expect(said(after)).toMatch(/Fines are ₹5\.00 a day/);
+    });
+
+    it('keeps free days free after the member leaves the plan, and the plan while a book is out on it', async () => {
+      const staff = await plan('Staff');
+      await rules({ planRates: [{ planId: staff, percent: 0 }] }).expect(200);
+      await longAgo();
+      await give(staff);
+      const loanId = await late(0, 3);
+      await sweep();
+      await give(null);
+      await send(fx.admin, 'post', `/plans/${staff}/open`, { open: false }).expect(204);
+      await sweep();
+      expect(await total(loanId)).toBe(0);
+      expect((await one(`SELECT "plan_id" FROM "loans" WHERE "loan_id" = $1`, loanId)).plan_id).toBe(staff);
+    });
+
+    it('counts books that were already out for the plan their reader has at the upgrade', async () => {
+      const student = await plan('Student');
+      const out = await late(0, 1);
+      const back = await late(1, 1);
+      await giveBack(1);
+      await give(student);
+      const runner = db.createQueryRunner();
+      await new AddLoanPlan1700000000014().up(runner);
+      await runner.release();
+      const of = async (id: string) => (await one(`SELECT "plan_id" FROM "loans" WHERE "loan_id" = $1`, id)).plan_id;
+      expect([await of(out), await of(back)]).toEqual([student, null]);
+    });
+
+    it('leaves the rates alone when an app that does not know them saves the rules', async () => {
+      const student = await plan('Student');
+      await rules({ planRates: [{ planId: student, percent: 50 }] }).expect(200);
+      expect((await rules({ gracePeriodDays: 1 }).expect(200)).body).toMatchObject({ gracePeriodDays: 1, planRates: [{ planId: student, percent: 50 }] });
+    });
   });
 
   it('holds an amnesty: no fines for its days, and existing ones waived up to an amount', async () => {

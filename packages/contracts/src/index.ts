@@ -1538,11 +1538,15 @@ export interface FineRulesDto {
   capAtReplacementCost: boolean;
   /** Daily rates that differ from the branch's normal one, by format */
   formatRates: { format: string; dailyRate: number }[];
+  /** What books borrowed on a plan are charged, in percent of the usual rate; 0 for no late fines */
+  planRates: { planId: string; percent: number }[];
 }
 
 export interface FineRulesResponse extends FineRulesDto {
   /** Formats in the catalog, to choose from */
   formats: string[];
+  /** Plans to choose from: open ones, and closed ones someone still has */
+  plans: { planId: string; name: string }[];
 }
 
 export interface FineEventDto {
@@ -1941,6 +1945,8 @@ export interface MembershipPlanDto extends SavePlanRequest {
   active: boolean;
   /** How many members have it now */
   members: number;
+  /** What it charges for late books, in percent of the usual fine */
+  lateFinePercent: number;
 }
 
 export interface MemberPlanDto {

@@ -2,6 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { EntityManager } from 'typeorm';
 import { MemberPlanDto, MembershipPlanDto, MyPlanDto, WalletTransactionType } from '@library/contracts';
 import { formatLibraryDate } from '../../common/library-date';
+import { loadFineRules, planPercent, rulesOn } from '../fines/fine-rules';
+import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import { AuditService } from '../audit/audit.service';
 import { CirculationPolicyService } from '../circulation/circulation-policy.service';
 import { inQuietHours, validTimeZone } from '../circulation/loan-reminders.service';
@@ -30,11 +32,14 @@ export class PlansService {
 
   async list(organizationId: string, libraryId: string, openOnly = false): Promise<MembershipPlanDto[]> {
     const db = await this.tenantConnectionService.getTenantConnection(organizationId);
-    return db.query(
+    const today = (await loadLibraryCalendar(db, libraryId)).localDate(new Date());
+    const rules = rulesOn(await loadFineRules(db, libraryId), today);
+    const plans: Omit<MembershipPlanDto, 'lateFinePercent'>[] = await db.query(
       `SELECT ${PLAN}, (SELECT COUNT(*)::int FROM "library_memberships" m WHERE m."plan_id" = p."plan_id") AS "members"
        FROM "membership_plans" p WHERE p."library_id" = $1 AND (p."active" OR NOT $2) ORDER BY p."active" DESC, p."fee", p."name"`,
       [libraryId, openOnly],
     );
+    return plans.map((p) => ({ ...p, lateFinePercent: planPercent(rules, p.planId) }));
   }
 
   async save(organizationId: string, libraryId: string, actorUserId: string, planId: string | null, dto: SavePlanDto) {
@@ -59,12 +64,13 @@ export class PlansService {
     });
   }
 
-  /** Closing keeps the plan for whoever has it; a plan nobody has is deleted when closed. */
+  /** Closing keeps the plan for whoever has it, or a book borrowed on it; any other is deleted when closed. */
   async setOpen(organizationId: string, libraryId: string, actorUserId: string, planId: string, open: boolean): Promise<void> {
     await this.change(organizationId, async (manager) => {
       await this.lock(manager, libraryId, planId);
       const [{ used }] = await manager.query(
-        `SELECT EXISTS (SELECT 1 FROM "library_memberships" WHERE "plan_id" = $1) AS "used"`,
+        `SELECT EXISTS (SELECT 1 FROM "library_memberships" WHERE "plan_id" = $1)
+             OR EXISTS (SELECT 1 FROM "loans" WHERE "plan_id" = $1 AND "status" IN ('ACTIVE', 'OVERDUE')) AS "used"`,
         [planId],
       );
       if (!open && !used) await manager.query(`DELETE FROM "membership_plans" WHERE "plan_id" = $1`, [planId]);

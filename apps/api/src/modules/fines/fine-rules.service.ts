@@ -34,6 +34,7 @@ export class FineRulesService {
         maxPerLoan: dto.maxPerLoan ?? null,
         capAtReplacementCost: dto.capAtReplacementCost,
         formatRates: dto.formatRates.map(({ format, dailyRate }) => ({ format, dailyRate })),
+        planRates: await this.planRates(manager, libraryId, dto.planRates ?? rulesOn(stored, today).planRates),
       };
       const versions = [...stored.versions.filter((v) => v.effectiveFrom < today), { effectiveFrom: today, rules }];
       await manager.query(
@@ -151,7 +152,20 @@ export class FineRulesService {
        WHERE c."library_id" = $1 AND e."format" IS NOT NULL ORDER BY e."format"`,
       [libraryId],
     );
-    return { ...rulesOn(await loadFineRules(manager, libraryId), today), formats: formats.map((f: any) => f.format) };
+    const plans = await manager.query(
+      `SELECT p."plan_id" AS "planId", p."name" FROM "membership_plans" p
+       WHERE p."library_id" = $1 AND (p."active" OR EXISTS (SELECT 1 FROM "library_memberships" m WHERE m."plan_id" = p."plan_id"))
+       ORDER BY p."active" DESC, p."name"`,
+      [libraryId],
+    );
+    return { ...rulesOn(await loadFineRules(manager, libraryId), today), formats: formats.map((f: any) => f.format), plans };
+  }
+
+  /** Leaves out plans that are gone, and those that charge the usual fine anyway. */
+  private async planRates(manager: EntityManager, libraryId: string, rates: FineRulesDto['planRates']): Promise<FineRulesDto['planRates']> {
+    const plans = await manager.query(`SELECT "plan_id" AS "id" FROM "membership_plans" WHERE "library_id" = $1`, [libraryId]);
+    const known = new Set(plans.map((p: any) => p.id));
+    return rates.filter((r) => r.percent !== 100 && known.has(r.planId)).map(({ planId, percent }) => ({ planId, percent }));
   }
 
   private async readEvents(manager: EntityManager, libraryId: string): Promise<FineEventDto[]> {

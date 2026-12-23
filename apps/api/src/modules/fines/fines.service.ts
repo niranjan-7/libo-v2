@@ -17,7 +17,7 @@ import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 import { DEFAULT_POLICY as CIRCULATION_DEFAULTS } from '../circulation/circulation-policy.service';
 import { gotWorse } from '../copy-care/copy-history';
 import { startAmnesties } from './fine-events';
-import { loadAmnesties, loadFineRules, OverdueDay, overdueCharges } from './fine-rules';
+import { loadAmnesties, loadFineRules, loadNormalRate, OverdueDay, overdueCharges } from './fine-rules';
 import {
   CopyCondition,
   FineDto,
@@ -35,10 +35,6 @@ import {
 } from './dto/fines.dto';
 
 const DEFAULT_DAMAGE_FEE = CIRCULATION_DEFAULTS.damageFee;
-const DEFAULT_POLICY = {
-  dailyOverdueFineRate: 10.0,
-  currencyCode: 'INR',
-};
 
 @Injectable()
 export class FinesService {
@@ -60,23 +56,6 @@ export class FinesService {
       return (result[0] || {}) as T;
     }
     return result as T;
-  }
-
-  private async getCirculationPolicy(manager: EntityManager, libraryId: string) {
-    const rows = await manager.query(
-      `SELECT "value" FROM "library_settings" WHERE "library_id" = $1 AND "setting_key" = 'circulation_policy'`,
-      [libraryId],
-    );
-
-    if (rows.length === 0 || !rows[0].value) {
-      return { ...DEFAULT_POLICY };
-    }
-
-    const val = typeof rows[0].value === 'string' ? JSON.parse(rows[0].value) : rows[0].value;
-    return {
-      dailyOverdueFineRate: Number(val.dailyOverdueFineRate ?? DEFAULT_POLICY.dailyOverdueFineRate),
-      currencyCode: String(val.currencyCode ?? DEFAULT_POLICY.currencyCode),
-    };
   }
 
   /**
@@ -310,8 +289,7 @@ export class FinesService {
     const tenantDs = await this.tenantConnectionService.getTenantConnection(organizationId);
 
     return tenantDs.transaction(async (manager) => {
-      const policy = await this.getCirculationPolicy(manager, libraryId);
-      const dailyRate = policy.dailyOverdueFineRate;
+      const { dailyRate, currencyCode } = await loadNormalRate(manager, libraryId);
       const calendar = await loadLibraryCalendar(manager, libraryId);
       const rules = await loadFineRules(manager, libraryId);
       const amnesties = await loadAmnesties(manager, libraryId);
@@ -356,6 +334,7 @@ export class FinesService {
         const charges = overdueCharges({
           days,
           format: loan.format,
+          planId: loan.plan_id,
           replacementCost: loan.replacementCost,
           normalRate: dailyRate,
           rules,
@@ -397,7 +376,7 @@ export class FinesService {
               libraryId,
               eventType: 'LOAN_OVERDUE_FINE',
               title: `Overdue Fine Assessed: ${loan.bookTitle}`,
-              body: `Your loan for "${loan.bookTitle}" (${loan.barcode}) is overdue. New late fines: ${policy.currencyCode} ${loanNewAmount.toFixed(2)}.`,
+              body: `Your loan for "${loan.bookTitle}" (${loan.barcode}) is overdue. New late fines: ${currencyCode} ${loanNewAmount.toFixed(2)}.`,
               dedupeKey: `notif-overdue-${loan.loan_id}-${todayStr}`,
               payload: { loanId: loan.loan_id, newFinesCount: loanNewFines, amount: loanNewAmount },
             },
@@ -415,7 +394,7 @@ export class FinesService {
       );
 
       this.logger.log(
-        `Overdue fine generator for library ${libraryId}: checked ${overdueLoans.length} overdue loans, generated ${finesGeneratedCount} fines (${policy.currencyCode} ${totalFineAmount.toFixed(2)}).`,
+        `Overdue fine generator for library ${libraryId}: checked ${overdueLoans.length} overdue loans, generated ${finesGeneratedCount} fines (${currencyCode} ${totalFineAmount.toFixed(2)}).`,
       );
 
       return {

@@ -37,7 +37,17 @@ export class FormatRateDto {
   dailyRate!: number;
 }
 
-export class UpdateFineRulesDto implements FineRulesDto {
+export class PlanRateDto {
+  @IsUUID()
+  planId!: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(200)
+  percent!: number;
+}
+
+export class UpdateFineRulesDto implements Omit<FineRulesDto, 'planRates'> {
   @IsInt()
   @Min(0)
   @Max(60)
@@ -59,6 +69,15 @@ export class UpdateFineRulesDto implements FineRulesDto {
   @ValidateNested({ each: true })
   @Type(() => FormatRateDto)
   formatRates!: FormatRateDto[];
+
+  /** Left out: they stay as they are */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique((r: PlanRateDto) => r?.planId, { message: 'Each plan can have only one rate.' })
+  @ValidateNested({ each: true })
+  @Type(() => PlanRateDto)
+  planRates?: PlanRateDto[];
 }
 
 export class CreateFineEventDto implements CreateFineEventRequest {

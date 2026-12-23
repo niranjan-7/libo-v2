@@ -8,7 +8,7 @@ import { Dialog } from '../ui/Dialog';
 import { FormField, Select } from '../ui/Input';
 import { SectionStatus } from '../ui/SectionStatus';
 import { plansKey, usePlans } from './PlansCard';
-import { limitsText, planEndText, priceText } from './planText';
+import { finesText, limitsText, planEndText, priceText } from './planText';
 
 /** Staff give, renew or take away a member's plan. */
 export const MemberPlanDialog: React.FC<{
@@ -54,7 +54,7 @@ export const MemberPlanDialog: React.FC<{
               </FormField>
               {plan && (
                 <p className="home-empty">
-                  {limitsText(plan)}. {priceText(plan, currency)}.
+                  {[limitsText(plan), finesText(plan), priceText(plan, currency)].filter(Boolean).join('. ')}.
                   {plan.fee > 0 && ' Take the fee at the desk: the wallet is not charged.'}
                 </p>
               )}

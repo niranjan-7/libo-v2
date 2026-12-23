@@ -215,8 +215,8 @@ export class LoansService {
         await manager.query(
           `INSERT INTO "loans" (
             "library_id", "copy_id", "reader_user_id", "reservation_id", "checked_out_by_user_id",
-            "checked_out_at", "due_at", "status", "extension_count", "policy_snapshot", "intended_due_at"
-          ) VALUES ($1, $2, $3, $4, $5, NOW(), $6, 'ACTIVE', 0, $7, $8)
+            "checked_out_at", "due_at", "status", "extension_count", "policy_snapshot", "intended_due_at", "plan_id"
+          ) VALUES ($1, $2, $3, $4, $5, NOW(), $6, 'ACTIVE', 0, $7, $8, $9)
           RETURNING *`,
           [
             libraryId,
@@ -227,6 +227,7 @@ export class LoansService {
             dueAt.toISOString(),
             JSON.stringify(policySnapshot),
             intendedDueAt.toISOString(),
+            policy.plan?.planId ?? null,
           ],
         ),
       );
