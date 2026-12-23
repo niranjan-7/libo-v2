@@ -45,6 +45,8 @@ export const emailFor = (runId: string, label: string) => `e2e-${runId}-${label}
 export async function register(runId: string, label: string, name: string): Promise<TestUser> {
   const email = emailFor(runId, label);
   const res = await call('POST', '/auth/register', undefined, { email, password: PASSWORD, displayName: name });
+  // Only the test about the welcome tour wants to be shown around.
+  await call('PUT', '/account/preferences', res.token, { toursDone: ['staff', 'reader'] });
   return { userId: res.user.userId, email, token: res.token, name };
 }
 

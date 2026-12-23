@@ -129,3 +129,16 @@ This document provides transparent disclosure of current system boundaries, appr
 - **Behavior:** Asking for a blind date happens at the desk, by its number. It can't be reserved, because a hold would show the title. Anyone else's hold on the same edition can still take the copy.
 - **Limitation:** A volunteer certificate is printed from the browser and isn't signed or numbered.
 - **Behavior:** A year in books appears in December and changes until the year is over.
+
+---
+
+## 14. Trends, Receipts, Shortcuts and Accessibility
+
+- **Behavior:** Trends are counted at most once an hour for each library and kept in memory, so they are counted again after a restart and by each server process.
+- **Behavior:** The busiest hours cover the last 90 days; everything else covers twelve months. Fines collected leaves out what was waived.
+- **Behavior:** Receipts are printed by the browser, which may show its own print window even when the library chose "Always". Printing without one needs the browser's kiosk printing mode.
+- **Behavior:** Books lent to or returned by one reader within 15 minutes share a receipt until it is printed. When the library chose "Always", each book prints by itself.
+- **Behavior:** A receipt names no reader and no card number, because it is easily left behind.
+- **Behavior:** Shortcuts, tips, the tour and light or dark are saved per person. Accent colour, density and text size stay on the device.
+- **Limitation:** Automated checks (axe, WCAG 2.1 A and AA) run over the main screens in light and dark. They find only part of what the standard asks for, and they don't open every dialog. No test with a screen reader has been done.
+- **Limitation:** A library that picks a very light brand colour can end up with text that is hard to read in light mode.

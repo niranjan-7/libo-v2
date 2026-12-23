@@ -34,7 +34,7 @@ test('a reader gives a book, and it reaches the shelf with their name', async ({
   const desk = await openAs(world.owner, 'suggestions?show=donations');
   await desk.getByRole('button', { name: `Accept ${title}` }).click();
   await dialog(desk, `Accept "${title}"?`).getByRole('button', { name: 'Accept' }).click();
-  await desk.getByRole('button', { name: `${title} is here` }).click();
+  await desk.getByRole('button', { name: `It's here: ${title}` }).click();
   const arrived = dialog(desk, 'Add the book that arrived');
   await arrived.getByRole('button', { name: 'Import 1 book (1 copy)' }).click();
   await arrived.getByRole('button', { name: 'Done' }).click();
