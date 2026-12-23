@@ -3,7 +3,7 @@ import { Client, escapeIdentifier as id } from 'pg';
 import { migrateEverything, migrateTenants } from '../migrate';
 import { adminDatabase, controlPlaneName, controlPlaneServer, Env, Server, tenantServer } from '../servers';
 import { BackupFile, openBackup, stamp } from './backup';
-import { pgTool, withClient } from './pg-tools';
+import { checkVersions, pgTool, withClient } from './pg-tools';
 
 type Say = (line: string) => void;
 const quiet: Say = () => undefined;
@@ -21,6 +21,7 @@ const exists = async (db: Client, database: string) => !!(await db.query(`SELECT
 /** Loads one file into a new database next to the one it is for, which isn't touched. */
 async function load(env: Env, folder: string, server: Server, { database, file }: BackupFile, at: string): Promise<Loaded> {
   const fresh = named(database, 'new', at);
+  await checkVersions(env, 'pg_restore', server, adminDatabase(env));
   await withClient(server, adminDatabase(env), (db) => db.query(`CREATE DATABASE ${id(fresh)}`));
   const loaded = { server, database, fresh };
   try {

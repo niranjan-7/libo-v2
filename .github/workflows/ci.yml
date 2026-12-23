@@ -78,8 +78,16 @@ jobs:
       - name: Apply control-plane migrations
         run: npm run migration:run --workspace=@library/api
 
+      # The runner's own are newer than the server, and backups need the same major version.
+      - name: Install the PostgreSQL 16 client tools
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-16
+
       - name: Integration tests (PostgreSQL)
         run: npm run test:integration
+        env:
+          PG_BIN_DIR: /usr/lib/postgresql/16/bin
 
       - name: Build
         run: npm run build

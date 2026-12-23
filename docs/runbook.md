@@ -1,8 +1,8 @@
 # Running Libo
 
 Commands for the Docker installation start with `docker compose exec api libo`. Without Docker, the same commands are
-`npm run <command> -w apps/api -- <arguments>`; they need `pg_dump` and `pg_restore` of the server's major version or
-newer, on the `PATH` or in `PG_BIN_DIR`.
+`npm run <command> -w apps/api -- <arguments>`; they need `pg_dump` and `pg_restore` of the server's major
+version, such as 16, on the `PATH` or in `PG_BIN_DIR`. With another version they stop and say so.
 
 ## 1. Backups
 

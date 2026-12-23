@@ -60,6 +60,6 @@ organization gets its own.
 | Setting | What it does |
 | :--- | :--- |
 | `BACKUP_DIR` | Where `backup` writes when no folder is given; `backups` otherwise. |
-| `PG_BIN_DIR` | Folder with `pg_dump` and `pg_restore`, when they aren't on the `PATH`. |
+| `PG_BIN_DIR` | Folder with `pg_dump` and `pg_restore` of the server's major version, when those on the `PATH` are missing or of another version. |
 | `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD` | A database administrator, for `db:role`. Don't keep these in `.env`. |
 | `API_PROXY_TARGET` | Where the web app's development server sends API calls; `http://localhost:3000` otherwise. |

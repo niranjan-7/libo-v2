@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'fs/promises';
 import * as path from 'path';
 import { controlPlaneName, controlPlaneServer, Env, Server, tenantServer } from '../servers';
-import { pgTool, sha256, withClient } from './pg-tools';
+import { checkVersions, pgTool, sha256, withClient } from './pg-tools';
 
 export interface BackupFile {
   database: string;
@@ -37,9 +37,10 @@ export const stamp = (at: Date) => at.toISOString().slice(0, 19).replace(/[-:]/g
 export async function backUp(env: Env, into: string, say: (line: string) => void = () => undefined, now = new Date()): Promise<string> {
   const folder = path.resolve(into, `libo-${stamp(now)}`);
   const unfinished = `${folder}.unfinished`;
-  await mkdir(path.join(unfinished, 'organizations'), { recursive: true, mode: 0o700 });
   const control = controlPlaneServer(env);
   const controlDb = controlPlaneName(env);
+  await checkVersions(env, 'pg_dump', control, controlDb);
+  await mkdir(path.join(unfinished, 'organizations'), { recursive: true, mode: 0o700 });
 
   const dump = async (server: Server, database: string, file: string): Promise<BackupFile> => {
     const target = path.join(unfinished, file);
