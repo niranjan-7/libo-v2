@@ -1,4 +1,5 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CatalogSuggestionDto } from '@library/contracts';
 import { Search } from 'lucide-react';
@@ -21,6 +22,11 @@ export const SearchBox: React.FC<{
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const typed = useDebouncedValue(value.trim());
+  // Asked for with the search shortcut
+  const focusAsked = (useLocation().state as { focusSearch?: number } | null)?.focusSearch;
+  useEffect(() => {
+    if (focusAsked) document.getElementById(`${id}-field`)?.focus();
+  }, [focusAsked, id]);
   const { data } = useQuery({
     queryKey: ['catalog', orgId, libraryId, 'suggestions', typed.toLowerCase()],
     queryFn: ({ signal }) => withSignal(signal, () => discoveryApi.suggest(orgId!, libraryId!, typed)),
@@ -41,6 +47,7 @@ export const SearchBox: React.FC<{
   return (
     <div className="search-box" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && close()}>
       <TextInput
+        id={`${id}-field`}
         role="combobox"
         aria-label="Search the catalog"
         aria-expanded={options.length > 0}

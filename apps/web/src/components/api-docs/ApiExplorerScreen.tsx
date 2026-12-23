@@ -1125,7 +1125,7 @@ export const ApiExplorerScreen: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
               <span style={{ color: 'var(--muted)', fontWeight: 650 }}>Base URL:</span>
-              <code style={{ background: 'var(--canvas)', padding: '2px 7px', borderRadius: '5px', fontWeight: 700, color: 'var(--accent)' }}>
+              <code style={{ background: 'var(--canvas)', padding: '2px 7px', borderRadius: '5px', fontWeight: 700, color: 'var(--accent-text)' }}>
                 http://localhost:3000
               </code>
             </div>
@@ -1150,7 +1150,7 @@ export const ApiExplorerScreen: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--muted)', fontSize: '11px' }}>
-            <Sparkles size={13} color="var(--accent)" />
+            <Sparkles size={13} color="var(--accent-text)" />
             <span>Active auth token injected automatically into "Try It Out"</span>
           </div>
         </div>
@@ -1231,7 +1231,7 @@ export const ApiExplorerScreen: React.FC = () => {
               border: '1px solid',
               borderColor: selectedTag === 'ALL' ? 'var(--accent)' : 'var(--border)',
               background: selectedTag === 'ALL' ? 'var(--accent-soft)' : 'var(--surface)',
-              color: selectedTag === 'ALL' ? 'var(--accent)' : 'var(--text)',
+              color: selectedTag === 'ALL' ? 'var(--accent-text)' : 'var(--text)',
             }}
           >
             All Categories ({API_ENDPOINTS.length})
@@ -1252,7 +1252,7 @@ export const ApiExplorerScreen: React.FC = () => {
                   border: '1px solid',
                   borderColor: isSel ? 'var(--accent)' : 'var(--border)',
                   background: isSel ? 'var(--accent-soft)' : 'var(--surface)',
-                  color: isSel ? 'var(--accent)' : 'var(--text)',
+                  color: isSel ? 'var(--accent-text)' : 'var(--text)',
                 }}
               >
                 {t} ({count})
@@ -1500,7 +1500,7 @@ export const ApiExplorerScreen: React.FC = () => {
                               style={{
                                 background: 'transparent',
                                 border: 'none',
-                                color: 'var(--accent)',
+                                color: 'var(--accent-text)',
                                 fontSize: '11px',
                                 fontWeight: 700,
                                 cursor: 'pointer',

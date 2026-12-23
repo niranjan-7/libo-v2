@@ -144,7 +144,7 @@ export const ReservationsTab: React.FC<{
                           <td style={td}>
                             {res.assignedBarcode ? (
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontFamily: 'monospace', fontWeight: 600 }}>
-                                <Barcode size={14} color="var(--accent)" />
+                                <Barcode size={14} color="var(--accent-text)" />
                                 {res.assignedBarcode}
                               </div>
                             ) : (

@@ -6,6 +6,7 @@ import { ReadingHistoryItemDto, ReadingYearDto } from '@library/contracts';
 import { api, withSignal } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatMonth } from '../../lib/dates';
+import { Tip } from '../preferences/Tip';
 import { paths } from '../shell/navigation';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -128,10 +129,11 @@ export const ReadingScreen: React.FC = () => {
                 )}
 
                 {data.items.length === 0 ? (
-                  <EmptyState
+                  <><EmptyState
                     title={`No books returned in ${data.year}`}
                     description="A book shows up here once you've returned it."
                   />
+<Tip>Set a goal for the year, and keep quotes and notes from the books you read.</Tip></>
                 ) : (
                   <>
                     <Card title={`${books(data.booksFinished)} in ${data.year}`} subtitle="By genre">

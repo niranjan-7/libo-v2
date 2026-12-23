@@ -22,7 +22,7 @@ export const WishlistButton: React.FC<{ bookId: string; title: string; compact?:
       disabled={!query.data || toggle.isPending}
       onClick={() => toggle.mutate({ bookId, title, listed })}
     >
-      <Heart size={compact ? 15 : 16} fill={listed ? 'currentColor' : 'none'} color="var(--accent)" aria-hidden="true" />
+      <Heart size={compact ? 15 : 16} fill={listed ? 'currentColor' : 'none'} color="var(--accent-text)" aria-hidden="true" />
       {!compact && label}
     </button>
   );

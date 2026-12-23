@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Bell, Code2, Library, LogOut, Menu, Moon, Palette, Search, Shield, Sun } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../theme/ThemeContext';
+import { useThemeMode } from '../preferences/useThemeMode';
 import { useBranding } from '../branding/useBranding';
 import { paths, rolePillClass, titleForPath } from './navigation';
 import { useLibraryModel } from './useLibraryModel';
@@ -26,7 +27,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenQuickFind,
 }) => {
   const { user, logout } = useAuth();
-  const { theme, toggleDarkMode } = useTheme();
+  const { theme } = useTheme();
+  const setThemeMode = useThemeMode();
   const { accessibleLibraries, effectiveRole, roleLabel, currentBranchName } = useLibraryModel();
   const branding = useBranding();
   const navigate = useNavigate();
@@ -81,7 +83,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </nav>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-          <Library size={16} color="var(--accent)" />
+          <Library size={16} color="var(--accent-text)" />
           <strong style={{ color: 'var(--text)', fontSize: '13px' }}>Library Platform Hub</strong>
           <span style={{ color: 'var(--muted)', opacity: 0.6 }}>/</span>
           <span style={{ color: 'var(--muted)', fontSize: '12px' }}>{title}</span>
@@ -116,11 +118,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         className="icon-btn"
         style={{ position: 'relative' }}
         title="View notifications"
-        aria-label={`Notifications ${unreadCount > 0 ? `(${unreadCount} unread)` : ''}`}
+        aria-label={unreadCount > 0 ? `${unreadCount > 99 ? '99+' : unreadCount} unread notifications` : 'Notifications'}
       >
         <Bell size={16} />
         {unreadCount > 0 && (
           <span
+            aria-hidden="true"
             style={{
               position: 'absolute',
               top: '-3px',
@@ -151,7 +154,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <Code2 size={13} /> APIs
       </NavLink>
 
-      <button onClick={toggleDarkMode} className="icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">
+      <button onClick={() => setThemeMode(theme.darkMode ? 'light' : 'dark')} className="icon-btn" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">
         {theme.darkMode ? <Sun size={15} /> : <Moon size={15} />}
       </button>
 

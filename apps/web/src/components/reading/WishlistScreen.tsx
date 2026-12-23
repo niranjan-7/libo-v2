@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { usePlaceHold } from '../circulation/usePlaceHold';
 import { paths } from '../shell/navigation';
 import { Button, IconButton } from '../ui/Button';
+import { Tip } from '../preferences/Tip';
 import { SectionStatus } from '../ui/SectionStatus';
 import { EmptyState } from '../ui/StateIndicators';
 import { BookRow } from './BookRow';
@@ -39,11 +40,12 @@ export const WishlistScreen: React.FC = () => {
         {(items) =>
           items.length === 0 ? (
             <>
-              <EmptyState
+              <><EmptyState
                 icon={<Heart size={22} />}
                 title="Nothing on your list yet"
                 description="Tap the heart on any book to keep it here."
               />
+<Tip>Books that are on the shelf right now come first on this list.</Tip></>
               <p style={{ textAlign: 'center' }}>
                 <Link to={paths.librarySection(libraryId, 'catalog')}>Browse the catalog</Link>
               </p>

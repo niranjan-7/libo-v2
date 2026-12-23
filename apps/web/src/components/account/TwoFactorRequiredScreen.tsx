@@ -14,7 +14,7 @@ export const TwoFactorRequiredScreen: React.FC = () => {
   return (
     <main className="narrow-page">
       <Card style={{ padding: '28px' }}>
-        <ShieldCheck size={32} color="var(--accent)" aria-hidden="true" />
+        <ShieldCheck size={32} color="var(--accent-text)" aria-hidden="true" />
         <h1>Set up two-step sign-in</h1>
         <p>
           Owners and admins can see everyone's records, so a password alone isn't enough. From now on you'll also enter a code from an app

@@ -74,7 +74,7 @@ export const PlansCard: React.FC = () => {
                       <Button
                         size="sm"
                         variant="ghost"
-                        aria-label={`${p.active ? (p.members ? 'Close' : 'Delete') : 'Open'} ${p.name}`}
+                        aria-label={`${p.active ? (p.members ? 'Close' : 'Delete') : 'Open again'}: ${p.name}`}
                         disabled={setOpen.isPending}
                         onClick={() => setOpen.mutate(p)}
                       >

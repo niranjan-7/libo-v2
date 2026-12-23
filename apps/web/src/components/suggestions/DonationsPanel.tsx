@@ -132,7 +132,7 @@ export const DonationsPanel: React.FC = () => {
                       </Button>
                     )}
                     {isStaff && d.status === 'ACCEPTED' && (
-                      <Button size="sm" variant="primary" aria-label={`${d.title} is here`} onClick={() => setArrived(d)}>
+                      <Button size="sm" variant="primary" aria-label={`It's here: ${d.title}`} onClick={() => setArrived(d)}>
                         It's here
                       </Button>
                     )}

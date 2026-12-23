@@ -10,6 +10,7 @@ import { useToast } from '../../ui/Toast';
 import { CameraScanButton } from '../../scanner/CameraScanner';
 import { useCirculationPolicy, useDeskIds, useRefreshDesk } from './queries';
 import { useUndoToast } from './useUndoToast';
+import { offerReceipt } from '../../../lib/receipts';
 
 export const ReturnDialog: React.FC<{ isOpen: boolean; barcode: string; onClose: () => void }> = ({
   isOpen,
@@ -63,6 +64,7 @@ export const ReturnDialog: React.FC<{ isOpen: boolean; barcode: string; onClose:
       if (loan && res.damageFee) setWorse({ loan, fee: res.damageFee });
       else onClose();
       refresh();
+      if (loan) offerReceipt({ title: 'Returned', group: `in-${loan.readerUserId}`, line: { text: loan.bookTitle, detail: loan.barcode } });
     },
     onError: (err: Error) => showToast(err.message || 'Return failed', 'error'),
   });

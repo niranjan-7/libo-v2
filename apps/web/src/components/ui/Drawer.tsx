@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
+import { useModalFocus } from './useModalFocus';
 
 export interface DrawerProps {
   isOpen: boolean;
@@ -25,6 +26,9 @@ export const Drawer: React.FC<DrawerProps> = ({
   footer,
   children,
 }) => {
+  const ref = useRef<HTMLElement>(null);
+  const titleId = useId();
+  useModalFocus(ref, isOpen);
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -59,6 +63,11 @@ export const Drawer: React.FC<DrawerProps> = ({
       {/* Drawer */}
       <aside
         className={`settings-drawer ${isOpen ? 'open' : ''}`}
+        ref={ref}
+        tabIndex={-1}
+        role={isOpen ? 'dialog' : undefined}
+        aria-modal={isOpen || undefined}
+        aria-labelledby={isOpen && title ? titleId : undefined}
         aria-hidden={!isOpen}
         style={{
           width,
@@ -70,7 +79,7 @@ export const Drawer: React.FC<DrawerProps> = ({
           <div style={{ flex: 1, minWidth: 0 }}>
             {eyebrow && <div className="eyebrow">{eyebrow}</div>}
             {title && (
-              <h2 style={{ margin: '2px 0 3px', fontSize: '20px', letterSpacing: '-0.04em' }}>
+              <h2 id={titleId} style={{ margin: '2px 0 3px', fontSize: '20px', letterSpacing: '-0.04em' }}>
                 {title}
               </h2>
             )}

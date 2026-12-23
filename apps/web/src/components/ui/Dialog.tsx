@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from './Button';
+import { useModalFocus } from './useModalFocus';
 
 /** Open dialogs, innermost last. */
 const openDialogs: symbol[] = [];
@@ -27,6 +28,8 @@ export const Dialog: React.FC<DialogProps> = ({
   children,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useModalFocus(dialogRef, isOpen);
   // Latest onClose without re-running the effect (which would reorder the stack) on every render.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -65,6 +68,7 @@ export const Dialog: React.FC<DialogProps> = ({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={title ? titleId : undefined}
       style={{
         position: 'fixed',
         inset: 0,
@@ -82,7 +86,9 @@ export const Dialog: React.FC<DialogProps> = ({
     >
       <div
         ref={dialogRef}
+        tabIndex={-1}
         style={{
+          outline: 'none',
           background: 'var(--surface)',
           borderRadius: 'var(--radius)',
           border: '1px solid var(--border)',
@@ -114,7 +120,7 @@ export const Dialog: React.FC<DialogProps> = ({
                   height: '38px',
                   borderRadius: '12px',
                   background: 'var(--accent-soft)',
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   display: 'grid',
                   placeItems: 'center',
                   flexShrink: 0,
@@ -125,7 +131,7 @@ export const Dialog: React.FC<DialogProps> = ({
             )}
             <div>
               {title && (
-                <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, letterSpacing: '-0.02em' }}>
+                <h2 id={titleId} style={{ margin: 0, fontSize: '18px', fontWeight: 800, letterSpacing: '-0.02em' }}>
                   {title}
                 </h2>
               )}

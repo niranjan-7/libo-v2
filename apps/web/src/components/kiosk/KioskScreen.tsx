@@ -90,7 +90,7 @@ export const KioskScreen: React.FC = () => {
 
       {!card ? (
         <div className="kiosk-panel">
-          <IdCard size={44} color="var(--accent)" aria-hidden="true" />
+          <IdCard size={44} color="var(--accent-text)" aria-hidden="true" />
           <h1>Borrow your books here</h1>
           <p>Scan your library card to start.</p>
           <ScanBox key="card" kind="card" label="Library card number" busy={read.isPending} paused={leaving} onScan={(text) => read.mutate(text)} />
@@ -98,7 +98,7 @@ export const KioskScreen: React.FC = () => {
         </div>
       ) : done ? (
         <div className="kiosk-panel">
-          <BookCheck size={44} color="var(--accent)" aria-hidden="true" />
+          <BookCheck size={44} color="var(--accent-text)" aria-hidden="true" />
           <h1>{loans.length === 0 ? 'Nothing borrowed' : `Enjoy your ${loans.length === 1 ? 'book' : 'books'}!`}</h1>
           <LoanList loans={loans} />
           <div className="kiosk-actions">
@@ -114,7 +114,7 @@ export const KioskScreen: React.FC = () => {
         </div>
       ) : (
         <div className="kiosk-panel">
-          <ScanBarcode size={44} color="var(--accent)" aria-hidden="true" />
+          <ScanBarcode size={44} color="var(--accent-text)" aria-hidden="true" />
           <h1>Hello{card.reader.firstName && `, ${card.reader.firstName}`}</h1>
           {card.reader.blocked ? (
             <p role="alert">{card.reader.blocked}</p>

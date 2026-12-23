@@ -2,7 +2,7 @@ import React from 'react';
 import { useTheme } from '../../theme/ThemeContext';
 import { COLOR_SWATCHES, THEME_PRESETS, ThemePresetId, DensityMode, FontSizeScale } from '../../theme/tokens';
 import { Drawer } from '../ui/Drawer';
-import { Switch } from '../ui/Switch';
+import { ThemeModeChoice } from '../preferences/PreferenceCards';
 import { Button } from '../ui/Button';
 import { Sparkles, ArrowRight } from 'lucide-react';
 
@@ -16,7 +16,6 @@ export const AppearanceDrawer: React.FC<AppearanceDrawerProps> = ({ isOpen, onCl
     theme,
     setPreset,
     setAccent,
-    setDarkMode,
     setDensity,
     setRadius,
     setFontSize,
@@ -139,12 +138,7 @@ export const AppearanceDrawer: React.FC<AppearanceDrawerProps> = ({ isOpen, onCl
 
       {/* 4. Dark Appearance Mode */}
       <div className="style-section" style={{ borderBottom: 'none' }}>
-        <Switch
-          checked={theme.darkMode}
-          onChange={setDarkMode}
-          label="Dark appearance"
-          description="Easy on the eyes, day or night."
-        />
+        <ThemeModeChoice />
       </div>
 
       {/* 5. Footer Actions */}
@@ -163,7 +157,7 @@ export const AppearanceDrawer: React.FC<AppearanceDrawerProps> = ({ isOpen, onCl
       </div>
 
       <p style={{ marginTop: '16px', color: 'var(--muted)', fontSize: '11px', lineHeight: 1.5 }}>
-        Settings apply instantly to CSS custom properties and are preserved locally.
+        Changes show at once. Light or dark follows you to every device; the rest stays on this one.
       </p>
     </Drawer>
   );

@@ -460,7 +460,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                     height: '32px',
                     borderRadius: '8px',
                     background: 'var(--accent-soft)',
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     display: 'grid',
                     placeItems: 'center',
                   }}
@@ -578,6 +578,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                 />
                 {mapSearchQuery && (
                   <button
+                    aria-label="Clear search"
                     onClick={() => setMapSearchQuery('')}
                     style={{
                       position: 'absolute',
@@ -607,7 +608,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                     border: '1px solid',
                     borderColor: filterGenre === 'ALL' ? 'var(--accent)' : 'var(--border)',
                     background: filterGenre === 'ALL' ? 'var(--accent-soft)' : 'var(--surface)',
-                    color: filterGenre === 'ALL' ? 'var(--accent)' : 'var(--text)',
+                    color: filterGenre === 'ALL' ? 'var(--accent-text)' : 'var(--text)',
                     cursor: 'pointer',
                   }}
                 >
@@ -627,7 +628,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                         border: '1px solid',
                         borderColor: isSel ? 'var(--accent)' : 'var(--border)',
                         background: isSel ? 'var(--accent-soft)' : 'var(--surface)',
-                        color: isSel ? 'var(--accent)' : 'var(--text)',
+                        color: isSel ? 'var(--accent-text)' : 'var(--text)',
                         cursor: 'pointer',
                       }}
                     >
@@ -650,7 +651,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                     borderRadius: '8px',
                     padding: '4px 10px',
                     fontSize: '11px',
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                     fontWeight: 700,
                   }}
                 >
@@ -971,7 +972,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                       >
                         {/* Rack Header: Code + Status Check/Hot */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ fontSize: '10px', textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 800 }}>
+                          <span style={{ fontSize: '10px', textTransform: 'uppercase', color: 'var(--text)', fontWeight: 800 }}>
                             #{rackCode}
                           </span>
                           {showHeatmap && isPeak ? (
@@ -992,7 +993,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                               <Flame size={10} /> HOT
                             </span>
                           ) : isSelected ? (
-                            <CheckCircle2 size={13} style={{ color: 'var(--accent)' }} />
+                            <CheckCircle2 size={13} style={{ color: 'var(--accent-text)' }} />
                           ) : null}
                         </div>
 
@@ -1064,10 +1065,10 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                                 width: '6px',
                                 height: '6px',
                                 borderRadius: '50%',
-                                background: hasCopies ? '#10b981' : 'var(--muted)',
+                                background: hasCopies ? 'var(--text)' : 'var(--muted)',
                               }}
                             />
-                            <span style={{ fontSize: '10px', fontWeight: 650, color: hasCopies ? '#10b981' : 'var(--muted)' }}>
+                            <span style={{ fontSize: '10px', fontWeight: 650, color: hasCopies ? 'var(--text)' : 'var(--muted)' }}>
                               {availCopies} {availCopies === 1 ? 'copy' : 'copies'}
                             </span>
                           </div>
@@ -1135,7 +1136,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                     gap: '4px',
                     background: 'transparent',
                     border: 'none',
-                    color: 'var(--accent)',
+                    color: 'var(--accent-text)',
                   }}
                   title="Fit Entire Floor Plan to Viewport"
                 >
@@ -1208,7 +1209,7 @@ export const FloorPlanScreen: React.FC<FloorPlanScreenProps> = ({
                           borderRadius: '8px',
                           border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border)',
                           background: isSelected ? 'var(--accent-soft)' : 'var(--canvas)',
-                          color: isSelected ? 'var(--accent)' : 'var(--text)',
+                          color: isSelected ? 'var(--accent-text)' : 'var(--text)',
                           fontSize: '11px',
                           fontWeight: 700,
                           cursor: 'pointer',

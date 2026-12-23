@@ -11,6 +11,7 @@ import { Switch } from '../ui/Switch';
 import { LoadingState } from '../ui/StateIndicators';
 import { useToast } from '../ui/Toast';
 import { BrandingCard } from '../branding/BrandingCard';
+import { DeskOptionsCard } from '../receipts/DeskOptionsCard';
 import { SeatsCard } from '../seats/SeatsCard';
 import { RolesCard } from '../roles/RolesCard';
 import { PlansCard } from '../plans/PlansCard';
@@ -158,6 +159,7 @@ export const BranchSettingsScreen: React.FC = () => {
       <OpeningHoursCard canEdit={isStaff} />
       <BrandingCard />
       <SeatsCard />
+      <DeskOptionsCard />
       <PlansCard />
       <RolesCard />
       <FineRulesCard canEdit={isStaff} />
@@ -166,7 +168,7 @@ export const BranchSettingsScreen: React.FC = () => {
         {/* Left: Circulation & Financial Lending Rules */}
         <Card style={{ padding: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-            <div style={{ padding: '8px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+            <div style={{ padding: '8px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
               <Clock size={18} />
             </div>
             <div>
@@ -330,6 +332,7 @@ export const BranchSettingsScreen: React.FC = () => {
                   </span>
                 </div>
                 <Switch
+                  aria-label="Require borrow history"
                   checked={reviewPolicy.requireBorrowHistory}
                   onChange={(checked) => setReviewPolicy({ ...reviewPolicy, requireBorrowHistory: checked })}
                   disabled={!isStaff}
@@ -360,7 +363,7 @@ export const BranchSettingsScreen: React.FC = () => {
           {/* Branch Information */}
           <Card style={{ padding: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-              <div style={{ padding: '8px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+              <div style={{ padding: '8px', borderRadius: '8px', background: 'var(--accent-soft)', color: 'var(--accent-text)' }}>
                 <Library size={18} />
               </div>
               <div>

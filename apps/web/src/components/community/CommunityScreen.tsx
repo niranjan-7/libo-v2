@@ -1,4 +1,5 @@
 import React, { Suspense, useState, useEffect } from 'react';
+import { ModalFrame } from '../ui/ModalFrame';
 import { useQuery } from '@tanstack/react-query';
 import { lazyScreen } from '../../lib/lazyScreens';
 import { useQueryState } from '../../lib/useQueryState';
@@ -407,7 +408,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
                   </div>
 
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent)' }}>
+                    <div style={{ fontSize: '22px', fontWeight: 800, color: 'var(--accent-text)' }}>
                       {selectedCollection.books?.length || 0}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--muted)' }}>Curated Titles</div>
@@ -452,7 +453,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
                             placeItems: 'center',
                             fontSize: '13px',
                             fontWeight: 800,
-                            color: 'var(--accent)',
+                            color: 'var(--accent-text)',
                           }}
                         >
                           #{b.position}
@@ -681,7 +682,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
                       height: '42px',
                       borderRadius: '12px',
                       background: 'var(--accent-soft)',
-                      color: 'var(--accent)',
+                      color: 'var(--accent-text)',
                       display: 'grid',
                       placeItems: 'center',
                     }}
@@ -695,7 +696,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
                     <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'block' }}>
                       {b.description}
                     </span>
-                    <span style={{ fontSize: '10px', color: 'var(--accent)', fontWeight: 650, marginTop: '2px', display: 'block' }}>
+                    <span style={{ fontSize: '10px', color: 'var(--accent-text)', fontWeight: 650, marginTop: '2px', display: 'block' }}>
                       Earned {formatDate(b.earnedAt)}
                     </span>
                   </div>
@@ -800,7 +801,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
 
       {/* CREATE COLLECTION MODAL */}
       {showCreateModal && (
-        <div
+        <ModalFrame label="Create a book list" onClose={() => setShowCreateModal(false)}
           style={{
             position: 'fixed',
             inset: 0,
@@ -811,8 +812,6 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
             padding: '16px',
             backdropFilter: 'blur(4px)',
           }}
-          role="dialog"
-          aria-modal="true"
         >
           <div
             style={{
@@ -890,10 +889,10 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 650, marginBottom: '6px' }}>
+                <label htmlFor="list-visibility" style={{ display: 'block', fontSize: '12px', fontWeight: 650, marginBottom: '6px' }}>
                   Visibility
                 </label>
-                <select
+                <select id="list-visibility"
                   value={createVisibility}
                   onChange={(e) => setCreateVisibility(e.target.value as CollectionVisibility)}
                   style={{
@@ -927,7 +926,7 @@ export const CommunityScreen: React.FC<CommunityScreenProps> = ({ onSelectBook }
               </div>
             </form>
           </div>
-        </div>
+        </ModalFrame>
       )}
     </div>
   );

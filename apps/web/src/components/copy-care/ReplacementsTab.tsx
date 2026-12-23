@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../lib/dates';
 import { useCirculationPolicy } from '../circulation/desk/queries';
+import { Tip } from '../preferences/Tip';
 import { Button } from '../ui/Button';
 import { Pill, PillVariant } from '../ui/Pill';
 import { PromptDialog } from '../ui/PromptDialog';
@@ -79,10 +80,11 @@ export const ReplacementsTab: React.FC<{
       <SectionStatus query={show === 'open' ? open : closed} loadingMessage="Loading replacements...">
         {({ items }) =>
           items.length === 0 ? (
-            <EmptyState
+            <><EmptyState
               title={show === 'open' ? 'Nothing to replace' : 'No closed requests yet'}
               description="Ask for a replacement when a copy comes back damaged, when a loan is lost, or from Copy Inventory."
             />
+<Tip>Record a copy's condition when it comes back. Copies that keep getting worse show up under Condition alerts.</Tip></>
           ) : (
             <CareTable headings={['Copy', 'Why', 'Estimated cost', 'Status', 'Requested', show === 'open' ? 'Next step' : 'Outcome']}>
               {items.map((r) => (

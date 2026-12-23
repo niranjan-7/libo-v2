@@ -2,7 +2,7 @@ import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { PageSkeleton } from '../ui/StateIndicators';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { lazyScreen, preloadScreens } from '../../lib/lazyScreens';
-import { Outlet, matchPath, useLocation, useSearchParams } from 'react-router-dom';
+import { Outlet, matchPath, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { CreateOrgModal } from '../CreateOrgModal';
 import { CreateLibraryModal } from '../CreateLibraryModal';
 import { InviteMemberModal } from '../InviteMemberModal';
@@ -15,9 +15,17 @@ import { useLibraryModel } from './useLibraryModel';
 import { useKeepCardForOffline } from '../library-card/savedCards';
 import { NotificationsDrawer, useNotifications } from './NotificationsDrawer';
 import { ShellActions, ShellProvider } from './ShellContext';
-import { titleForPath } from './navigation';
+import { paths, titleForPath } from './navigation';
+import { useCan } from './useCan';
+import type { DeskAction } from '../circulation/CirculationDeskScreen';
+import { usePreferences } from '../preferences/usePreferences';
+import { useShortcuts } from '../preferences/useShortcuts';
+import { useTheme } from '../../theme/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 
+const ShortcutsDialog = lazyScreen(() => import('../preferences/ShortcutsDialog'), 'ShortcutsDialog');
+const ReceiptHost = lazyScreen(() => import('../receipts/ReceiptHost'), 'ReceiptHost');
+const WelcomeTour = lazyScreen(() => import('../tour/WelcomeTour'), 'WelcomeTour');
 const QuickFind = lazyScreen(() => import('./QuickFind'), 'QuickFind');
 
 /** Signed-in layout: sidebar (library or hub), top bar, page outlet, shared dialogs. */
@@ -71,6 +79,27 @@ export const AppShell: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [canQuickFind]);
+
+  // The theme chosen on another device
+  const { preferences } = usePreferences();
+  const { setMode } = useTheme();
+  const themeElsewhere = preferences?.theme;
+  useEffect(() => {
+    if (themeElsewhere) setMode(themeElsewhere);
+  }, [themeElsewhere, setMode]);
+
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const navigate = useNavigate();
+  const can = useCan();
+  const toDesk = (open: DeskAction) => () => navigate(paths.librarySection(libraryId!, 'circulation'), { state: { open, at: Date.now() } });
+  useShortcuts({
+    help: () => setShowShortcuts(true),
+    ...(isOpenLibrary && {
+      search: canQuickFind ? () => setShowQuickFind(true) : () => navigate(paths.librarySection(libraryId, 'catalog'), { state: { focusSearch: Date.now() } }),
+      ...(can('CHECKOUT') && { checkout: toDesk('checkout') }),
+      ...(can('CHECK_IN') && { return: toDesk('return') }),
+    }),
+  });
 
   // Close the mobile menu whenever the page changes.
   useEffect(() => setIsMobileOpen(false), [location.pathname]);
@@ -135,6 +164,11 @@ export const AppShell: React.FC = () => {
             />
           </Suspense>
         )}
+        <Suspense fallback={null}>
+          {showShortcuts && <ShortcutsDialog isStaff={isOpenLibrary && can('CHECK_IN', 'CHECKOUT')} onClose={() => setShowShortcuts(false)} />}
+          {isOpenLibrary && <ReceiptHost />}
+          {isOpenLibrary && <WelcomeTour name={isReader ? 'reader' : 'staff'} />}
+        </Suspense>
         <CreateOrgModal isOpen={showCreateOrg} onClose={() => setShowCreateOrg(false)} />
         <CreateLibraryModal isOpen={showCreateLibrary} onClose={() => setShowCreateLibrary(false)} />
         <InviteMemberModal isOpen={showInvite} onClose={() => setShowInvite(false)} />

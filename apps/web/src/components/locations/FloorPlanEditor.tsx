@@ -841,7 +841,7 @@ export const FloorPlanEditor: React.FC<FloorPlanEditorProps> = ({
           <Card style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Layers size={16} style={{ color: 'var(--accent)' }} />
+                <Layers size={16} style={{ color: 'var(--accent-text)' }} />
                 <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>
                   {selectedElement ? 'Element Properties' : 'Inspector'}
                 </h3>

@@ -38,7 +38,7 @@ export const HoldForChild: React.FC<{ book: BookWorkDto }> = ({ book }) => {
   return (
     <Card style={{ padding: '14px 20px' }}>
       <div className="event-row">
-        <Baby size={18} color="var(--accent)" aria-hidden="true" />
+        <Baby size={18} color="var(--accent-text)" aria-hidden="true" />
         <span style={{ flex: '1 1 160px' }}>Place a hold on {children.length > 1 ? "a child's" : `${child.name}'s`} card</span>
         {children.length > 1 && (
           <Select

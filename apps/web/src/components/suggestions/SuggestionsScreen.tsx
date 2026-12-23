@@ -7,6 +7,7 @@ import { api, withSignal } from '../../api/client';
 import { formatDate } from '../../lib/dates';
 import { ImportBooksDialog } from '../catalog/ImportBooksDialog';
 import { useDeskIds } from '../circulation/desk/queries';
+import { Tip } from '../preferences/Tip';
 import { paths } from '../shell/navigation';
 import { useCan } from '../shell/useCan';
 import { DonationsPanel } from './DonationsPanel';
@@ -96,10 +97,11 @@ export const SuggestionsScreen: React.FC = () => {
       <SectionStatus query={query} loadingMessage="Loading suggestions...">
         {(items) =>
           items.length === 0 ? (
-            <EmptyState
+            <><EmptyState
               title={show === 'open' ? 'No suggestions yet' : 'Nothing here yet'}
               description={show === 'open' ? 'Be the first to ask for a book.' : 'Suggestions the library has decided on end up here.'}
             />
+<Tip>Have the book already? You can give it to the library under “Give a book”.</Tip></>
           ) : (
             <Card style={{ padding: '4px 20px' }}>
               <ul className="suggestion-list">

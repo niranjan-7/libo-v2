@@ -8,6 +8,7 @@ import { withSignal } from '../../api/client';
 import { ConfirmDialog } from '../account/ConfirmDialog';
 import { useDeskIds } from '../circulation/desk/queries';
 import { paths } from '../shell/navigation';
+import { Tip } from '../preferences/Tip';
 import { useCan } from '../shell/useCan';
 import { Button } from '../ui/Button';
 import { PageHead } from '../ui/PageHead';
@@ -94,10 +95,11 @@ export const EventsScreen: React.FC = () => {
       <SectionStatus query={query} loadingMessage="Loading events...">
         {({ events, people }) =>
           events.length === 0 ? (
-            <EmptyState
+            <><EmptyState
               title={showing === 'past' ? 'No events in the last 90 days' : 'Nothing planned yet'}
               description={showing === 'past' ? 'Past events and who came are listed here.' : 'New events appear here as soon as they are planned.'}
             />
+<Tip>A full event has a waitlist: when a place comes free, whoever has waited longest gets it and is told.</Tip></>
           ) : (
             <EventList
               events={events}
@@ -224,7 +226,7 @@ const EventList: React.FC<{
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`Give up ${self ? 'your' : `${m.name}'s`} place: ${about}`}
+                          aria-label={`${m.status === 'GOING' ? "Can't come" : 'Leave the waitlist'}: ${self ? '' : `${m.name}, `}${about}`}
                           onClick={() => onOpen({ kind: 'withdraw', event: e, userId: m.userId, who: self ? 'your' : `${m.name}'s` })}
                         >
                           {m.status === 'GOING' ? "Can't come" : 'Leave the waitlist'}
@@ -248,7 +250,7 @@ const EventList: React.FC<{
                 </Button>
               )}
               {isStaff && !e.cancelled && (
-                <Button size="sm" aria-label={`Who is coming: ${about}`} onClick={() => onOpen({ kind: 'attendance', event: e })}>
+                <Button size="sm" aria-label={`${past ? 'Who came' : 'Who is coming'}: ${about}`} onClick={() => onOpen({ kind: 'attendance', event: e })}>
                   {past ? 'Who came' : 'Who is coming'}
                 </Button>
               )}

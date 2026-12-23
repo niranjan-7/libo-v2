@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ModalFrame } from './ui/ModalFrame';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from './ui/Toast';
 import { KeyRound, X, AlertCircle } from 'lucide-react';
@@ -47,7 +48,7 @@ export const AcceptInviteModal: React.FC<Props> = ({ isOpen, onClose, initialTok
   };
 
   return (
-    <div style={{
+    <ModalFrame label="Accept an invitation" onClose={onClose} style={{
       position: 'fixed',
       inset: 0,
       background: 'rgba(0,0,0,0.45)',
@@ -89,7 +90,7 @@ export const AcceptInviteModal: React.FC<Props> = ({ isOpen, onClose, initialTok
             height: '40px',
             borderRadius: '12px',
             background: 'var(--accent-soft)',
-            color: 'var(--accent)',
+            color: 'var(--accent-text)',
             display: 'grid',
             placeItems: 'center',
           }}>
@@ -166,6 +167,6 @@ export const AcceptInviteModal: React.FC<Props> = ({ isOpen, onClose, initialTok
           </div>
         </form>
       </div>
-    </div>
+    </ModalFrame>
   );
 };

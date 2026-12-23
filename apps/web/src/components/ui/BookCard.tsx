@@ -12,7 +12,8 @@ export interface BookItem {
   tag: string;
   status: string;
   copies: number;
-  rating: string | number;
+  /** Left out until readers have rated it */
+  rating?: string | number;
   isbn?: string;
   coverUrl?: string;
 }
@@ -61,9 +62,11 @@ export const BookCard: React.FC<BookCardProps> = ({
         <div className="book-meta-top">
           <StatusBadge status={book.status} />
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className="rating" title={`${book.rating} out of 5 stars`}>
-              ★ {book.rating}
-            </span>
+            {book.rating !== undefined && (
+              <span className="rating" title={`${book.rating} out of 5 stars`}>
+                ★ {book.rating}
+              </span>
+            )}
             {action}
           </span>
         </div>
@@ -76,7 +79,7 @@ export const BookCard: React.FC<BookCardProps> = ({
 
         <div className="book-card-foot">
           <span className="book-copy-count">
-            <span style={{ color: 'var(--accent)', fontWeight: 800 }}>▤</span>
+            <span style={{ color: 'var(--accent-text)', fontWeight: 800 }}>▤</span>
             {book.copies} {book.copies === 1 ? 'copy' : 'copies'} &bull; {book.tag}
           </span>
 

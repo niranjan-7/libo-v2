@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
+import type { ThemeMode } from '@library/contracts';
 import {
   ThemeState,
   DEFAULT_THEME_STATE,
@@ -13,8 +14,7 @@ interface ThemeContextType {
   theme: ThemeState;
   setPreset: (presetId: ThemePresetId) => void;
   setAccent: (hex: string) => void;
-  setDarkMode: (enabled: boolean) => void;
-  toggleDarkMode: () => void;
+  setMode: (mode: ThemeMode) => void;
   setDensity: (density: DensityMode) => void;
   setRadius: (radius: number) => void;
   setFontSize: (size: FontSizeScale) => void;
@@ -24,12 +24,19 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'lib_platform_theme_v2';
+const DARK_DEVICE = '(prefers-color-scheme: dark)';
+const isDark = (mode: ThemeMode) => (mode === 'system' ? !!window.matchMedia?.(DARK_DEVICE).matches : mode === 'dark');
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setTheme] = useState<ThemeState>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const state = JSON.parse(saved);
+        // Saved before "like my device" existed
+        const mode: ThemeMode = state.mode ?? (state.darkMode ? 'dark' : 'light');
+        return { ...state, mode, darkMode: isDark(mode) };
+      }
     } catch {
       // Corrupt or unavailable storage: fall back to the default theme.
     }
@@ -90,13 +97,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setTheme((prev) => ({ ...prev, accent: hex }));
   };
 
-  const setDarkMode = (enabled: boolean) => {
-    setTheme((prev) => ({ ...prev, darkMode: enabled }));
-  };
+  const setMode = useCallback((mode: ThemeMode) => setTheme((prev) => (prev.mode === mode ? prev : { ...prev, mode, darkMode: isDark(mode) })), []);
 
-  const toggleDarkMode = () => {
-    setTheme((prev) => ({ ...prev, darkMode: !prev.darkMode }));
-  };
+  // Follows the device while that is what the person chose.
+  useEffect(() => {
+    const device = window.matchMedia?.(DARK_DEVICE);
+    if (theme.mode !== 'system' || !device) return;
+    const follow = () => setTheme((prev) => ({ ...prev, darkMode: device.matches }));
+    device.addEventListener('change', follow);
+    return () => device.removeEventListener('change', follow);
+  }, [theme.mode]);
 
   const setDensity = (density: DensityMode) => {
     setTheme((prev) => ({ ...prev, density }));
@@ -120,8 +130,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         theme,
         setPreset,
         setAccent,
-        setDarkMode,
-        toggleDarkMode,
+        setMode,
         setDensity,
         setRadius,
         setFontSize,

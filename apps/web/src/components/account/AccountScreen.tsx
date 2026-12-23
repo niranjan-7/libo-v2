@@ -15,6 +15,7 @@ import { useToast } from '../ui/Toast';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PrivacyLink } from './PrivacyLink';
 import { RecoveryCodes } from './RecoveryCodes';
+import { AppPreferencesCard, ShortcutsCard } from '../preferences/PreferenceCards';
 import { TwoFactorSetup } from './TwoFactorSetup';
 
 const KEY = ['account', 'security'];
@@ -42,6 +43,8 @@ export const AccountScreen: React.FC = () => {
             <PasswordCard security={security} onChange={refresh} />
             <TwoStepCard security={security} onChange={refresh} />
             <DevicesCard security={security} onChange={refresh} />
+            <AppPreferencesCard />
+            <ShortcutsCard />
             <DataCard twoFactorOn={security.twoFactorEnabled} />
           </>
         )}

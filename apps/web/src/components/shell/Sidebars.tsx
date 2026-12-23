@@ -108,7 +108,7 @@ export const LibrarySidebar: React.FC<{ libraryId: string; onNavigate: () => voi
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: 'var(--text)' }}>
-            <Database size={13} color="var(--accent)" />
+            <Database size={13} color="var(--accent-text)" />
             <span>Isolated Tenant DB</span>
           </div>
           <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -186,7 +186,7 @@ export const HubSidebar: React.FC<{ isMobileOpen: boolean; onNavigate: () => voi
           className={navClass}
           style={({ isActive }) => ({
             background: isActive ? 'var(--accent)' : 'color-mix(in srgb, var(--accent-soft) 40%, transparent)',
-            color: isActive ? '#fff' : 'var(--accent)',
+            color: isActive ? '#fff' : 'var(--accent-text)',
             fontWeight: 700,
           })}
         >
@@ -194,7 +194,7 @@ export const HubSidebar: React.FC<{ isMobileOpen: boolean; onNavigate: () => voi
             <>
               <span
                 className="nav-number"
-                style={{ background: isActive ? 'rgba(255,255,255,0.2)' : 'var(--accent-soft)', color: isActive ? '#fff' : 'var(--accent)' }}
+                style={{ background: isActive ? 'rgba(255,255,255,0.2)' : 'var(--accent-soft)', color: isActive ? '#fff' : 'var(--accent-text)' }}
               >
                 UI
               </span>
@@ -232,7 +232,7 @@ export const HubSidebar: React.FC<{ isMobileOpen: boolean; onNavigate: () => voi
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: 'var(--text)' }}>
-            <Globe size={13} color="var(--accent)" />
+            <Globe size={13} color="var(--accent-text)" />
             <span>Library Portal</span>
           </div>
           <div>

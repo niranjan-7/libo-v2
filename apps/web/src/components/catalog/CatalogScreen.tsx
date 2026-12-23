@@ -20,6 +20,7 @@ import { discoveryApi } from '../../api/discovery';
 import { SearchBox } from './SearchBox';
 import type { EditionFilter } from './EditionFilters';
 import { WishlistButton } from '../reading/WishlistButton';
+import { Tip } from '../preferences/Tip';
 import { OpeningHoursLine } from '../opening-hours/OpeningHoursLine';
 
 const ImportBooksDialog = lazyScreen(() => import('./ImportBooksDialog'), 'ImportBooksDialog');
@@ -368,7 +369,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
             ?
           </p>
         )}
-        <EmptyState
+        <><EmptyState
           title="No Books Found"
           description={
             isFiltered
@@ -383,6 +384,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
               : undefined
           }
         />
+<Tip>Search matches the start of words, so a few letters are enough. Accents and the dashes in an ISBN don't matter.</Tip></>
         {searchTerm.trim() && libraryId && (
           <p style={{ textAlign: 'center', fontSize: '14px' }}>
             Not in the library?{' '}
@@ -418,7 +420,7 @@ export const CatalogScreen: React.FC<CatalogScreenProps> = ({ onSelectBook }) =>
                 tag: primaryCategory,
                 status: b.availableCopies > 0 ? 'Available' : b.referenceCopies ? 'Read here only' : b.totalCopies > 0 ? 'On loan' : 'Not at this branch',
                 copies: b.availableCopies,
-                rating: b.averageRating.toFixed(1),
+                rating: b.averageRating?.toFixed(1),
                 coverUrl: b.coverUrl,
               };
 

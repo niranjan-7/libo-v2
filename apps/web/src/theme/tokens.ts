@@ -1,3 +1,4 @@
+import type { ThemeMode } from '@library/contracts';
 /**
  * Design Tokens & Theme Specification
  * Recreating modern UI language from design-reference/library_platform_interactive_prototype_v2.html
@@ -114,6 +115,9 @@ export const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
 export interface ThemeState {
   preset: ThemePresetId;
   accent: string;
+  /** What the person chose */
+  mode: ThemeMode;
+  /** What that means right now */
   darkMode: boolean;
   density: DensityMode;
   radius: number;
@@ -123,6 +127,7 @@ export interface ThemeState {
 export const DEFAULT_THEME_STATE: ThemeState = {
   preset: 'editorial',
   accent: '#235640',
+  mode: 'light',
   darkMode: false,
   density: 'comfortable',
   radius: 16,

@@ -138,7 +138,8 @@ const FollowButton: React.FC<{ reader: Pick<ReaderSummaryDto, 'userId' | 'name' 
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['profiles', orgId, libraryId] }),
   });
   return (
-    <Button size="sm" disabled={change.isPending} aria-label={`${reader.following ? 'Stop following' : 'Follow'} ${reader.name}`} onClick={() => change.mutate()}>
+    <Button size="sm" disabled={change.isPending} aria-pressed={reader.following}
+      aria-label={`${reader.following ? 'Following' : 'Follow'} ${reader.name}`} onClick={() => change.mutate()}>
       {reader.following ? 'Following' : 'Follow'}
     </Button>
   );

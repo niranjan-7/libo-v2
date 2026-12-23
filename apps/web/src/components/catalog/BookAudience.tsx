@@ -24,7 +24,7 @@ export const BookAudience: React.FC<{ book: BookWorkDto }> = ({ book }) => {
   return (
     <Card style={{ padding: '14px 20px' }}>
       <div className="event-row">
-        <Users size={18} color="var(--accent)" aria-hidden="true" />
+        <Users size={18} color="var(--accent-text)" aria-hidden="true" />
         <label htmlFor="book-audience" style={{ flex: '1 1 220px' }}>
           Who is this book for?
           <small style={{ display: 'block', color: 'var(--muted)' }}>Parents can limit a child's card to books for children.</small>

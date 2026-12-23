@@ -6,6 +6,7 @@ import { ArrowRight, Bell, X } from 'lucide-react';
 import { api, withSignal } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../ui/Toast';
+import { useModalFocus } from '../ui/useModalFocus';
 import { paths } from './navigation';
 import { ReminderPreference } from './ReminderPreference';
 import { formatDate, formatTime } from '../../lib/dates';
@@ -130,6 +131,8 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ isOpen
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useModalFocus(panelRef, isOpen);
 
   if (!isOpen) return null;
 
@@ -159,9 +162,13 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ isOpen
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label="Notifications"
         style={{
+          outline: 'none',
           width: '100%',
           maxWidth: '420px',
           height: '100%',
@@ -183,7 +190,7 @@ export const NotificationsDrawer: React.FC<NotificationsDrawerProps> = ({ isOpen
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Bell size={18} color="var(--accent)" />
+            <Bell size={18} color="var(--accent-text)" />
             <span style={{ fontWeight: 700, fontSize: '15px' }}>Notifications</span>
             {unreadCount > 0 && (
               <span className="pill blue" style={{ fontSize: '10px' }}>

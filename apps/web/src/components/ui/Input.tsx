@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Search, X } from 'lucide-react';
 
 export interface FormFieldProps {
@@ -20,16 +20,22 @@ export const FormField: React.FC<FormFieldProps> = ({
   className = '',
   children,
 }) => {
+  // Ties the label to the field, also when the caller gave no id.
+  const ownId = useId();
+  const field =
+    !htmlFor && React.isValidElement<{ id?: string }>(children) && ([TextInput, Textarea, Select] as unknown[]).includes(children.type)
+      ? React.cloneElement(children, { id: children.props.id ?? ownId })
+      : null;
   return (
     <div className={`field ${className}`}>
       {label && (
-        <label htmlFor={htmlFor} style={{ display: 'flex', justifyContent: 'space-between' }}>
+        <label htmlFor={htmlFor ?? (field ? field.props.id : undefined)} style={{ display: 'flex', justifyContent: 'space-between' }}>
           <span>
             {label} {required && <span style={{ color: 'var(--danger-text)' }}>*</span>}
           </span>
         </label>
       )}
-      {children}
+      {field ?? children}
       {hint && !error && <small style={{ color: 'var(--muted)', fontSize: '11px' }}>{hint}</small>}
       {error && (
         <small style={{ color: 'var(--danger-text)', fontSize: '11px', fontWeight: 600 }}>

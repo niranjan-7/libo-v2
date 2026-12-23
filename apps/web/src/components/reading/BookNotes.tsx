@@ -115,7 +115,7 @@ export const BookNotes: React.FC<{ bookId: string }> = ({ bookId }) => {
   return (
     <Card style={{ padding: '14px 20px' }}>
       <div className="event-row">
-        <Quote size={18} color="var(--accent)" aria-hidden="true" />
+        <Quote size={18} color="var(--accent-text)" aria-hidden="true" />
         <span style={{ flex: '1 1 220px' }}>
           Your quotes and notes
           <small style={{ display: 'block', color: 'var(--muted)' }}>{notes.length ? 'Only you can see them.' : 'Keep a line you liked, or a thought. Only you can see it.'}</small>

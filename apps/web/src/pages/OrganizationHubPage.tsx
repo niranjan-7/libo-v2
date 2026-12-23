@@ -63,7 +63,7 @@ export const OrganizationHubPage: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '20px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Building2 size={24} color="var(--accent)" />
+              <Building2 size={24} color="var(--accent-text)" />
               <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>{currentOrg?.organization.name}</h2>
               <span className="pill green" style={{ fontSize: '11px' }}>{currentRole}</span>
             </div>
@@ -115,7 +115,7 @@ export const OrganizationHubPage: React.FC = () => {
                   height: '36px',
                   borderRadius: '10px',
                   background: 'var(--accent-soft)',
-                  color: 'var(--accent)',
+                  color: 'var(--accent-text)',
                   display: 'grid',
                   placeItems: 'center',
                 }}>

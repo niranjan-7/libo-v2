@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ModalFrame } from './ui/ModalFrame';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { OrgRole } from '@library/contracts';
@@ -75,7 +76,7 @@ export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div style={{
+    <ModalFrame label="Invite a member" onClose={handleReset} style={{
       position: 'fixed',
       inset: 0,
       background: 'rgba(0,0,0,0.45)',
@@ -95,7 +96,7 @@ export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
         padding: '28px',
         position: 'relative',
       }}>
-        <button
+        <button aria-label="Close"
           onClick={handleReset}
           style={{
             position: 'absolute',
@@ -116,7 +117,7 @@ export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
             height: '40px',
             borderRadius: '12px',
             background: 'var(--accent-soft)',
-            color: 'var(--accent)',
+            color: 'var(--accent-text)',
             display: 'grid',
             placeItems: 'center',
           }}>
@@ -283,10 +284,10 @@ export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
             </div>
 
             <div style={{ marginBottom: '14px' }}>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
+              <label htmlFor="invite-role" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
                 Proposed Role
               </label>
-              <select
+              <select id="invite-role"
                 value={proposedRole}
                 onChange={(e) => setProposedRole(e.target.value as OrgRole | 'LIBRARIAN')}
                 disabled={isSubmitting}
@@ -308,10 +309,10 @@ export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
             </div>
 
             <div style={{ marginBottom: '22px' }}>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
+              <label htmlFor="invite-branch" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
                 Assign Initial Library Branch (Optional)
               </label>
-              <select
+              <select id="invite-branch"
                 value={targetLibraryId}
                 onChange={(e) => setTargetLibraryId(e.target.value)}
                 disabled={isSubmitting}
@@ -353,6 +354,6 @@ export const InviteMemberModal: React.FC<Props> = ({ isOpen, onClose }) => {
           </form>
         )}
       </div>
-    </div>
+    </ModalFrame>
   );
 };

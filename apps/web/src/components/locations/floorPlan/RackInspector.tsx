@@ -141,7 +141,7 @@ export const RackInspector: React.FC<{
                       }}
                     >
                       <span style={{ fontSize: '13px', fontWeight: 800 }}>S{shelf.shelfNumber}</span>
-                      <span style={{ fontSize: '10px', opacity: 0.9 }}>
+                      <span style={{ fontSize: '10px' }}>
                         {shelf.totalCopies} bks
                       </span>
                     </button>

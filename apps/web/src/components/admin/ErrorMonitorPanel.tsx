@@ -67,7 +67,7 @@ export const ErrorMonitorPanel: React.FC<{ orgId: string }> = ({ orgId }) => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Bug size={20} color="var(--accent)" />
+            <Bug size={20} color="var(--accent-text)" />
             <h2 id="error-monitor-heading" style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>
               App errors
             </h2>

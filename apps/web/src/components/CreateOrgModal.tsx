@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ModalFrame } from './ui/ModalFrame';
 import { useAuth } from '../context/AuthContext';
 import { Building2, X, AlertCircle } from 'lucide-react';
 
@@ -53,7 +54,7 @@ export const CreateOrgModal: React.FC<Props> = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div style={{
+    <ModalFrame label="Create an organization" onClose={() => !isProvisioning && onClose()} style={{
       position: 'fixed',
       inset: 0,
       background: 'rgba(0,0,0,0.45)',
@@ -73,7 +74,7 @@ export const CreateOrgModal: React.FC<Props> = ({ isOpen, onClose }) => {
         padding: '28px',
         position: 'relative',
       }}>
-        <button
+        <button aria-label="Close"
           onClick={onClose}
           disabled={isProvisioning}
           style={{
@@ -95,7 +96,7 @@ export const CreateOrgModal: React.FC<Props> = ({ isOpen, onClose }) => {
             height: '40px',
             borderRadius: '12px',
             background: 'var(--accent-soft)',
-            color: 'var(--accent)',
+            color: 'var(--accent-text)',
             display: 'grid',
             placeItems: 'center',
           }}>
@@ -197,10 +198,10 @@ export const CreateOrgModal: React.FC<Props> = ({ isOpen, onClose }) => {
           </div>
 
           <div style={{ marginBottom: '22px' }}>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
+            <label htmlFor="org-timezone" style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
               Default Timezone
             </label>
-            <select
+            <select id="org-timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
               disabled={isProvisioning}
@@ -239,6 +240,6 @@ export const CreateOrgModal: React.FC<Props> = ({ isOpen, onClose }) => {
           </div>
         </form>
       </div>
-    </div>
+    </ModalFrame>
   );
 };

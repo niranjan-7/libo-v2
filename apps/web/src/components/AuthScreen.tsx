@@ -687,7 +687,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onOpenShowcase }) => {
               className="btn sm"
               style={{ width: '100%', justifyContent: 'center' }}
             >
-              <Sparkles size={14} color="var(--accent)" />
+              <Sparkles size={14} color="var(--accent-text)" />
               Inspect UI Component Showcase
             </button>
           </div>
