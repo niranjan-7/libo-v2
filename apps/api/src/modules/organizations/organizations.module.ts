@@ -9,6 +9,10 @@ import { LibraryDirectoryEntity } from '../../database/control-plane/entities/li
 import { OrganizationsService } from './organizations.service';
 import { OrganizationsController } from './organizations.controller';
 import { InvitationsController } from './invitations.controller';
+import { OwnershipController } from './ownership.controller';
+import { OwnershipService } from './ownership.service';
+import { AuthModule } from '../auth/auth.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { TenantConnectionModule } from '../tenant-connection/tenant-connection.module';
 import { ControlPlaneModule } from '../control-plane/control-plane.module';
@@ -25,9 +29,11 @@ import { ControlPlaneModule } from '../control-plane/control-plane.module';
     ]),
     ControlPlaneModule,
     TenantConnectionModule,
+    AuthModule,
+    NotificationsModule,
   ],
-  providers: [OrganizationsService, OrgRoleGuard],
-  controllers: [OrganizationsController, InvitationsController],
+  providers: [OrganizationsService, OwnershipService, OrgRoleGuard],
+  controllers: [OrganizationsController, InvitationsController, OwnershipController],
   exports: [OrganizationsService, OrgRoleGuard],
 })
 export class OrganizationsModule {}

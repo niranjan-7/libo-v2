@@ -66,6 +66,11 @@ describe('notificationTarget', () => {
     expect(notificationTarget(note('CHALLENGE_COMPLETED'), 'lib')).toBe('/l/lib/community?tab=challenges');
   });
 
+  it('opens an offer to take over an organization on the account page, from any library', () => {
+    expect(notificationTarget(note('OWNERSHIP_OFFERED'))).toBe('/account');
+    expect(notificationTarget(note('OWNERSHIP_DECLINED'))).toBe('/organization');
+  });
+
   it('opens the access-request queue with the request highlighted', () => {
     expect(
       notificationTarget(note('READER_ACCESS_REQUEST_PENDING', { libraryId: 'lib', payload: { requestId: 'r9' } })),

@@ -201,6 +201,17 @@ export interface AccountDeletionDto {
   warnings: string[];
 }
 
+/** An organization its owner wants to hand over */
+export interface OwnershipOfferDto {
+  organizationId: string;
+  organizationName: string;
+  fromUserId: string;
+  fromName: string;
+  toUserId: string;
+  toName: string;
+  expiresAt: string;
+}
+
 export interface CreateOrganizationRequest {
   name: string;
   slug: string;

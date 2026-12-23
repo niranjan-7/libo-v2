@@ -18,7 +18,7 @@ websites can't send. With two-step sign-in on, a code is asked for in a second s
 | Start | For |
 | :--- | :--- |
 | `/auth`, `/account` | Signing in, and one's own account, devices, data and settings |
-| `/organizations`, `/invitations`, `/libraries` | Organizations, their members, and finding and joining libraries |
+| `/organizations`, `/invitations`, `/ownership-offers`, `/libraries` | Organizations, their members and owner, and finding and joining libraries |
 | `/organizations/:orgId/libraries/:libraryId/...` | Everything inside a library: `catalog`, `inventory`, `circulation`, `events` and so on |
 | `/health` | Whether it runs |
 

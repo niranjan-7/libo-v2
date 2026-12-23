@@ -10,7 +10,7 @@ The migrations are the source of truth. This page says what is where, and the ru
 | Subject | Tables |
 | :--- | :--- |
 | People | `users`, `user_sessions`, `user_two_factor`, `password_resets`, `user_preferences` |
-| Organizations | `organizations`, `org_memberships`, `org_invitations`, `libraries_directory` |
+| Organizations | `organizations`, `org_memberships`, `org_invitations`, `ownership_offers`, `libraries_directory` |
 | Where each one's database is | `tenant_database_registry` |
 | Records | `control_plane_audit_logs`, `error_events` |
 

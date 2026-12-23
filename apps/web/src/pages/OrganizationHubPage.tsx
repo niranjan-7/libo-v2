@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useShell } from '../components/shell/ShellContext';
 import { useLibraryModel } from '../components/shell/useLibraryModel';
 import { paths } from '../components/shell/navigation';
+import { OwnershipCard } from '../components/admin/OwnershipCard';
 import { ErrorMonitorPanel } from '../components/admin/ErrorMonitorPanel';
 
 /** Organization owners/admins: branches, quota, staff invitations. */
@@ -141,6 +142,9 @@ export const OrganizationHubPage: React.FC = () => {
         </div>
       </div>
 
+      {currentOrg && currentRole === 'OWNER' && (
+        <OwnershipCard orgId={currentOrg.organization.organizationId} orgName={currentOrg.organization.name} />
+      )}
       {currentOrg && (currentRole === 'OWNER' || currentRole === 'ADMIN') && (
         <ErrorMonitorPanel orgId={currentOrg.organization.organizationId} />
       )}

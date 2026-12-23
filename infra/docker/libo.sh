@@ -21,8 +21,9 @@ case "$command" in
   restore) exec node "$app/database/cli/restore.js" "$@" ;;
   password:reset) exec node "$app/database/cli/reset-password.js" "$@" ;;
   two-factor:reset) exec node "$app/database/cli/reset-two-factor.js" "$@" ;;
+  owner:change) exec node "$app/database/cli/change-owner.js" "$@" ;;
   *)
-    echo "Use: libo start | migrate | backup | restore <folder> [--organization <id or short name>] --yes | password:reset <email> | two-factor:reset <email>" >&2
+    echo "Use: libo start | migrate | backup | restore <folder> [--organization <id or short name>] --yes | password:reset <email> | two-factor:reset <email> | owner:change <short name> <email>" >&2
     exit 64
     ;;
 esac
