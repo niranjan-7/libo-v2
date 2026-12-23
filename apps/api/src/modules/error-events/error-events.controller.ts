@@ -13,12 +13,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ErrorEventDetailDto, ErrorEventSummaryDto, OrgRole } from '@library/contracts';
+import { ErrorEventDetailDto, ErrorEventsResponse, OrgRole } from '@library/contracts';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { AuthRateLimitGuard } from '../../common/guards/auth-rate-limit.guard';
 import { RequireOrgRole } from '../../common/decorators/require-org-role.decorator';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { EmailService } from '../email/email.service';
 import { ErrorEventsService } from './error-events.service';
 import { ClientErrorReportDto } from './error-events.dto';
 
@@ -50,15 +51,18 @@ export class ClientErrorsController {
 @UseGuards(JwtAuthGuard, OrgRoleGuard)
 @RequireOrgRole(OrgRole.OWNER, OrgRole.ADMIN)
 export class ErrorEventsController {
-  constructor(private readonly errorEvents: ErrorEventsService) {}
+  constructor(
+    private readonly errorEvents: ErrorEventsService,
+    private readonly email: EmailService,
+  ) {}
 
   @Get()
   async list(
     @Param('orgId', ParseUUIDPipe) orgId: string,
     @Query('status') status?: string,
-  ): Promise<{ items: ErrorEventSummaryDto[] }> {
+  ): Promise<ErrorEventsResponse> {
     const which = status === 'resolved' || status === 'all' ? status : 'open';
-    return { items: await this.errorEvents.list(orgId, which) };
+    return { items: await this.errorEvents.list(orgId, which), emailConfigured: this.email.configured };
   }
 
   /** Throws on purpose, so staff can check that monitoring works end to end. */

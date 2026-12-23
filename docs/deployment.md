@@ -119,4 +119,5 @@ In production the API no longer starts with the password `postgres` or another p
 | `/api/v1/health/ready` | `{"ready":true}` when it also reaches the central database |
 | `/api/v1/health` | More detail, with how long the database takes to answer |
 
-Owners can see errors, slow requests and browser errors under **Error monitoring** in the app.
+Owners and admins see server errors and browser crashes under **App errors** in the Organization Hub. With email set up, they
+also get new ones by email, at most once a day; each of them can turn that off there. Slow requests are in the API's log.

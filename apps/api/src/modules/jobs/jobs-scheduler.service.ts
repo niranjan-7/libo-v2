@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
+import { ErrorSummaryService } from '../error-events/error-summary.service';
 import { TenantDatabaseRegistryService } from '../control-plane/tenant-database-registry.service';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { BackgroundJobsService, JobName } from './background-jobs.service';
@@ -34,6 +35,7 @@ export interface SweepSummary {
  * - Old magazines and newspapers: daily.
  * - Loan privacy: daily; old, settled loans lose their borrower.
  * - Notification delivery retries: every 5 minutes.
+ * - Error summaries: hourly; one email a day to owners and admins, only when an error is new.
  * - Unfinished organizations: every 15 minutes; removes what interrupted sign-ups left behind.
  */
 @Injectable()
@@ -45,6 +47,7 @@ export class JobsSchedulerService {
     private readonly registryService: TenantDatabaseRegistryService,
     private readonly tenantConnectionService: TenantConnectionService,
     private readonly jobs: BackgroundJobsService,
+    private readonly errorSummaries: ErrorSummaryService,
   ) {}
 
   get enabled(): boolean {
@@ -114,6 +117,13 @@ export class JobsSchedulerService {
   @Cron('*/5 * * * *', { name: 'notification-delivery-sweep' })
   async scheduledNotificationDelivery(): Promise<void> {
     if (this.enabled) await this.sweepAllOrganizations();
+  }
+
+  @Cron('45 * * * *', { name: 'error-summary' })
+  async scheduledErrorSummaries(): Promise<void> {
+    if (!this.enabled) return;
+    const sent = await this.errorSummaries.sendAll();
+    if (sent) this.logger.log(`Emailed new errors to the owners and admins of ${sent} organization(s)`);
   }
 
   @Cron('7-59/15 * * * *', { name: 'abandoned-organization-sweep' })

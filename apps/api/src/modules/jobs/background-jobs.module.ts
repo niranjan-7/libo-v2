@@ -11,6 +11,7 @@ import { NoticesModule } from '../notices/notices.module';
 import { EventsModule } from '../events/events.module';
 import { PeriodicalsModule } from '../periodicals/periodicals.module';
 import { PlansModule } from '../plans/plans.module';
+import { ErrorEventsModule } from '../error-events/error-events.module';
 import { AuditModule } from '../audit/audit.module';
 import { BackgroundJobsService } from './background-jobs.service';
 import { BackgroundJobsController } from './background-jobs.controller';
@@ -30,6 +31,7 @@ import { JobsSchedulerService } from './jobs-scheduler.service';
     PlansModule,
     EventsModule,
     PeriodicalsModule,
+    ErrorEventsModule,
   ],
   providers: [BackgroundJobsService, JobsSchedulerService],
   controllers: [BackgroundJobsController],
