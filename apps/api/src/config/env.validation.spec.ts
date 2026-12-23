@@ -37,8 +37,15 @@ describe('validateEnvironment', () => {
   });
 
   it('accepts a strong unique secret in production', () => {
-    const config = validateEnvironment({ ...base, NODE_ENV: 'production', JWT_SECRET: strongSecret });
+    const own = { CONTROL_PLANE_DB_PASSWORD: 'one-of-our-own', TENANT_DB_PASSWORD: 'another-of-our-own' };
+    const config = validateEnvironment({ ...base, ...own, NODE_ENV: 'production', JWT_SECRET: strongSecret });
     expect(config.JWT_SECRET).toBe(strongSecret);
+  });
+
+  it('refuses an example database password in production, also when it is only the default', () => {
+    const production = { ...base, NODE_ENV: 'production', JWT_SECRET: strongSecret };
+    expect(() => validateEnvironment(production)).toThrow(/CONTROL_PLANE_DB_PASSWORD is a published example/);
+    expect(() => validateEnvironment({ ...production, CONTROL_PLANE_DB_PASSWORD: 'one-of-our-own' })).toThrow(/TENANT_DB_PASSWORD/);
   });
 });
 

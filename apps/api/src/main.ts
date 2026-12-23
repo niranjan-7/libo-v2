@@ -4,9 +4,20 @@ import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { configureApp, SWAGGER_PATH } from './app.setup';
+import { validateEnvironment } from './config/env.validation';
+import { migrateEverything } from './database/migrate';
+import { loadEnvFile } from './database/servers';
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
+  const env = loadEnvFile();
+  if (env.MIGRATE_ON_START === 'true') {
+    validateEnvironment(env);
+    const { controlPlane, tenants } = await migrateEverything(env);
+    const failed = tenants.filter((t) => t.status === 'failed');
+    logger.log(`Databases up to date: ${controlPlane.length} control-plane migration(s) applied, ${tenants.length - failed.length} organization(s) ready`);
+    for (const { databaseName, error } of failed) logger.error(`${databaseName} could not be upgraded; its organization answers 503 until it is: ${error}`);
+  }
   const app = await NestFactory.create(AppModule);
 
   configureApp(app);

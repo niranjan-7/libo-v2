@@ -251,11 +251,11 @@ export class TenantDatabaseRegistryService {
 
   /**
    * Applies migrations across all tenant databases, including those where it failed before.
-   * One failure doesn't stop the rest.
+   * One failure doesn't stop the rest. `only` narrows it to one organization.
    */
-  async runMigrationsForAllTenants(): Promise<TenantMigrationResult[]> {
+  async runMigrationsForAllTenants(only?: string): Promise<TenantMigrationResult[]> {
     const tenants = await this.registryRepo.find({
-      where: { status: In(['HEALTHY', 'MIGRATION_FAILED']) },
+      where: { status: In(['HEALTHY', 'MIGRATION_FAILED']), ...(only && { organization_id: only }) },
       order: { created_at: 'ASC' },
     });
     const results: TenantMigrationResult[] = [];
