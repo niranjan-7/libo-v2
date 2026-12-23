@@ -7,9 +7,12 @@ import { TenantConnectionService } from '../tenant-connection/tenant-connection.
 const KEEP_MS = 60 * 60 * 1000;
 const TOP_GENRES = 8;
 const BUSY_DAYS = 90;
-/** The last twelve months of the library's own calendar, this one included; $1 is the library, $2 its time zone, $3 today. */
-const MONTHS = `generate_series(date_trunc('month', $3::date) - INTERVAL '11 months', date_trunc('month', $3::date), INTERVAL '1 month') AS "m"`;
-const FIRST_MONTH = `((date_trunc('month', $3::date) - INTERVAL '11 months') AT TIME ZONE $2)`;
+/**
+ * The last twelve months of the library's own calendar, this one included; $1 is the library, $2 its time zone, $3 today.
+ * Timestamps without a zone throughout: a plain date would be read in the database server's own time zone.
+ */
+const MONTHS = `generate_series(date_trunc('month', $3::timestamp) - INTERVAL '11 months', date_trunc('month', $3::timestamp), INTERVAL '1 month') AS "m"`;
+const FIRST_MONTH = `((date_trunc('month', $3::timestamp) - INTERVAL '11 months') AT TIME ZONE $2)`;
 
 /**
  * How a library is doing over the past year. The counts read a year of loans, so an answer is kept for an
