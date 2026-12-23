@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bug, CheckCircle2, ChevronDown, ChevronRight, FlaskConical } from 'lucide-react';
 import type { ErrorEventSummaryDto } from '@library/contracts';
 import { api, withSignal } from '../../api/client';
+import { usePreferences } from '../preferences/usePreferences';
 import { Button } from '../ui/Button';
 import { Pill } from '../ui/Pill';
 import { Tabs } from '../ui/Tabs';
+import { Switch } from '../ui/Switch';
 import { useToast } from '../ui/Toast';
 import { EmptyState, ErrorState, LoadingState } from '../ui/StateIndicators';
 
@@ -49,6 +51,7 @@ export const ErrorMonitorPanel: React.FC<{ orgId: string }> = ({ orgId }) => {
   };
 
   const items = listQuery.data?.items ?? [];
+  const { preferences, save, isSaving } = usePreferences();
 
   return (
     <section
@@ -80,6 +83,20 @@ export const ErrorMonitorPanel: React.FC<{ orgId: string }> = ({ orgId }) => {
           Send test errors
         </Button>
       </div>
+
+      {preferences && listQuery.data && (
+        <Switch
+          label="Email me new errors"
+          description={
+            listQuery.data.emailConfigured
+              ? 'At most once a day, for every organization you own or manage. No email when nothing is new.'
+              : "Email isn't set up on this server yet, so nothing is sent."
+          }
+          checked={listQuery.data.emailConfigured && preferences.errorSummary !== false}
+          disabled={isSaving || !listQuery.data.emailConfigured}
+          onChange={(on) => save({ errorSummary: on }, { onError: (e: Error) => showToast(e.message, 'error') })}
+        />
+      )}
 
       <Tabs
         tabs={[

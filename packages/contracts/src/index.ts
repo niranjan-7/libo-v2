@@ -1305,6 +1305,12 @@ export interface ErrorEventSummaryDto {
   resolvedAt: string | null;
 }
 
+export interface ErrorEventsResponse {
+  items: ErrorEventSummaryDto[];
+  /** Without email there is no daily summary */
+  emailConfigured: boolean;
+}
+
 export interface ErrorEventDetailDto extends ErrorEventSummaryDto {
   stack: string | null;
   statusCode: number | null;
@@ -2559,6 +2565,8 @@ export interface UserPreferences {
   theme?: ThemeMode;
   shortcuts?: ShortcutKeys;
   hideTips?: boolean;
+  /** Owners and admins: a daily email when there are new errors. On unless turned off. */
+  errorSummary?: boolean;
   toursDone?: TourName[];
 }
 

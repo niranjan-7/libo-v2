@@ -193,7 +193,8 @@ export class ErrorEventsService implements OnApplicationShutdown {
            "status_code" = COALESCE(EXCLUDED."status_code", "error_events"."status_code"),
            "release" = COALESCE(EXCLUDED."release", "error_events"."release"),
            "library_id" = COALESCE(EXCLUDED."library_id", "error_events"."library_id"),
-           -- A resolved error that comes back is open again.
+           -- A resolved error that comes back is open again, and news again.
+           "summarized_at" = CASE WHEN "error_events"."resolved_at" IS NULL THEN "error_events"."summarized_at" END,
            "resolved_at" = NULL,
            "resolved_by" = NULL`,
         [

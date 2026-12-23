@@ -152,7 +152,7 @@ import {
   UpdateCopiesResponse,
   WaiveFinesRequest,
   WaiveFinesResponse,
-  ErrorEventSummaryDto,
+  ErrorEventsResponse,
   ErrorEventDetailDto,
 } from '@library/contracts';
 
@@ -318,7 +318,7 @@ export const api = {
       request<void>('/account/delete', { method: 'POST', body: JSON.stringify({ password, code }) }, { timeoutMs: SLOW_CALL_TIMEOUT_MS }),
   },
   errors: {
-    list: async (orgId: string, status: 'open' | 'resolved' | 'all' = 'open'): Promise<{ items: ErrorEventSummaryDto[] }> => {
+    list: async (orgId: string, status: 'open' | 'resolved' | 'all' = 'open'): Promise<ErrorEventsResponse> => {
       return request(`/organizations/${orgId}/errors?status=${status}`);
     },
     get: async (orgId: string, errorId: string): Promise<ErrorEventDetailDto> => {

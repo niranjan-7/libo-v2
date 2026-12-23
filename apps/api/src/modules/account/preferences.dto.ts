@@ -38,6 +38,10 @@ export class SavePreferencesDto implements Partial<UserPreferences> {
   hideTips?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  errorSummary?: boolean;
+
+  @IsOptional()
   @IsArray()
   @ArrayUnique()
   @IsIn(['staff', 'reader'], { each: true })
