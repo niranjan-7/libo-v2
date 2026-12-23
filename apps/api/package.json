@@ -20,7 +20,8 @@
     "backup": "ts-node -r tsconfig-paths/register ./src/database/cli/backup.ts",
     "restore": "ts-node -r tsconfig-paths/register ./src/database/cli/restore.ts",
     "two-factor:reset": "ts-node -r tsconfig-paths/register ./src/database/cli/reset-two-factor.ts",
-    "password:reset": "ts-node -r tsconfig-paths/register ./src/database/cli/reset-password.ts"
+    "password:reset": "ts-node -r tsconfig-paths/register ./src/database/cli/reset-password.ts",
+    "owner:change": "ts-node -r tsconfig-paths/register ./src/database/cli/change-owner.ts"
   },
   "dependencies": {
     "@library/contracts": "*",

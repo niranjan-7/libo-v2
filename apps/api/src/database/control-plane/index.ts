@@ -13,6 +13,7 @@ import { AddSessionsAndTwoFactor1700000000005 } from './migrations/1700000000005
 import { AddPasswordResets1700000000006 } from './migrations/1700000000006-AddPasswordResets';
 import { TrackTenantMigrations1700000000007 } from './migrations/1700000000007-TrackTenantMigrations';
 import { AddUserPreferences1700000000008 } from './migrations/1700000000008-AddUserPreferences';
+import { AddOwnershipOffers1700000000009 } from './migrations/1700000000009-AddOwnershipOffers';
 
 export const CONTROL_PLANE_ENTITIES = [
   UserEntity,
@@ -34,4 +35,5 @@ export const CONTROL_PLANE_MIGRATIONS = [
   AddPasswordResets1700000000006,
   TrackTenantMigrations1700000000007,
   AddUserPreferences1700000000008,
+  AddOwnershipOffers1700000000009,
 ];

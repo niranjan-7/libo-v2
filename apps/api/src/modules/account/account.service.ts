@@ -94,7 +94,7 @@ export class AccountService {
     const result: AccountDeletionDto = { blockers: [], warnings: [] };
     for (const place of await this.databasesOf(userId)) {
       if (place.role === OrgRole.OWNER) {
-        result.blockers.push(`You own ${place.name}. An owner's account can't be deleted while the organization exists.`);
+        result.blockers.push(`You own ${place.name}. Hand it over to another member first, in the Organization Hub.`);
       }
       const { blockers, warnings } = await this.tenants.withTenant(place.organizationId, (db) =>
         this.check(db, place.name, userId),
@@ -148,6 +148,7 @@ export class AccountService {
       for (const table of ['user_sessions', 'user_two_factor', 'user_preferences', 'password_resets', 'org_memberships']) {
         await manager.query(`DELETE FROM "${table}" WHERE "user_id" = $1`, [userId]);
       }
+      await manager.query(`DELETE FROM "ownership_offers" WHERE "from_user_id" = $1 OR "to_user_id" = $1`, [userId]);
       await manager.query(`DELETE FROM "org_invitations" WHERE LOWER("email") = LOWER($1)`, [email]);
       await manager.query(
         `UPDATE "control_plane_audit_logs" SET "metadata" = "metadata" - 'email' WHERE LOWER("metadata"->>'email') = LOWER($1)`,

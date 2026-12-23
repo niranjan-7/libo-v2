@@ -339,11 +339,14 @@ export class OrganizationsService {
       throw new ForbiddenException('You are not a member of this organization');
     }
 
+    if ((dto.proposedRole as string) === OrgRole.OWNER) {
+      throw new BadRequestException('Nobody can be invited as owner. Invite them, then hand the organization over to them.');
+    }
     if (actorMembership.role === OrgRole.OWNER) {
       // Owner can invite ADMIN, LIBRARIAN, MEMBER
     } else if (actorMembership.role === OrgRole.ADMIN) {
-      // Admin can invite LIBRARIAN or MEMBER, but CANNOT invite ADMIN or OWNER
-      if (dto.proposedRole === OrgRole.ADMIN || (dto.proposedRole as string) === OrgRole.OWNER) {
+      // Admin can invite LIBRARIAN or MEMBER, but CANNOT invite ADMIN
+      if (dto.proposedRole === OrgRole.ADMIN) {
         throw new ForbiddenException('Administrators cannot invite other Administrators or Owners');
       }
     } else {
@@ -554,6 +557,9 @@ export class OrganizationsService {
     if (actorUserId === targetUserId && dto.role && dto.role !== OrgRole.OWNER) {
       throw new BadRequestException('You cannot demote or remove your own ownership/admin role');
     }
+    if (actorUserId === targetUserId && dto.status === 'SUSPENDED') {
+      throw new BadRequestException('You cannot suspend yourself');
+    }
 
     // 1. Check actor's membership
     const actorMembership = await this.membershipRepo.findOne({
@@ -607,7 +613,12 @@ export class OrganizationsService {
     if (dto.status) {
       targetMembership.status = dto.status;
     }
-    await this.membershipRepo.save(targetMembership);
+    // Only if it is still what was checked above: they may just have become the owner.
+    const { affected } = await this.membershipRepo.update(
+      { organization_id: orgId, user_id: targetUserId, role: previousRole },
+      { role: targetMembership.role, status: targetMembership.status },
+    );
+    if (!affected) throw new ConflictException("This person's role has just changed. Look again before changing it.");
 
     // 4. Update tenant database library_memberships
     try {

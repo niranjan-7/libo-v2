@@ -72,6 +72,8 @@ export function useNotifications() {
 
 /** Where a notification should take the user, or null if it has no destination. */
 export function notificationTarget(n: NotificationDto, fallbackLibraryId?: string): string | null {
+  if (n.eventType === 'OWNERSHIP_OFFERED') return paths.account;
+  if (n.eventType === 'OWNERSHIP_DECLINED') return paths.organization;
   const libraryId = n.libraryId || n.payload?.libraryId || fallbackLibraryId;
   if (!libraryId) return null;
   if (n.eventType === 'READER_ACCESS_REQUEST_PENDING') {

@@ -102,6 +102,9 @@ FROM tenant_database_registry ORDER BY status, database_name;
 - **Forgot the password, and email isn't set up:** `libo password:reset person@example.com` prints a link that works once,
   for an hour. First make sure, outside the app, that the request is really theirs.
 - **Lost the phone and the recovery codes:** `libo two-factor:reset person@example.com`.
+- **The owner of an organization is gone:** `libo owner:change city-library person@example.com` makes another member the
+  owner and the old one an admin. First make sure, outside the app, that the library wants this. An owner who can still
+  sign in does it in the Organization Hub.
 
 ## 5. How an organization gets its database
 

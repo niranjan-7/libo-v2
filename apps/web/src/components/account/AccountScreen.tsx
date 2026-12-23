@@ -13,6 +13,7 @@ import { Pill } from '../ui/Pill';
 import { SectionStatus } from '../ui/SectionStatus';
 import { useToast } from '../ui/Toast';
 import { ConfirmDialog } from './ConfirmDialog';
+import { OwnershipOffers } from './OwnershipOffers';
 import { PrivacyLink } from './PrivacyLink';
 import { RecoveryCodes } from './RecoveryCodes';
 import { AppPreferencesCard, ShortcutsCard } from '../preferences/PreferenceCards';
@@ -37,6 +38,7 @@ export const AccountScreen: React.FC = () => {
           </p>
         </div>
       </div>
+      <OwnershipOffers />
       <SectionStatus query={query} loadingMessage="Loading your account...">
         {(security) => (
           <>
