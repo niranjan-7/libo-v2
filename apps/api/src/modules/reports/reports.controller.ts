@@ -4,8 +4,9 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OrgRoleGuard } from '../../common/guards/org-role.guard';
 import { LibraryAccessGuard } from '../../common/guards/library-access.guard';
 import { RequireLibraryStaff } from '../../common/decorators/require-library-staff.decorator';
-import { ReportKind } from '@library/contracts';
+import { ReportKind, TrendsDto } from '@library/contracts';
 import { REPORT_KINDS as KINDS, ReportsService } from './reports.service';
+import { TrendsService } from './trends.service';
 
 /**
  * Spreadsheet (CSV) downloads for library staff: loan history, fines, copy inventory, members, weeding and replacements.
@@ -38,5 +39,17 @@ export class ReportsController {
     res.setHeader('Content-Disposition', `attachment; filename="${kind}-${today}.csv"`);
     res.setHeader('Cache-Control', 'no-store');
     return csv;
+  }
+}
+
+@Controller('organizations/:orgId/libraries/:libraryId/trends')
+@UseGuards(JwtAuthGuard, OrgRoleGuard, LibraryAccessGuard)
+export class TrendsController {
+  constructor(private readonly trends: TrendsService) {}
+
+  @Get()
+  @RequireLibraryStaff('REPORTS')
+  get(@Param('orgId') orgId: string, @Param('libraryId') libraryId: string): Promise<TrendsDto> {
+    return this.trends.get(orgId, libraryId);
   }
 }

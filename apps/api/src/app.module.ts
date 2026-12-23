@@ -38,6 +38,7 @@ import { DonationsModule } from './modules/donations/donations.module';
 import { ShiftsModule } from './modules/shifts/shifts.module';
 import { SeatsModule } from './modules/seats/seats.module';
 import { OverdueBroadcastModule } from './modules/overdue-broadcast/overdue-broadcast.module';
+import { DeskOptionsModule } from './modules/desk-options/desk-options.module';
 import { BlindDatesModule } from './modules/blind-dates/blind-dates.module';
 import { MembersModule } from './modules/members/members.module';
 import { PlansModule } from './modules/plans/plans.module';
@@ -106,6 +107,7 @@ import { AppController } from './app.controller';
     SeatsModule,
     OverdueBroadcastModule,
     BlindDatesModule,
+    DeskOptionsModule,
     CopyCareModule,
     SuggestionsModule,
     TransfersModule,

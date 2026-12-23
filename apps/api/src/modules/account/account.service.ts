@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { AccountDeletionDto, OrgRole } from '@library/contracts';
+import { AccountDeletionDto, OrgRole, UserPreferences } from '@library/contracts';
 import { Db } from '../../common/auth/sessions';
 import { releaseCopy } from '../circulation/release-copy';
 import { linkHolds } from '../family/family-rules';
@@ -40,7 +40,8 @@ export class AccountService {
   async export(userId: string): Promise<PersonalData> {
     const [account] = await this.controlPlane.query(
       `SELECT CASE WHEN "email" NOT LIKE '%.invalid' THEN "email" END AS "email", "display_name" AS "name", "created_at" AS "registered",
-              EXISTS (SELECT 1 FROM "user_two_factor" t WHERE t."user_id" = u."user_id" AND t."enabled_at" IS NOT NULL) AS "twoStepSignIn"
+              EXISTS (SELECT 1 FROM "user_two_factor" t WHERE t."user_id" = u."user_id" AND t."enabled_at" IS NOT NULL) AS "twoStepSignIn",
+              (SELECT p."value"::text FROM "user_preferences" p WHERE p."user_id" = u."user_id") AS "appSettings"
        FROM "users" u WHERE "user_id" = $1`,
       [userId],
     );
@@ -57,6 +58,21 @@ export class AccountService {
       organizations.push({ name, role, data });
     }
     return { exportedAt: new Date().toISOString(), account, devices, organizations };
+  }
+
+  async preferences(userId: string): Promise<UserPreferences> {
+    const [row] = await this.controlPlane.query(`SELECT "value" FROM "user_preferences" WHERE "user_id" = $1`, [userId]);
+    return row?.value ?? {};
+  }
+
+  /** Changes only what is given, so two devices don't undo each other's settings. */
+  async savePreferences(userId: string, change: UserPreferences): Promise<UserPreferences> {
+    const [row] = await this.controlPlane.query(
+      `INSERT INTO "user_preferences" AS p ("user_id", "value") VALUES ($1, $2::jsonb)
+       ON CONFLICT ("user_id") DO UPDATE SET "value" = p."value" || EXCLUDED."value", "updated_at" = NOW() RETURNING "value"`,
+      [userId, JSON.stringify(change)],
+    );
+    return row.value;
   }
 
   /** The same data as one table, for a spreadsheet: a line for every detail of every record. */
@@ -129,7 +145,7 @@ export class AccountService {
     }
 
     await this.controlPlane.transaction(async (manager) => {
-      for (const table of ['user_sessions', 'user_two_factor', 'password_resets', 'org_memberships']) {
+      for (const table of ['user_sessions', 'user_two_factor', 'user_preferences', 'password_resets', 'org_memberships']) {
         await manager.query(`DELETE FROM "${table}" WHERE "user_id" = $1`, [userId]);
       }
       await manager.query(`DELETE FROM "org_invitations" WHERE LOWER("email") = LOWER($1)`, [email]);

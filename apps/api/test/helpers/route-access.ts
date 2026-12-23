@@ -33,6 +33,7 @@ export const ROUTE_ACCESS = {
     'GET ~/circulation/reservations',
     'POST ~/circulation/reservations',
     'POST ~/circulation/reservations/:reservationId/cancel',
+    'GET ~/desk-options',
     'POST ~/donations',
     'DELETE ~/donations/:id',
     'GET ~/donations/mine',
@@ -251,6 +252,7 @@ export const ROUTE_ACCESS = {
     ],
     'REPORTS': [
       'GET ~/reports/:file',
+      'GET ~/trends',
     ],
   } as Record<string, string[]>,
   admins: [
@@ -258,6 +260,7 @@ export const ROUTE_ACCESS = {
     'PUT ~/branding',
     'POST ~/catalog/seed',
     'PUT ~/circulation/policy',
+    'PUT ~/desk-options',
     'POST ~/fines/events',
     'POST ~/fines/events/:eventId/cancel',
     'POST ~/fines/generate-overdue',

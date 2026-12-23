@@ -319,7 +319,8 @@ export interface BookWorkDto {
   editions?: BookEditionDto[];
   totalCopies: number;
   availableCopies: number;
-  averageRating: number;
+  /** From readers' reviews; null without any */
+  averageRating: number | null;
   reviewCount: number;
   publicationYear?: number;
   createdAt: string;
@@ -2509,4 +2510,48 @@ export interface YearReviewDto {
   longest: { bookId: string; title: string; pages: number } | null;
   favourite: { bookId: string; title: string; rating: number } | null;
   busiestMonth: { month: number; books: number } | null;
+}
+
+// ==========================================
+// Insight, preferences and receipts
+// ==========================================
+
+export interface TrendsDto {
+  /** Counted at most once an hour */
+  countedAt: string;
+  /** The last twelve, oldest first; "2026-12" */
+  months: { month: string; loans: number; /** Median days from placing a hold to it being ready */ holdDays: number | null }[];
+  /** Checkouts and returns in the last 90 days; weekday 0 is Sunday. Quiet hours are left out. */
+  busiest: { weekday: number; hour: number; count: number }[];
+  /** Loans in the last twelve months */
+  genres: { name: string; loans: number }[];
+  /** Of fines charged in the last twelve months */
+  fines: { charged: number; collected: number; waived: number };
+  holds: { ready: number; medianDays: number | null };
+}
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+export const SHORTCUT_ACTIONS = ['checkout', 'return', 'search', 'help'] as const;
+export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
+/** null: turned off; missing: as it comes */
+export type ShortcutKeys = Partial<Record<ShortcutAction, string | null>>;
+export type TourName = 'staff' | 'reader';
+
+/** A person's own, on every device. What was never set is missing. */
+export interface UserPreferences {
+  theme?: ThemeMode;
+  shortcuts?: ShortcutKeys;
+  hideTips?: boolean;
+  toursDone?: TourName[];
+}
+
+export type ReceiptPrinting = 'AUTO' | 'ASK' | 'NEVER';
+export type ReceiptPaper = 'A4' | 'THERMAL_80';
+export interface DeskOptionsDto {
+  receipts: ReceiptPrinting;
+  paper: ReceiptPaper;
+  showLogo: boolean;
+  footer: string;
+  /** Show new staff and readers around */
+  tour: boolean;
 }

@@ -24,6 +24,9 @@ import { CatalogQueryDto, CreateBookCopyDto, InventoryQueryDto } from './dto/cat
 const CLOSE_ENOUGH = 0.45;
 /** The year of a book's first edition here; "b" is the book. */
 const FIRST_PUBLISHED = `(SELECT EXTRACT(YEAR FROM MIN(ye.publication_date))::int FROM "book_editions" ye WHERE ye.book_id = b.book_id)`;
+/** What readers think of "b", from their published reviews */
+const RATING = `(SELECT ROUND(AVG(rr.rating), 1)::float FROM "reviews" rr WHERE rr.book_id = b.book_id AND rr.status = 'PUBLISHED') AS average_rating,
+        (SELECT COUNT(*)::int FROM "reviews" rr WHERE rr.book_id = b.book_id AND rr.status = 'PUBLISHED') AS review_count`;
 
 @Injectable()
 export class CatalogService {
@@ -111,7 +114,7 @@ export class CatalogService {
           FROM "book_authors" ba JOIN "authors" a ON a.author_id = ba.author_id WHERE ba.book_id = b.book_id), '[]') AS authors,
         COALESCE((SELECT json_agg(json_build_object('categoryId', cat.category_id, 'name', cat.name) ORDER BY cat.name)
           FROM "book_categories" bc JOIN "categories" cat ON cat.category_id = bc.category_id WHERE bc.book_id = b.book_id), '[]') AS categories,
-        ${FIRST_PUBLISHED} AS publication_year, ${copies('')} AS total_copies, ${copies(`AND c.status = 'AVAILABLE' AND NOT c.reference_only`)} AS available_copies,
+        ${FIRST_PUBLISHED} AS publication_year, ${RATING}, ${copies('')} AS total_copies, ${copies(`AND c.status = 'AVAILABLE' AND NOT c.reference_only`)} AS available_copies,
         ${copies(`AND c.status = 'AVAILABLE' AND c.reference_only`)} AS reference_copies
        ${from} ORDER BY ${orderBy} LIMIT $${filterCount + 1} OFFSET $${filterCount + 2}`,
       [...params, limit, offset],
@@ -129,8 +132,8 @@ export class CatalogService {
       totalCopies: r.total_copies,
       availableCopies: r.available_copies,
       referenceCopies: r.reference_copies,
-      averageRating: 4.5, // Seed/default rating
-      reviewCount: 12,
+      averageRating: r.average_rating,
+      reviewCount: r.review_count,
       publicationYear: r.publication_year ?? undefined,
       createdAt: new Date(r.created_at).toISOString(),
     }));
@@ -173,7 +176,7 @@ export class CatalogService {
 
     // 1. Fetch Book
     const bookRows = await tenantDs.query(
-      `SELECT b.*, COALESCE(${audienceSql('b')} = 'CHILDREN', FALSE) AS "for_children", ${FIRST_PUBLISHED} AS "publication_year" FROM "books" b WHERE book_id = $1`,
+      `SELECT b.*, COALESCE(${audienceSql('b')} = 'CHILDREN', FALSE) AS "for_children", ${FIRST_PUBLISHED} AS "publication_year", ${RATING} FROM "books" b WHERE book_id = $1`,
       [bookId],
     );
     if (bookRows.length === 0) {
@@ -321,8 +324,8 @@ export class CatalogService {
       availableCopies: allCopies.filter((c) => c.status === CopyStatus.AVAILABLE && !c.referenceOnly).length,
       referenceCopies: allCopies.filter((c) => c.status === CopyStatus.AVAILABLE && c.referenceOnly).length,
       donors: donors.map((d: { name: string }) => d.name),
-      averageRating: 4.5,
-      reviewCount: 14,
+      averageRating: book.average_rating,
+      reviewCount: book.review_count,
       createdAt: new Date(book.created_at).toISOString(),
       publicationYear: book.publication_year ?? undefined,
       audience: book.audience,
