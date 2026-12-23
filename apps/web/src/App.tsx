@@ -1,6 +1,7 @@
 import React, { Suspense, useState } from 'react';
 import { lazyScreen } from './lib/lazyScreens';
 import { PageSkeleton } from './components/ui/StateIndicators';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 const ComponentShowcase = lazyScreen(() => import('./components/showcase/ComponentShowcase'), 'ComponentShowcase');
 const PrivacyScreen = lazyScreen(() => import('./components/account/PrivacyScreen'), 'PrivacyScreen');
@@ -189,17 +190,20 @@ export const App: React.FC = () => {
     <BrowserRouter>
       <ThemeProvider>
         <ToastProvider>
-          {/* A kiosk has no user, and shows nothing but self-checkout whatever the address says. */}
-          {isKioskDevice() ? (
-            <Suspense fallback={<PageSkeleton />}>
-              <ConnectionBanner />
-              <KioskScreen />
-            </Suspense>
-          ) : (
-            <AuthProvider>
-              <MainApp />
-            </AuthProvider>
-          )}
+          {/* For what isn't inside the shell, which has one of its own around each page. */}
+          <ErrorBoundary>
+            {/* A kiosk has no user, and shows nothing but self-checkout whatever the address says. */}
+            {isKioskDevice() ? (
+              <Suspense fallback={<PageSkeleton />}>
+                <ConnectionBanner />
+                <KioskScreen />
+              </Suspense>
+            ) : (
+              <AuthProvider>
+                <MainApp />
+              </AuthProvider>
+            )}
+          </ErrorBoundary>
         </ToastProvider>
       </ThemeProvider>
     </BrowserRouter>

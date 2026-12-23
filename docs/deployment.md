@@ -46,14 +46,32 @@ The proxy has to add the visitor's address to `X-Forwarded-For`, as Caddy does. 
 
 ### Upgrading
 
-Make a [backup](runbook.md) first. The databases are brought up to date when the API starts, and there is no way back other
-than restoring.
+Make a [backup](runbook.md) first, and note the version you have. The databases are brought up to date when the API starts.
+The site is away for some seconds, longer with many organizations; people stay signed in.
 
 ```bash
+git rev-parse --short HEAD
 docker compose exec api libo backup
 git pull
 docker compose up -d --build
+docker compose logs api | grep -E "up to date|could not be upgraded"
 ```
+
+The last line says how it went. An organization that could not be upgraded is closed until a later version succeeds; its
+data is as it was, and the others carry on.
+
+**Going back** means restoring that backup with the version that made it. What was entered since the upgrade is lost.
+
+```bash
+git checkout <the version you noted>
+docker compose build
+docker compose stop api
+docker compose run --rm --user root api restore /backups/libo-20261223-021500 --yes
+docker compose up -d
+```
+
+`docker compose run --rm --entrypoint ls api /backups` lists the backups, also when the API doesn't start. To upgrade again
+later, `git checkout master` first.
 
 ### Removing
 
