@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+.git
+.github
+.claude
+backups
+docs
+design-reference
+apps/api/test
+apps/e2e/*
+!apps/e2e/package.json
+apps/landing/*
+!apps/landing/package.json

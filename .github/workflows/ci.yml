@@ -35,13 +35,14 @@ jobs:
       SCHEDULED_JOBS_ENABLED: "false"
       CONTROL_PLANE_DB_HOST: 127.0.0.1
       CONTROL_PLANE_DB_PORT: 5432
-      CONTROL_PLANE_DB_USER: postgres
-      CONTROL_PLANE_DB_PASSWORD: postgres
+      # Not the server's administrator, so nothing comes to need more than people should give it.
+      CONTROL_PLANE_DB_USER: libo
+      CONTROL_PLANE_DB_PASSWORD: libo_dev_password
       CONTROL_PLANE_DB_NAME: control_plane_db
       TENANT_DB_HOST: 127.0.0.1
       TENANT_DB_PORT: 5432
-      TENANT_DB_USER: postgres
-      TENANT_DB_PASSWORD: postgres
+      TENANT_DB_USER: libo
+      TENANT_DB_PASSWORD: libo_dev_password
       # Throwaway value for the CI database only; not a real secret.
       JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
 
@@ -68,6 +69,11 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Make the limited database login
+        run: npm run db:role --workspace=@library/api
+        env:
+          DB_ADMIN_PASSWORD: postgres
 
       - name: Apply control-plane migrations
         run: npm run migration:run --workspace=@library/api
@@ -110,13 +116,14 @@ jobs:
       SCHEDULED_JOBS_ENABLED: "false"
       CONTROL_PLANE_DB_HOST: 127.0.0.1
       CONTROL_PLANE_DB_PORT: 5432
-      CONTROL_PLANE_DB_USER: postgres
-      CONTROL_PLANE_DB_PASSWORD: postgres
+      # Not the server's administrator, so nothing comes to need more than people should give it.
+      CONTROL_PLANE_DB_USER: libo
+      CONTROL_PLANE_DB_PASSWORD: libo_dev_password
       CONTROL_PLANE_DB_NAME: control_plane_db
       TENANT_DB_HOST: 127.0.0.1
       TENANT_DB_PORT: 5432
-      TENANT_DB_USER: postgres
-      TENANT_DB_PASSWORD: postgres
+      TENANT_DB_USER: libo
+      TENANT_DB_PASSWORD: libo_dev_password
       # Throwaway value for the CI database only; not a real secret.
       JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
 
@@ -139,6 +146,11 @@ jobs:
         env:
           NODE_ENV: production
 
+      - name: Make the limited database login
+        run: npm run db:role --workspace=@library/api
+        env:
+          DB_ADMIN_PASSWORD: postgres
+
       - name: Apply control-plane migrations
         run: npm run migration:run --workspace=@library/api
 
@@ -154,3 +166,13 @@ jobs:
             apps/e2e/playwright-report
             apps/e2e/test-results
           retention-days: 7
+
+  install:
+    name: Install with Docker, back up and restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install from scratch
+        run: bash infra/docker/smoke-test.sh

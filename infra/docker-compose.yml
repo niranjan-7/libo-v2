@@ -1,19 +1,24 @@
+# PostgreSQL for development. To run the whole app, use docker-compose.yml in the repository's root.
 services:
   postgres:
     image: postgres:16-alpine
     container_name: library_platform_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${CONTROL_PLANE_DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${CONTROL_PLANE_DB_PASSWORD:-postgres}
+      # The server's administrator. The app signs in as CONTROL_PLANE_DB_USER, made by the init script.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${CONTROL_PLANE_DB_NAME:-control_plane_db}
+      LIBO_DB_USER: ${CONTROL_PLANE_DB_USER:-libo}
+      LIBO_DB_PASSWORD: ${CONTROL_PLANE_DB_PASSWORD:-libo_dev_password}
     ports:
-      - "${CONTROL_PLANE_DB_PORT:-5432}:5432"
+      - "127.0.0.1:${CONTROL_PLANE_DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-scripts:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d control_plane_db"]
+      # Over TCP: the server that runs the init script answers on its socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 5
