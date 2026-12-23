@@ -5,6 +5,7 @@ import { Plus, Receipt, Save, Trash2 } from 'lucide-react';
 import { api, withSignal } from '../../api/client';
 import { formatDate, localDay } from '../../lib/dates';
 import { circulationKey, useCirculationPolicy, useDeskIds } from '../circulation/desk/queries';
+import { plansKey } from '../plans/PlansCard';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { FormField, Select, TextInput } from '../ui/Input';
@@ -18,7 +19,7 @@ const grid: React.CSSProperties = {
   gap: '12px',
 };
 
-/** Grace period, caps, rates by format, and fine events for a branch. */
+/** Grace period, caps, rates by format and plan, and fine events for a branch. */
 export const FineRulesCard: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
   const { orgId, libraryId } = useDeskIds();
   const enabled = !!orgId && !!libraryId;
@@ -72,11 +73,13 @@ const RulesForm: React.FC<{ rules: FineRulesResponse; canEdit: boolean; currency
   const [max, setMax] = useState('');
   const [capAtCost, setCapAtCost] = useState(false);
   const [rates, setRates] = useState<Record<string, string>>({});
+  const [percents, setPercents] = useState<Record<string, string>>({});
   useEffect(() => {
     setGrace(String(rules.gracePeriodDays));
     setMax(rules.maxPerLoan === null ? '' : String(rules.maxPerLoan));
     setCapAtCost(rules.capAtReplacementCost);
     setRates(Object.fromEntries(rules.formatRates.map((r) => [r.format, String(r.dailyRate)])));
+    setPercents(Object.fromEntries(rules.planRates.map((r) => [r.planId, String(r.percent)])));
   }, [rules]);
 
   const save = useMutation({
@@ -88,9 +91,13 @@ const RulesForm: React.FC<{ rules: FineRulesResponse; canEdit: boolean; currency
         formatRates: Object.entries(rates)
           .filter(([, rate]) => rate !== '')
           .map(([format, rate]) => ({ format, dailyRate: Number(rate) })),
+        planRates: Object.entries(percents)
+          .filter(([, percent]) => percent !== '')
+          .map(([planId, percent]) => ({ planId, percent: Number(percent) })),
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData([...circulationKey(orgId, libraryId), 'fineRules'], saved);
+      void queryClient.invalidateQueries({ queryKey: plansKey(orgId, libraryId) });
       showToast('Fine rules saved.', 'success');
     },
     onError: (err: Error) => showToast(err.message || "The fine rules couldn't be saved", 'error'),
@@ -132,6 +139,32 @@ const RulesForm: React.FC<{ rules: FineRulesResponse; canEdit: boolean; currency
                     placeholder={normalRate === undefined ? 'Normal rate' : `${normalRate} (normal rate)`}
                     value={rates[format] ?? ''}
                     onChange={(e) => setRates((prev) => ({ ...prev, [format]: e.target.value }))}
+                  />
+                </FormField>
+              ))}
+            </div>
+          </>
+        )}
+        {rules.plans.length > 0 && (
+          <>
+            <div>
+              <h3 style={{ fontSize: '14px', margin: '6px 0 0' }}>Late fines by membership plan (% of the usual)</h3>
+              <span className="care-note">
+                50 is half, 0 is no late fines. It counts for books borrowed on the plan, also if the member leaves it later.
+              </span>
+            </div>
+            <div style={grid}>
+              {rules.plans.map(({ planId, name }) => (
+                <FormField key={planId} label={name} htmlFor={`plan-rate-${planId}`}>
+                  <TextInput
+                    id={`plan-rate-${planId}`}
+                    type="number"
+                    min={0}
+                    max={200}
+                    step={1}
+                    placeholder="100 (usual)"
+                    value={percents[planId] ?? ''}
+                    onChange={(e) => setPercents((prev) => ({ ...prev, [planId]: e.target.value }))}
                   />
                 </FormField>
               ))}

@@ -15,6 +15,7 @@ vi.mock('../../context/AuthContext', () => ({
 const rules: FineRulesResponse = {
   gracePeriodDays: 0, maxPerLoan: 200, capAtReplacementCost: false,
   formatRates: [{ format: 'DVD', dailyRate: 5 }], formats: ['Paperback'],
+  planRates: [{ planId: 'staff', percent: 0 }], plans: [{ planId: 'student', name: 'Student' }, { planId: 'staff', name: 'Staff' }],
 };
 
 describe('FineRulesCard', () => {
@@ -35,11 +36,14 @@ describe('FineRulesCard', () => {
     fireEvent.change(screen.getByLabelText(/Most a late loan can cost/), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Paperback'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('DVD'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Student'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('Staff'), { target: { value: '' } });
     fireEvent.click(screen.getByLabelText('Never charge more than the book costs to replace'));
     fireEvent.click(screen.getByRole('button', { name: 'Save Fine Rules' }));
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith('org-1', 'lib-1', {
         gracePeriodDays: 2, maxPerLoan: null, capAtReplacementCost: true, formatRates: [{ format: 'Paperback', dailyRate: 0 }],
+        planRates: [{ planId: 'student', percent: 50 }],
       }),
     );
   });

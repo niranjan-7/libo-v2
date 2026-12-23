@@ -83,6 +83,7 @@ This document provides transparent disclosure of current system boundaries, appr
 ## 10. Desk and Library Admin
 
 - **Behavior:** A custom role adds permissions to a reader in one library. It never makes them staff: settings, notices, kiosks, lost-and-found and the suggestion box stay with librarians, owners and admins. Every library route and who may use it is listed in `apps/api/test/helpers/route-access.ts`, and a test fails when a route is missing from it.
+- **Behavior:** A membership plan can charge a share of the usual late fine, set with the other fine rules. It applies from the day it is set, to books borrowed on that plan. Leaving or changing the plan doesn't change what books already out are charged.
 - **Behavior:** Someone with the fines permission can waive other people's fines, which librarians can't. They can't waive their own.
 - **Behavior:** Imported members can borrow at once with their card. They choose a password with a link that works once and for 30 days; staff can make a new one.
 - **Behavior:** A plan given by staff doesn't take its fee from the reader's wallet. Only a plan the reader picks does.

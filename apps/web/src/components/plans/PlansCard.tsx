@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MembershipPlanDto, SavePlanRequest } from '@library/contracts';
 import { IdCard, Plus } from 'lucide-react';
 import { api, withSignal } from '../../api/client';
-import { useCirculationPolicy, useDeskIds } from '../circulation/desk/queries';
+import { circulationKey, useCirculationPolicy, useDeskIds } from '../circulation/desk/queries';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Dialog } from '../ui/Dialog';
@@ -11,7 +11,7 @@ import { FormField, TextInput } from '../ui/Input';
 import { Pill } from '../ui/Pill';
 import { SectionStatus } from '../ui/SectionStatus';
 import { useToast } from '../ui/Toast';
-import { limitsText, priceText } from './planText';
+import { finesText, limitsText, priceText } from './planText';
 
 export const plansKey = (orgId?: string, libraryId?: string) => ['plans', orgId, libraryId];
 
@@ -32,7 +32,11 @@ export const PlansCard: React.FC = () => {
   const currency = useCirculationPolicy().data?.currencyCode ?? 'INR';
   const [editing, setEditing] = useState<MembershipPlanDto | 'new' | null>(null);
   const query = usePlans();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: plansKey(orgId, libraryId) });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: plansKey(orgId, libraryId) }),
+      queryClient.invalidateQueries({ queryKey: [...circulationKey(orgId, libraryId), 'fineRules'] }), // lists the plans too
+    ]);
   const setOpen = useMutation({
     mutationFn: (p: MembershipPlanDto) => api.plans.setOpen(orgId!, libraryId!, p.planId, !p.active),
     onSuccess: refresh,
@@ -46,7 +50,7 @@ export const PlansCard: React.FC = () => {
           <IdCard size={18} />
           <div>
             <h2>Membership Plans</h2>
-            <small>A plan sets a member's limits. Members without one follow the lending rules below.</small>
+            <small>A plan sets a member's limits. Members without one follow the lending rules below. Late fines by plan are set under Late Fines &amp; Events.</small>
           </div>
           <Button size="sm" iconLeft={<Plus size={14} />} onClick={() => setEditing('new')}>
             New plan
@@ -63,6 +67,7 @@ export const PlansCard: React.FC = () => {
                     <div>
                       <strong>{p.name}</strong> {!p.active && <Pill variant="neutral">Closed</Pill>}
                       <p>{limitsText(p)}</p>
+                      {finesText(p) && <p>{finesText(p)}</p>}
                       <small>
                         {priceText(p, currency)} · {p.members} {p.members === 1 ? 'member' : 'members'}
                       </small>

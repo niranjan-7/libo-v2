@@ -4,6 +4,8 @@ import { linkHolds } from '../family/family-rules';
 import { TenantConnectionService } from '../tenant-connection/tenant-connection.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { formatLibraryDate as formatDate } from '../../common/library-date';
+import { dailyFine, loadFineRules, loadNormalRate, rulesOn } from '../fines/fine-rules';
+import { loadLibraryCalendar } from '../opening-hours/library-calendar';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -67,9 +69,10 @@ export class LoanRemindersService {
       due_at: Date;
       barcode: string;
       title: string;
-      policy_snapshot: any;
+      format: string | null;
+      plan_id: string | null;
     }> = await tenantDs.query(
-      `SELECT l.loan_id, l.reader_user_id, l.due_at, l.policy_snapshot, c.barcode, b.title
+      `SELECT l.loan_id, l.reader_user_id, l.due_at, l.plan_id, e.format, c.barcode, b.title
        FROM "loans" l
        JOIN "book_copies" c ON c.copy_id = l.copy_id
        JOIN "book_editions" e ON e.edition_id = c.edition_id
@@ -104,12 +107,19 @@ export class LoanRemindersService {
     ]);
     const alreadySent = new Set<string>(existing.map((r: any) => r.dedupe_key));
 
+    const normal = await loadNormalRate(tenantDs, libraryId);
+    const today = (await loadLibraryCalendar(tenantDs, libraryId)).localDate(now);
+    const rules = rulesOn(await loadFineRules(tenantDs, libraryId), today);
+
     let dueSoonSent = 0;
     let overdueSent = 0;
     for (const c of candidates) {
       if (alreadySent.has(c.dedupeKey)) continue;
       const { title, body } = c.overdue
-        ? overdueMessage(c.loan, c.dueAt, c.daysOverdue, timeZone)
+        ? overdueMessage(c.loan, c.dueAt, c.daysOverdue, timeZone, {
+            rate: dailyFine(rules, { format: c.loan.format, planId: c.loan.plan_id }, normal.dailyRate),
+            currency: normal.currencyCode,
+          })
         : dueSoonMessage(c.loan, c.dueAt, timeZone);
       try {
         await this.notificationsService.createNotification(organizationId, {
@@ -172,14 +182,13 @@ function dueSoonMessage(loan: { title: string; barcode: string }, dueAt: Date, t
 }
 
 function overdueMessage(
-  loan: { title: string; barcode: string; policy_snapshot: any },
+  loan: { title: string; barcode: string },
   dueAt: Date,
   daysOverdue: number,
   timeZone: string,
+  { rate, currency }: { rate: number; currency: string },
 ) {
-  const snapshot = typeof loan.policy_snapshot === 'string' ? JSON.parse(loan.policy_snapshot) : loan.policy_snapshot;
-  const rate = Number(snapshot?.dailyOverdueFineRate);
-  const fine = rate > 0 ? ` Fines are ${formatMoney(rate, snapshot?.currencyCode || 'INR')} a day until it's returned.` : '';
+  const fine = rate > 0 ? ` Fines are ${formatMoney(rate, currency)} a day until it's returned.` : '';
   const late = daysOverdue >= 1 ? ` and is ${daysOverdue} day${daysOverdue === 1 ? '' : 's'} overdue` : '';
   return {
     title: `Overdue: ${loan.title}`,

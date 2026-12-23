@@ -12,7 +12,7 @@ vi.mock('../../context/AuthContext', () => ({
 }));
 
 const plan = (over: Partial<MembershipPlanDto> = {}): MembershipPlanDto => ({
-  planId: 'p1', name: 'Student', maxLoans: 1, maxHolds: 2, loanDays: 7, fee: 40, validMonths: 12, active: true, members: 0, ...over,
+  planId: 'p1', name: 'Student', maxLoans: 1, maxHolds: 2, loanDays: 7, fee: 40, validMonths: 12, active: true, members: 0, lateFinePercent: 100, ...over,
 });
 const mine = (over: Partial<MyPlanDto> = {}): MyPlanDto => ({
   current: null, canRenew: false, plans: [plan()], walletBalance: 100, currencyCode: 'INR', ...over,
@@ -33,6 +33,16 @@ describe('MyPlanCard', () => {
     expect(screen.getByText(/Your wallet has INR 100.00/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pay INR 40.00' }));
     await waitFor(() => expect(choose).toHaveBeenCalledWith('org', 'lib', 'p1'));
+  });
+
+  it('says what the plan charges for late books only when that is different', async () => {
+    vi.spyOn(api.plans, 'mine').mockResolvedValue(
+      mine({ plans: [plan(), plan({ planId: 'p2', name: 'Senior', lateFinePercent: 50 }), plan({ planId: 'p3', name: 'Staff', lateFinePercent: 0 })] }),
+    );
+    render(withProviders(<MyPlanCard />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose Senior' }));
+    expect(screen.getAllByText(/Late fines are 50% of the usual/)).toHaveLength(2);
+    expect(screen.getAllByText('No late fines')).toHaveLength(1);
   });
 
   it('offers renewal when the plan has ended, and says what is blocked', async () => {

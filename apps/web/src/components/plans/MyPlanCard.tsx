@@ -9,7 +9,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { NoticeBox } from '../ui/Notice';
 import { useToast } from '../ui/Toast';
-import { limitsText, planEndText, priceText } from './planText';
+import { finesText, limitsText, planEndText, priceText } from './planText';
 
 /** The reader's plan, and the ones they can take, paid from their wallet. Absent where a library has no plans. */
 export const MyPlanCard: React.FC = () => {
@@ -57,6 +57,7 @@ export const MyPlanCard: React.FC = () => {
                 <div>
                   <strong>{p.name}</strong>
                   <p>{limitsText(p)}</p>
+                  {finesText(p) && <p>{finesText(p)}</p>}
                   <small>{priceText(p, currencyCode)}</small>
                 </div>
                 <Button size="sm" aria-label={`Choose ${p.name}`} onClick={() => setChosen(p)}>
@@ -70,7 +71,7 @@ export const MyPlanCard: React.FC = () => {
       {chosen && (
         <ConfirmDialog
           title={renewing ? `Renew ${chosen.name}?` : `Choose ${chosen.name}?`}
-          description={`${limitsText(chosen)}. ${priceText(chosen, currencyCode)}.`}
+          description={[limitsText(chosen), finesText(chosen), priceText(chosen, currencyCode)].filter(Boolean).join('. ') + '.'}
           confirmLabel={chosen.fee > 0 ? `Pay ${money(chosen.fee)}` : renewing ? 'Renew' : 'Choose'}
           onClose={() => setChosen(null)}
           onConfirm={async () => {

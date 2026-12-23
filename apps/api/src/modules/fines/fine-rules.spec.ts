@@ -10,6 +10,7 @@ const charge = (rules: StoredFineRules['versions'], over: Partial<Parameters<typ
   overdueCharges({
     days: days(6),
     format: 'Paperback',
+    planId: null,
     replacementCost: 35,
     normalRate: 10,
     rules: { versions: rules },
@@ -49,6 +50,23 @@ describe('overdueCharges', () => {
     expect(charge(rules, { format: 'DVD', days: days(2) })).toEqual([[1, 2.5], [2, 2.5]]);
     expect(charge(rules, { format: 'Magazine' })).toEqual([]);
     expect(charge(rules, { days: days(1) })).toEqual([[1, 10]]);
+  });
+
+  it('charges a plan its share of the usual rate, whatever that is, from the day it is set', () => {
+    const half = { planRates: [{ planId: 'student', percent: 50 }, { planId: 'staff', percent: 0 }] };
+    const rules = [from('2026-01-01', { ...half, formatRates: [{ format: 'DVD', dailyRate: 2.5 }] })];
+    expect(charge(rules, { planId: 'student', days: days(1) })).toEqual([[1, 5]]);
+    expect(charge(rules, { planId: 'student', format: 'DVD', days: days(1) })).toEqual([[1, 1.25]]);
+    expect(charge(rules, { planId: 'staff' })).toEqual([]);
+    expect(charge(rules, { planId: 'other', days: days(1) })).toEqual([[1, 10]]);
+    // Free days stay free when the plan starts to charge.
+    expect(charge([...rules, from('2026-03-05', {})], { planId: 'staff' })).toEqual([[5, 10], [6, 10]]);
+  });
+
+  it('reads rules saved before plans had rates', () => {
+    const { planRates, ...old } = NO_FINE_RULES;
+    expect(planRates).toEqual([]);
+    expect(charge([{ effectiveFrom: '2026-01-01', rules: old as typeof NO_FINE_RULES }], { planId: 'p', days: days(1) })).toEqual([[1, 10]]);
   });
 
   it('leaves out amnesty days', () => {
