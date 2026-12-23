@@ -33,3 +33,6 @@ yarn-error.log*
 
 # TypeScript incremental build state
 *.tsbuildinfo
+
+# Backups made with npm run backup
+backups/

@@ -142,3 +142,13 @@ This document provides transparent disclosure of current system boundaries, appr
 - **Behavior:** Shortcuts, tips, the tour and light or dark are saved per person. Accent colour, density and text size stay on the device.
 - **Limitation:** Automated checks (axe, WCAG 2.1 A and AA) run over the main screens in light and dark. They find only part of what the standard asks for, and they don't open every dialog. No test with a screen reader has been done.
 - **Limitation:** A library that picks a very light brand colour can end up with text that is hard to read in light mode.
+
+---
+
+## 15. Hosting
+
+- **Behavior:** A backup is made while people work. Each database in it is consistent by itself, but they are saved one after another, a few seconds or minutes apart.
+- **Behavior:** Restoring one organization doesn't bring back accounts deleted since the backup. What was theirs shows without a name.
+- **Limitation:** Backups aren't scheduled, encrypted or cleaned up by the app. The runbook shows how to do that around it.
+- **Limitation:** There is no way back to an older version other than restoring a backup.
+- **Limitation:** Outside `localhost`, signing in needs HTTPS, which the Docker installation leaves to a proxy of your own.

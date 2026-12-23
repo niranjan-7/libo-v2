@@ -129,9 +129,11 @@ export class EnvironmentVariables {
   @IsOptional()
   TENANT_DB_ADMIN_DATABASE: string = 'postgres';
 
-  @IsString()
+  // Set to 'true' to bring every database up to date before the API starts. Several
+  // instances starting together do it once.
+  @IsIn(['true', 'false'])
   @IsOptional()
-  TENANT_DB_TEMPLATE_NAME: string = 'tenant_template_db';
+  MIGRATE_ON_START?: string;
 
   // Security: required, no default. A missing secret must stop startup rather
   // than fall back to a value anyone can read in the source code.
@@ -146,6 +148,9 @@ export const PUBLISHED_DEV_JWT_SECRETS = new Set([
   'super_secret_jwt_key_for_development_minimum_32_characters_long', // .env.example
   'dev_jwt_secret_minimum_32_characters_key_here', // former hard-coded fallback
 ]);
+
+/** Database passwords from this repository's examples, and the ones people try first. */
+const PUBLISHED_DB_PASSWORDS = new Set(['postgres', 'libo', 'libo_dev_password', 'password']);
 
 export function validateEnvironment(config: Record<string, unknown>) {
   const validatedConfig = plainToInstance(EnvironmentVariables, config, {
@@ -170,6 +175,14 @@ export function validateEnvironment(config: Record<string, unknown>) {
     throw new Error(
       'Environment validation error: JWT_SECRET is the published development value. Set a unique secret for production.',
     );
+  }
+
+  if (validatedConfig.NODE_ENV === Environment.Production) {
+    for (const name of ['CONTROL_PLANE_DB_PASSWORD', 'TENANT_DB_PASSWORD'] as const) {
+      if (PUBLISHED_DB_PASSWORDS.has(validatedConfig[name])) {
+        throw new Error(`Environment validation error: ${name} is a published example value. Set a unique password for production.`);
+      }
+    }
   }
 
   return validatedConfig;

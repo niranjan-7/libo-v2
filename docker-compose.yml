@@ -1,0 +1,99 @@
+# The whole app: docker compose up -d, then open http://localhost:8080
+# Settings (all optional) go in a file named .env next to this one; docs/deployment.md lists them.
+name: libo
+
+services:
+  # Makes passwords and keys the first time, and then stops.
+  secrets:
+    image: postgres:16-alpine
+    network_mode: none
+    entrypoint: ["sh", "/make-secrets.sh"]
+    volumes:
+      - secrets:/run/libo
+      - ./infra/docker/make-secrets.sh:/make-secrets.sh:ro
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/libo/postgres_password
+      POSTGRES_DB: control_plane_db
+      LIBO_DB_USER: libo
+      LIBO_DB_PASSWORD_FILE: /run/libo/db_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - secrets:/run/libo:ro
+      - ./infra/init-scripts:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP: the server that runs the init script answers on its socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      MIGRATE_ON_START: "true"
+      CORS_ORIGIN: ${LIBO_URL:-http://localhost:${LIBO_PORT:-8080}}
+      # How many proxies are in front of the API: the web container, and yours if you have one.
+      TRUST_PROXY: ${LIBO_PROXIES:-1}
+      CONTROL_PLANE_DB_HOST: postgres
+      CONTROL_PLANE_DB_USER: libo
+      CONTROL_PLANE_DB_PASSWORD_FILE: /run/libo/db_password
+      TENANT_DB_HOST: postgres
+      TENANT_DB_USER: libo
+      TENANT_DB_PASSWORD_FILE: /run/libo/db_password
+      JWT_SECRET_FILE: /run/libo/jwt_secret
+      TWO_FACTOR_KEY_FILE: /run/libo/two_factor_key
+      STAFF_TWO_FACTOR_REQUIRED: ${STAFF_TWO_FACTOR_REQUIRED:-true}
+      BOOK_LOOKUP_ENABLED: ${BOOK_LOOKUP_ENABLED:-true}
+      DEMO_SEED_ENABLED: ${DEMO_SEED_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+    volumes:
+      - secrets:/run/libo:ro
+      - backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:3000/api/v1/health/ready | grep -q true"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+      # Upgrading many organizations takes a while.
+      start_period: 5m
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      # This computer only. Put a proxy with HTTPS in front before opening it to others.
+      - "${LIBO_BIND:-127.0.0.1}:${LIBO_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  secrets:
+  backups:

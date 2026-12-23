@@ -1,5 +1,7 @@
 # Library Platform — Design Audit: Prototype v2
 
+> Written before the first release and kept as history. The app has changed since: see [feature-coverage.md](feature-coverage.md).
+
 **Reference Source:** `design-reference/library_platform_interactive_prototype_v2.html`
 
 ## 1. Visual Identity & Design Tokens Audit

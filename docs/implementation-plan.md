@@ -1,5 +1,7 @@
 # Library Platform — Implementation Plan & Milestone Tracker
 
+> Written before the first release and kept as history. The app has changed since: see [feature-coverage.md](feature-coverage.md).
+
 ## 1. Plan Overview
 
 The implementation follows a production-minded incremental sequence covering the full scope. Each milestone delivers working code, migrations, tests, and verifiable acceptance criteria before moving forward.

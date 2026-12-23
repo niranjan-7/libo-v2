@@ -78,10 +78,10 @@ flowchart TD
   Because each tenant has its own isolated database, schema changes must be applied predictably to all existing tenant databases as well as new databases created during organization onboarding.
 - **Decision:**
   1. Two isolated migration suites:
-     - `database/control-plane/migrations`: Migrates `control_plane_db`. Runs on deployment boot.
-     - `database/tenant/migrations`: Migrates the organization tenant template.
+     - `database/control-plane/migrations`: Migrates `control_plane_db`. Runs when the API starts with `MIGRATE_ON_START=true`, under a lock, so several instances do it once.
+     - `database/tenant/migrations`: Migrates each organization's database.
   2. **Onboarding Execution:** An organization starts as `PROVISIONING`. Its database is created on the tenant server, migrated and given its first library before the organization becomes `ACTIVE`. If any step fails, all of it is removed and the slug is free again. A scheduled job removes what an interrupted sign-up leaves behind.
-  3. **Fleet Migration Runner:** `npm run migration:tenant:run` goes through every tenant database in turn and records the newest migration it has (`schema_version`), when (`migrated_at`) and any error (`last_error`). An organization whose migration fails is marked `MIGRATION_FAILED` and answers 503 until a later run succeeds, so new code never runs on an old schema. One that was already up to date keeps working.
+  3. **Fleet Migration Runner:** `npm run migration:tenant:run` (or the same start) goes through every tenant database in turn and records the newest migration it has (`schema_version`), when (`migrated_at`) and any error (`last_error`). An organization whose migration fails is marked `MIGRATION_FAILED` and answers 503 until a later run succeeds, so new code never runs on an old schema. One that was already up to date keeps working.
 
 ---
 
@@ -94,5 +94,5 @@ flowchart TD
   1. A database trigger and check function in the tenant database enforces `COUNT(*) <= 3` on the `libraries` table.
   2. Every physical copy (`book_copies`), loan (`loans`), reservation (`reservations`), location (`locations`), and setting (`library_settings`) carries a mandatory `library_id` foreign key.
   3. Wallets are partitioned by `(library_id, user_id)`. A patron visiting Library 1 maintains an independent wallet balance and transaction ledger separate from Library 2.
-  4. Cross-library borrowing or automatic hold fulfillment across branches is prohibited.
+  4. A branch lends only its own copies. A copy can be [transferred](known-limitations.md) to another branch, which then owns it.
   5. Intellectual works (`books`) and editions (`book_editions`) are defined at the organization tenant level so catalog metadata can be curated once within an organization without re-entry, while all physical copies and transactions remain strictly isolated per library branch.

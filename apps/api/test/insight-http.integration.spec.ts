@@ -65,7 +65,7 @@ describe('Ratings, trends, desk options and preferences over HTTP', () => {
       for (const [i, days] of [[0, 2], [1, 4], [2, 9]]) {
         await db.query(
           `INSERT INTO "reservations" ("library_id", "reader_user_id", "edition_id", "status", "created_at", "ready_at")
-           VALUES ($1, $2, $3, 'FULFILLED', '2026-11-05T06:00:00Z'::timestamptz - make_interval(days => $4), '2026-11-05T06:00:00Z')`,
+           VALUES ($1, $2, $3, 'FULFILLED', '2026-11-05T06:00:00Z'::timestamptz - make_interval(hours => 24 * $4::int), '2026-11-05T06:00:00Z')`,
           [fx.lib1, fx.readerB.userId, copies[i].editionId, days],
         );
       }
