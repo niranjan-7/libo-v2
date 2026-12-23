@@ -1,5 +1,7 @@
 # Library Platform — Product Requirements Document (PRD)
 
+> Written before the first release and kept as history. The app has changed since: see [feature-coverage.md](feature-coverage.md).
+
 ## 1. Product Scope & Vision
 
 The Library Platform is a comprehensive, production-grade SaaS library management system featuring a social reading community and an interactive 2D floor-plan mapping engine.

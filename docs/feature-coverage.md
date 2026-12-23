@@ -48,6 +48,8 @@ This document audits the complete functional and non-functional requirements of 
 | **Personal Settings** | Light, dark or like the device; desk shortcuts that can be changed or turned off; tips; a welcome tour. | **COMPLETE** | `components/preferences/`, `components/tour/`, `account.service.ts` | `insight-http.integration.spec.ts`, `insight.test.tsx`, `insight.spec.ts` (E2E) |
 | **Receipts** | For checkouts, returns and paid fines, on a roll or A4: never, on request or always. | **COMPLETE** | `modules/desk-options/`, `components/receipts/` | `insight-http.integration.spec.ts`, `insight.test.tsx`, `insight.spec.ts` (E2E) |
 | **Accessibility** | Contrast, labels, keyboard focus in dialogs and reduced motion, checked on the main screens in light and dark. | **COMPLETE** | `styles/tokens.css`, `ui/useModalFocus.ts` | `accessibility.spec.ts` (E2E) |
+| **Installing and Hosting** | One command installs everything with Docker; databases upgrade themselves on start; the database login isn't an administrator. | **COMPLETE** | `docker-compose.yml`, `infra/docker/`, `database/migrate.ts`, `database/limit-role.ts` | `hosting.integration.spec.ts`, `infra/docker/smoke-test.sh` |
+| **Backup and Restore** | One command saves every database; another puts back all of them or one organization, and keeps what was there before. | **COMPLETE** | `database/backup/` | `hosting.integration.spec.ts`, `infra/docker/smoke-test.sh` |
 
 ---
 
@@ -62,7 +64,7 @@ To maintain engineering integrity, the following boundaries are clearly distingu
   - Circulation checkouts and reservations guarded by `FOR UPDATE` row-level locks on `book_copies`.
   - Upvote/downvote scores updated via atomic database increments.
 - **Audit Telemetry:** Every critical mutation (user registration, library creation, loan checkout, return, fine waiver, review moderation, floor plan publishing) records immutable audit entries.
-- **Role Enforcement:** All API endpoints are protected by `OrgRoleGuard` and `LibraryRoleGuard` with deny-by-default behavior.
+- **Role Enforcement:** All API endpoints are protected by `OrgRoleGuard` and `LibraryAccessGuard`, and a test lists who may use each one.
 - **Zero Schema Auto-Sync:** `synchronize: false` is hard-coded across all database configurations and tested in integration suites.
 
 ### Intentionally Simulated Boundaries (By Approved Design)
@@ -72,53 +74,6 @@ To maintain engineering integrity, the following boundaries are clearly distingu
 
 ---
 
-## 3. Test Verification Summary
+## 3. Tests
 
-### Integration Tests Execution Log
-```text
-Test Suites: 8 passed, 8 total
-Tests:       93 passed, 93 total
-Snapshots:   0 total
-Time:        10.152 s
-Ran all test suites in apps/api/test/
-
-Suites Executed:
-- test/vertical-slice.integration.spec.ts               (14 tests) [PASS]
-- test/tenant-routing.integration.spec.ts                (9 tests)  [PASS]
-- test/catalog-inventory.integration.spec.ts            (10 tests) [PASS]
-- test/circulation-loans.integration.spec.ts            (16 tests) [PASS]
-- test/financials-notifications.integration.spec.ts     (16 tests) [PASS]
-- test/community-reviews.integration.spec.ts            (12 tests) [PASS]
-- test/floor-plan-editor.integration.spec.ts             (6 tests)  [PASS]
-- test/cross-tenant-isolation.integration.spec.ts       (10 tests) [PASS]
-```
-
-### Unit Tests Execution Log
-```text
-Test Suites: 2 passed, 2 total
-Tests:       10 passed, 10 total
-Time:        2.436 s
-Ran all test suites in apps/api/src/
-
-Suites Executed:
-- src/modules/health/health.service.spec.ts             (4 tests)  [PASS]
-- src/common/guards/org-role.guard.spec.ts              (6 tests)  [PASS]
-```
-
-### TypeScript Static Typecheck
-```text
-> library-platform@0.1.0 typecheck
-> npm run typecheck --workspaces
-@library/contracts: tsc --noEmit (0 errors)
-@library/api:       tsc --noEmit (0 errors)
-@library/web:       tsc --noEmit (0 errors)
-```
-
-### Production Build
-```text
-> library-platform@0.1.0 build
-> npm run build --workspaces
-@library/contracts: tsc -b [SUCCESS]
-@library/api:       tsc -p tsconfig.build.json [SUCCESS]
-@library/web:       tsc && vite build [SUCCESS: 451 kB js bundle, 17.8 kB css]
-```
+GitHub runs all of them for every pull request. [CONTRIBUTING.md](../CONTRIBUTING.md) says how to run them yourself.

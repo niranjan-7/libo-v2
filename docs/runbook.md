@@ -1,176 +1,123 @@
-# Operations & Database Runbook
+# Running Libo
 
-This runbook establishes standard operating procedures (SOPs) for database backups, disaster recovery, tenant database provisioning, tenant migrations, and connection management.
+Commands for the Docker installation start with `docker compose exec api libo`. Without Docker, the same commands are
+`npm run <command> -w apps/api -- <arguments>`; they need `pg_dump` and `pg_restore` of the server's major version or
+newer, on the `PATH` or in `PG_BIN_DIR`.
 
----
+## 1. Backups
 
-## 1. Database Backup Procedures
-
-Because the platform uses a hybrid multi-tenant model (one central control-plane database and separate isolated databases per tenant organization), backup procedures handle both the central metadata catalog and individual tenant databases.
-
-### 1.1 Central Control-Plane Backup
-
-The control plane stores user accounts, organization registries, memberships, invitations, and routing secrets.
+There is a central database (accounts, organizations) and one for each organization. One command saves them all while
+people keep working:
 
 ```bash
-# 1. Automated logical dump of control plane
-pg_dump \
-  -h "${CONTROL_PLANE_DB_HOST:-localhost}" \
-  -p "${CONTROL_PLANE_DB_PORT:-5432}" \
-  -U "${CONTROL_PLANE_DB_USER:-postgres}" \
-  -F c -b -v \
-  -f "/backups/control_plane_$(date +%Y%m%d_%H%M%S).dump" \
-  "${CONTROL_PLANE_DB_NAME:-control_plane_db}"
+docker compose exec api libo backup
 ```
 
-### 1.2 Tenant Fleet Backup Automation
+It writes a folder such as `libo-20261223-021500`, with a list of what is in it and a checksum for each file. A folder
+whose name ends in `.unfinished` was interrupted and can be deleted.
 
-To snapshot all tenant databases, query the `tenant_database_registry` table in the control plane and execute individual dumps:
+**Copy it off the machine.** In Docker it is in a volume, which is lost with the machine:
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-BACKUP_DIR="/backups/tenants/$(date +%Y%m%d)"
-mkdir -p "$BACKUP_DIR"
-
-# Query active tenant database names from control-plane
-TENANTS=$(psql -h "$CONTROL_PLANE_DB_HOST" -U "$CONTROL_PLANE_DB_USER" -d "$CONTROL_PLANE_DB_NAME" -t -A -c \
-  "SELECT database_name FROM tenant_database_registry WHERE status IN ('HEALTHY', 'MIGRATION_FAILED')")
-
-for T_DB in $TENANTS; do
-  echo "Backing up tenant database: $T_DB..."
-  pg_dump \
-    -h "$TENANT_DB_HOST" \
-    -p "$TENANT_DB_PORT" \
-    -U "$TENANT_DB_USER" \
-    -F c -b \
-    -f "$BACKUP_DIR/${T_DB}.dump" \
-    "$T_DB"
-done
-
-echo "Tenant fleet backup complete. Dumps stored in $BACKUP_DIR."
+docker compose cp api:/backups ./backups
 ```
 
----
+**How often:** every night suits most libraries, since a restore loses what came after. Keep a week of them, and one a
+month for a year. Delete older ones yourself. On Linux, for example, in `crontab -e`:
 
-## 2. Disaster Recovery & Restore Procedures
+```
+15 2 * * * cd /srv/libo-v2 && docker compose exec -T api libo backup && docker compose cp api:/backups/. /mnt/other-disk/libo
+```
 
-### 2.1 Restoring the Control Plane
+**Also keep the keys**, apart from the backups and only once. They aren't in a backup, and without `two_factor_key`
+everyone has to set up two-step sign-in again:
 
 ```bash
-# 1. Drop and recreate clean database target
-dropdb -h "$CONTROL_PLANE_DB_HOST" -U "$CONTROL_PLANE_DB_USER" "$CONTROL_PLANE_DB_NAME"
-createdb -h "$CONTROL_PLANE_DB_HOST" -U "$CONTROL_PLANE_DB_USER" "$CONTROL_PLANE_DB_NAME"
-
-# 2. Restore from custom-format backup
-pg_restore \
-  -h "$CONTROL_PLANE_DB_HOST" \
-  -U "$CONTROL_PLANE_DB_USER" \
-  -d "$CONTROL_PLANE_DB_NAME" \
-  -v "/backups/control_plane_YYYYMMDD_HHMMSS.dump"
-
-# 3. Verify control-plane migrations
-npm run migration:run --workspace=@library/api
+docker compose cp api:/run/libo ./libo-keys
 ```
 
-### 2.2 Restoring a Specific Tenant Database
+A backup holds everyone's personal data and is not encrypted. Keep it where only you can read it. Someone who deletes
+their account is still in older backups until you delete those.
 
-If a single tenant database experiences corruption or accidental table modification:
+**Try a restore** now and then on another computer. A backup nobody has restored is only a hope.
+
+## 2. Restoring
+
+A restore first loads everything into new databases. If that fails, nothing has changed. Then it puts them in place and
+brings them up to date. The databases from before are kept under names like `tenant_..._old_261223021500`.
+
+**One organization**, for example after a mistake. Everyone else carries on; accounts stay as they are. Give its id or
+short name:
 
 ```bash
-TENANT_DB="tenant_acme_library_a1b2c3d4"
-
-# 1. Terminate all active backend connections from NestJS connection pool
-psql -h "$TENANT_DB_HOST" -U "$TENANT_DB_USER" -d postgres -c "
-  SELECT pg_terminate_backend(pid)
-  FROM pg_stat_activity
-  WHERE datname = '$TENANT_DB' AND pid <> pg_backend_pid();
-"
-
-# 2. Re-create the target database
-dropdb -h "$TENANT_DB_HOST" -U "$TENANT_DB_USER" "$TENANT_DB"
-createdb -h "$TENANT_DB_HOST" -U "$TENANT_DB_USER" "$TENANT_DB"
-
-# 3. Restore dump
-pg_restore \
-  -h "$TENANT_DB_HOST" \
-  -U "$TENANT_DB_USER" \
-  -d "$TENANT_DB" \
-  -v "/backups/tenants/YYYYMMDD/${TENANT_DB}.dump"
-
-# 4. Verify tenant migrations
-npm run migration:tenant:run --workspace=@library/api
+docker compose exec api ls /backups
+docker compose exec api libo restore /backups/libo-20261223-021500 --organization city-library --yes
 ```
 
----
+**Everything**, for example on a new machine. The API has to be stopped:
 
-## 3. Tenant Provisioning Lifecycle
-
-Tenant database provisioning is fully automated and triggered on organization registration:
-
-1. **Organization Creation:**
-   - The user submits an organization creation request (`POST /api/v1/organizations`).
-   - One control-plane transaction inserts the organization, as `PROVISIONING`, and its creator's `OWNER` membership.
-2. **Database Naming & Sanitization:**
-   - Database name is generated deterministically: `tenant_${slug}_${orgIdPrefix}`.
-   - Slugs are restricted to `[a-z0-9_]` with length ceilings. No client-supplied connection parameters are ever accepted.
-3. **Registry Entry:**
-   - A row is written to `tenant_database_registry` with `status = 'PROVISIONING'`, before the database exists, so it can be found if the process dies.
-4. **Physical Creation, Schema and First Library:**
-   - `CREATE DATABASE` runs on the server at `TENANT_DB_HOST`, as `TENANT_DB_USER`, connected to `TENANT_DB_ADMIN_DATABASE`.
-   - All tenant migrations are applied, then the first library and the creator's reader profile are added.
-5. **Opening:**
-   - The registry entry becomes `HEALTHY` and the organization `ACTIVE`. Until then nobody can use it.
-
-**When a step fails**, the database, the registry entry and the organization are removed, the person is asked to try again, and the slug is free. If the process dies halfway, a job (every 15 minutes) removes organizations still `PROVISIONING` after 15 minutes; so does the next attempt to use that slug. An organization marked `DISCARDING` is one whose removal hasn't succeeded yet; the server log says why.
-
----
-
-## 4. Database Migration Management
-
-The platform separates schema evolutions into two independent execution paths. Auto-sync (`synchronize: false`) is strictly disabled in all environments.
-
-### 4.1 Running Control Plane Migrations
-Applies central migrations to `control_plane_db`:
 ```bash
-npm run migration:run --workspace=@library/api
+docker compose cp ./backups/. api:/backups          # on a new machine, after docker compose up -d
+docker compose stop api
+docker compose run --rm --user root api restore /backups/libo-20261223-021500 --yes
+docker compose up -d
 ```
 
-### 4.2 Running Fleet-Wide Tenant Migrations
-Applies new tenant schema versions across all tenant databases, including those where it failed before:
+On a new machine, put the keys you kept back before anyone signs in:
+
 ```bash
-npm run migration:tenant:run --workspace=@library/api
+docker compose run --rm --no-deps -v "$PWD/libo-keys/two_factor_key:/key:ro" --entrypoint sh secrets -c 'rm -f /run/libo/two_factor_key && cp /key /run/libo/two_factor_key && chmod 444 /run/libo/two_factor_key'
+docker compose restart api
 ```
-Run the control-plane migrations first. The command exits with 1 if any database failed. An organization left on an old schema is marked `MIGRATION_FAILED` and answers 503 (within 30 seconds, for an API that is already running). Fix the cause and run it again: that puts it back.
 
-To see where each database stands:
+Organizations that joined after the backup aren't in it. Their databases stay on the server, but nothing points to them.
+
+When you are sure, drop the databases from before:
+
+```bash
+docker compose exec postgres psql -U postgres -l
+docker compose exec postgres psql -U postgres -c 'DROP DATABASE "tenant_..._old_261223021500"'
+```
+
+## 3. Upgrading the databases
+
+The Docker installation does this whenever the API starts (`MIGRATE_ON_START=true`). By hand, the central database goes first:
+
+```bash
+npm run migration:run -w apps/api
+npm run migration:tenant:run -w apps/api                      # all organizations
+npm run migration:tenant:run -w apps/api -- <organization id>  # or one
+```
+
+Only one of these runs at a time, however many are started. An organization whose upgrade fails is marked
+`MIGRATION_FAILED` and answers 503 until a later run succeeds; the others carry on. To see where each one stands:
+
 ```sql
 SELECT database_name, status, schema_version, migrated_at, last_error
 FROM tenant_database_registry ORDER BY status, database_name;
 ```
-`schema_version` is the number of the newest migration applied. It says `1.0.0` until the first run after upgrading to the version that records it.
 
-To migrate a single specific organization tenant database:
-```bash
-npx ts-node -r tsconfig-paths/register ./src/database/cli/run-tenant-migrations.ts "<organization_id>"
-```
+## 4. People who can't sign in
 
----
+- **Forgot the password, and email isn't set up:** `libo password:reset person@example.com` prints a link that works once,
+  for an hour. First make sure, outside the app, that the request is really theirs.
+- **Lost the phone and the recovery codes:** `libo two-factor:reset person@example.com`.
 
-## 5. Connection Pool Management & Monitoring
+## 5. How an organization gets its database
 
-The NestJS API employs an LRU-managed `TenantConnectionService`:
+1. Someone creates an organization. It starts as `PROVISIONING`, and so does its entry in `tenant_database_registry`.
+2. A database named `tenant_<short name>_<start of its id>` is created, gets every migration, and its first library.
+3. The entry becomes `HEALTHY` and the organization `ACTIVE`. Until then nobody can use it.
 
-- **Pool Size:** At most 5 connections per tenant database (`TENANT_DB_POOL_MAX`) and 12 tenant databases open at once (`TENANT_DB_MAX_POOLS`), per API instance.
-- **Making Room:** Opening one more closes the pool unused for longest, never one that a request or job is still using. If the log says `All 12 tenant pools are busy`, raise `TENANT_DB_MAX_POOLS`, keeping the total under the server's `max_connections`.
-- **Idle Eviction Policy:** Any tenant pool idle for >10 minutes is automatically destroyed and removed from the active map.
-- **Graceful Shutdown:** On `SIGTERM` / `SIGINT`, `TenantConnectionService.onApplicationShutdown()` awaits active queries and cleanly destroys all open pools.
+If a step fails, all of it is removed and the short name is free again. What an interrupted attempt leaves behind is
+removed by a job every 15 minutes. An organization marked `DISCARDING` couldn't be removed yet; the log says why.
 
-To inspect active PostgreSQL server connection counts:
+## 6. Connections
+
+Each API instance keeps connections open to the central database and to at most `TENANT_DB_MAX_POOLS` organizations. To
+open another, it closes the one unused for longest, never one in use. If the log says `All 12 tenant pools are busy`,
+raise that number, keeping the total under the server's `max_connections`. To see what is open:
+
 ```sql
-SELECT datname, count(*) as active_connections
-FROM pg_stat_activity
-GROUP BY datname
-ORDER BY active_connections DESC;
+SELECT datname, count(*) FROM pg_stat_activity GROUP BY datname ORDER BY 2 DESC;
 ```
