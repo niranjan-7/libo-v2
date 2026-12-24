@@ -7,7 +7,7 @@ Thank you for helping. Bug reports, ideas, tests, docs and code are all welcome.
 
 ## Set up
 
-Follow "Work on it" in the [README](README.md). `npm run db:up` makes a database login that isn't an administrator, as in
+Follow [Work on the code](README.md#work-on-the-code) in the README. `npm run db:up` makes a database login that isn't an administrator, as in
 production. With a PostgreSQL server of your own, let the project make it:
 
 ```bash

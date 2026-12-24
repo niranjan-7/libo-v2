@@ -7,7 +7,7 @@ The Library Platform is a production-minded multi-tenant library management and 
 ```mermaid
 flowchart TD
     Client["React 18 + TypeScript Web Client (Vite)"]
-    API["NestJS 10+ REST API Gateway"]
+    API["NestJS 11 REST API Gateway"]
     
     subgraph ControlPlane["Central Control Plane"]
         CP_DB[("control_plane_db (PostgreSQL)")]
