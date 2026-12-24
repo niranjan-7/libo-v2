@@ -36,7 +36,7 @@ Client Request -> [JwtAuthGuard] -> [TenantResolverMiddleware] -> [TenantConnect
 ## 3. Two-Tier Authorization Model (RBAC)
 
 ### 3.1 Organization-Level Roles (Control Plane)
-- **`OWNER`:** Organization creator. Can do everything an admin can, and appoint admins. Handing an organization over to someone else is not possible yet.
+- **`OWNER`:** Organization creator. Can do everything an admin can, and appoint admins. Can hand the organization over to another member, who has to accept.
 - **`ADMIN`:** Organization-level administrator. Can configure organization-wide settings, manage staff, invite users, view organization-wide audit logs, and moderate social content.
 - **`MEMBER`:** Standard organization member without administrative powers.
 
