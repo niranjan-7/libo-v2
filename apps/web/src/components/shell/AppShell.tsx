@@ -1,19 +1,14 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PageSkeleton } from '../ui/StateIndicators';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { lazyScreen, preloadScreens } from '../../lib/lazyScreens';
 import { Outlet, matchPath, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { CreateOrgModal } from '../CreateOrgModal';
-import { CreateLibraryModal } from '../CreateLibraryModal';
-import { InviteMemberModal } from '../InviteMemberModal';
-import { AcceptInviteModal } from '../AcceptInviteModal';
-import { AppearanceDrawer } from '../theme/AppearanceDrawer';
 import { HubSidebar, LibrarySidebar } from './Sidebars';
 import { MobileTabBar } from './MobileTabBar';
 import { TopBar } from './TopBar';
 import { useLibraryModel } from './useLibraryModel';
 import { useKeepCardForOffline } from '../library-card/savedCards';
-import { NotificationsDrawer, useNotifications } from './NotificationsDrawer';
+import { useNotifications } from './useNotifications';
 import { ShellActions, ShellProvider } from './ShellContext';
 import { paths, titleForPath } from './navigation';
 import { useCan } from './useCan';
@@ -27,6 +22,19 @@ const ShortcutsDialog = lazyScreen(() => import('../preferences/ShortcutsDialog'
 const ReceiptHost = lazyScreen(() => import('../receipts/ReceiptHost'), 'ReceiptHost');
 const WelcomeTour = lazyScreen(() => import('../tour/WelcomeTour'), 'WelcomeTour');
 const QuickFind = lazyScreen(() => import('./QuickFind'), 'QuickFind');
+const CreateOrgModal = lazyScreen(() => import('../CreateOrgModal'), 'CreateOrgModal');
+const CreateLibraryModal = lazyScreen(() => import('../CreateLibraryModal'), 'CreateLibraryModal');
+const InviteMemberModal = lazyScreen(() => import('../InviteMemberModal'), 'InviteMemberModal');
+const AcceptInviteModal = lazyScreen(() => import('../AcceptInviteModal'), 'AcceptInviteModal');
+const AppearanceDrawer = lazyScreen(() => import('../theme/AppearanceDrawer'), 'AppearanceDrawer');
+const NotificationsDrawer = lazyScreen(() => import('./NotificationsDrawer'), 'NotificationsDrawer');
+
+/** Loads a dialog the first time it opens, then keeps it, so what was typed is still there after closing it. */
+const FromFirstOpen: React.FC<{ isOpen: boolean; children: React.ReactNode }> = ({ isOpen, children }) => {
+  const wasOpened = useRef(false);
+  if (isOpen) wasOpened.current = true;
+  return wasOpened.current ? <Suspense fallback={null}>{children}</Suspense> : null;
+};
 
 /** Signed-in layout: sidebar (library or hub), top bar, page outlet, shared dialogs. */
 export const AppShell: React.FC = () => {
@@ -169,16 +177,28 @@ export const AppShell: React.FC = () => {
           {isOpenLibrary && <ReceiptHost />}
           {isOpenLibrary && <WelcomeTour name={isReader ? 'reader' : 'staff'} />}
         </Suspense>
-        <CreateOrgModal isOpen={showCreateOrg} onClose={() => setShowCreateOrg(false)} />
-        <CreateLibraryModal isOpen={showCreateLibrary} onClose={() => setShowCreateLibrary(false)} />
-        <InviteMemberModal isOpen={showInvite} onClose={() => setShowInvite(false)} />
-        <AcceptInviteModal
-          isOpen={acceptInvite.open}
-          onClose={() => setAcceptInvite({ open: false, token: '' })}
-          initialToken={acceptInvite.token}
-        />
-        <AppearanceDrawer isOpen={showAppearance} onClose={() => setShowAppearance(false)} />
-        <NotificationsDrawer isOpen={showNotifications} onClose={() => setShowNotifications(false)} model={notifications} />
+        <FromFirstOpen isOpen={showCreateOrg}>
+          <CreateOrgModal isOpen={showCreateOrg} onClose={() => setShowCreateOrg(false)} />
+        </FromFirstOpen>
+        <FromFirstOpen isOpen={showCreateLibrary}>
+          <CreateLibraryModal isOpen={showCreateLibrary} onClose={() => setShowCreateLibrary(false)} />
+        </FromFirstOpen>
+        <FromFirstOpen isOpen={showInvite}>
+          <InviteMemberModal isOpen={showInvite} onClose={() => setShowInvite(false)} />
+        </FromFirstOpen>
+        <FromFirstOpen isOpen={acceptInvite.open}>
+          <AcceptInviteModal
+            isOpen={acceptInvite.open}
+            onClose={() => setAcceptInvite({ open: false, token: '' })}
+            initialToken={acceptInvite.token}
+          />
+        </FromFirstOpen>
+        <FromFirstOpen isOpen={showAppearance}>
+          <AppearanceDrawer isOpen={showAppearance} onClose={() => setShowAppearance(false)} />
+        </FromFirstOpen>
+        <FromFirstOpen isOpen={showNotifications}>
+          <NotificationsDrawer isOpen={showNotifications} onClose={() => setShowNotifications(false)} model={notifications} />
+        </FromFirstOpen>
       </div>
     </ShellProvider>
   );

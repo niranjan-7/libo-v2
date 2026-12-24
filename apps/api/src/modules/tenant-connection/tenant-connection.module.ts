@@ -9,6 +9,6 @@ import { TenantScopeMiddleware } from './tenant-scope.middleware';
 })
 export class TenantConnectionModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(TenantScopeMiddleware).forRoutes('*');
+    consumer.apply(TenantScopeMiddleware).forRoutes('{*all}');
   }
 }
