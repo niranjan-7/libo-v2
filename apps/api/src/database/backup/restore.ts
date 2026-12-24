@@ -18,6 +18,13 @@ interface Loaded {
 const named = (database: string, kind: 'new' | 'old', at: string) => `${database.slice(0, 63 - 5 - at.length)}_${kind}_${at}`;
 const exists = async (db: Client, database: string) => !!(await db.query(`SELECT 1 FROM pg_database WHERE datname = $1`, [database])).rowCount;
 
+/** A name to keep the replaced database under. Two restores in the same second need two of them. */
+async function nameForOld(db: Client, database: string, at: string): Promise<string> {
+  let name = named(database, 'old', at);
+  for (let n = 2; await exists(db, name); n++) name = named(database, 'old', `${at}_${n}`);
+  return name;
+}
+
 /** Loads one file into a new database next to the one it is for, which isn't touched. */
 async function load(env: Env, folder: string, server: Server, { database, file }: BackupFile, at: string): Promise<Loaded> {
   const fresh = named(database, 'new', at);
@@ -63,7 +70,7 @@ async function renameDatabase(db: Client, from: string, to: string) {
 /** Puts a loaded database in place. Returns what the one before it is called now, if there was one. */
 async function swap(env: Env, { server, database, fresh }: Loaded, at: string): Promise<string | null> {
   return withClient(server, adminDatabase(env), async (db) => {
-    const old = (await exists(db, database)) ? named(database, 'old', at) : null;
+    const old = (await exists(db, database)) ? await nameForOld(db, database, at) : null;
     if (old) await renameDatabase(db, database, old);
     try {
       await db.query(`ALTER DATABASE ${id(fresh)} RENAME TO ${id(database)}`);

@@ -77,13 +77,19 @@ describe('Hosting it yourself', () => {
     reader.on('error', () => undefined);
     await reader.connect();
 
-    const old = await restoreOrganization(env, backup, `${suffix}-hosting-alpha`);
+    const at = new Date();
+    const old = await restoreOrganization(env, backup, `${suffix}-hosting-alpha`, undefined, at);
     expect(await books('alpha')).toEqual(['First in alpha']);
     expect(await books('beta')).toEqual(['First in beta', 'Wanted']);
     expect(await ours()).toContain(old);
     const libraries = await query(controlDb, `SELECT "name" FROM "libraries_directory" WHERE "organization_id" = $1`, [orgs.alpha]);
     expect(libraries).toEqual([{ name: 'Main' }]);
     await reader.end().catch(() => undefined);
+
+    // Again within the same second: both databases from before are kept.
+    const older = await restoreOrganization(env, backup, `${suffix}-hosting-alpha`, undefined, at);
+    expect(older).not.toBe(old);
+    expect(await ours()).toEqual(expect.arrayContaining([old, older]));
 
     await expect(restoreOrganization(env, backup, 'nobody')).rejects.toThrow(/not in this backup. It has: .*hosting-alpha/);
   }, 60_000);
