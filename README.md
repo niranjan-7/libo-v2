@@ -183,7 +183,7 @@ flowchart LR
 - **Branches share the catalog, not the copies.** A book is described once for the organization. Copies, loans, holds and
   fines belong to one branch.
 - **Two people can't borrow the same copy.** It is locked while it is lent, returned or set aside.
-- **Money is only ever added to the books.** A correction is a new entry; old ones never change.
+- **The record of payments is never rewritten.** A correction is a new entry; old ones stay as they were.
 - **Regular work runs inside the API:** overdue fines, reminders, expired holds, scheduled reports. Several API instances
   can run side by side.
 
