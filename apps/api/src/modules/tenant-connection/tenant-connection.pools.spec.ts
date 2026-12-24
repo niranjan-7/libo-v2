@@ -93,9 +93,15 @@ describe('TenantConnectionService pools', () => {
   it('waits for a pool to come free when all are busy, and opens no more than allowed', async () => {
     let open = 0;
     let most = 0;
+    let meet!: () => void;
+    const twoAtOnce = new Promise<void>((resolve) => (meet = resolve));
     const visit = (org: string) =>
       service.withTenant(org, async (db) => {
         most = Math.max(most, ++open);
+        expect(service.openPoolCount).toBeLessThanOrEqual(2);
+        // The first one stays until a second is in, however slow this computer is.
+        if (open === 2) meet();
+        await twoAtOnce;
         await new Promise((r) => setTimeout(r, 10));
         expect(db.isInitialized).toBe(true);
         open--;
